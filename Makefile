@@ -6,6 +6,7 @@ BIN     := bin
 PREFIX  ?= $(HOME)/.local
 AUTOSTART := $(HOME)/.config/autostart
 NAUTILUS_EXT := $(HOME)/.local/share/nautilus-python/extensions
+TEMPLATES := $(HOME)/Templates
 DIST    := dist
 
 TOOLS := $(BIN)/midmove $(BIN)/headbat $(BIN)/nautilus-refresh
@@ -59,7 +60,7 @@ test: all $(TESTS)
 	  ./$(BIN)/nautilus-refresh-test ./$(BIN)/nautilus-refresh || rc=1; \
 	  exit $$rc
 
-install: all
+install: all install-templates
 	install -Dm755 $(BIN)/midmove $(PREFIX)/bin/midmove
 	install -Dm755 $(BIN)/headbat $(PREFIX)/bin/headbat
 	install -Dm755 $(BIN)/nautilus-refresh $(PREFIX)/bin/nautilus-refresh
@@ -80,7 +81,18 @@ uninstall:
 	rm -f $(AUTOSTART)/midmove.desktop $(AUTOSTART)/headbat.desktop
 	rm -f $(NAUTILUS_EXT)/nautilus_refresh.py
 	rm -f $(HOME)/.local/share/icons/hicolor/scalable/apps/headbat.svg
-	@echo "удалено (udev-rule в /etc удалите вручную, если ставили)"
+	@echo "удалено (udev-rule в /etc и шаблоны в $(TEMPLATES) удалите вручную, если ставили)"
+
+# Шаблоны «Создать документ» для Nautilus: ~/Templates — его штатный источник.
+# cp -n: существующие файлы пользователя не перезаписываются.
+install-templates:
+	install -d "$(TEMPLATES)"
+	@set -e; for f in nautilus-templates/*; do \
+	  b=$$(basename "$$f"); \
+	  if [ "$$b" = "README.md" ]; then continue; fi; \
+	  cp -n "$$f" "$(TEMPLATES)/$$b"; \
+	done
+	@echo "шаблоны «Создать документ»: $(TEMPLATES) → $$(ls '$(TEMPLATES)' | tr '\n' ' ')"
 
 release: all
 	rm -rf release
@@ -115,4 +127,4 @@ deb: release
 clean:
 	rm -rf $(BIN) release
 
-.PHONY: all tests test install uninstall clean release deb
+.PHONY: all tests test install install-templates uninstall clean release deb

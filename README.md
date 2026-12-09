@@ -18,6 +18,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | Файл | Что делает |
 | --- | --- |
 | [`flameshot/`](flameshot/) | Готовый `flameshot.ini`: в панели только рисование, стрелка и копирование; без сохранения на диск, подсказок и уведомлений; серая рамка, красная кисть. |
+| [`nautilus-templates/`](nautilus-templates/) | Шаблоны для встроенного пункта Nautilus «Создать документ» (правый клик по фону папки). Ставятся в `~/Templates`: `make install-templates`. |
 
 ## Сборка
 
@@ -31,7 +32,8 @@ sudo apt install build-essential libx11-dev
 make            # собрать всё в bin/
 make tests      # дополнительно собрать автотесты
 make test       # поднять midmove и прогнать автотесты
-make install    # поставить в ~/.local/bin и добавить автозапуск GNOME
+make install    # поставить в ~/.local/bin, автозапуск GNOME и шаблоны в ~/Templates
+make install-templates  # только шаблоны «Создать документ» (существующие не перезаписывает)
 make uninstall  # удалить установленное
 make clean      # убрать bin/
 make release    # собрать stripped-бинарники в release/ и deb-пакет в dist/
@@ -107,6 +109,12 @@ x11-tools/
 │   ├── nautilus_refresh.py   расширение nautilus-python (пункт меню)
 │   ├── README.md             описание и принцип работы
 │   └── tests/                автотест (фейковое окно с классом Nautilus)
+├── nautilus-templates/       шаблоны «Создать документ» (ставятся в ~/Templates)
+│   ├── Пустой файл           шаблон: пустой файл без расширения
+│   ├── Текстовый файл.txt    шаблон: пустой .txt
+│   ├── Заметка.md            шаблон: markdown с заголовком
+│   ├── Скрипт bash.sh        шаблон: bash-скрипт с shebang
+│   └── README.md             как работает «Создать документ» и как добавить своё
 └── bin/                      результаты сборки (в git не попадает)
 ```
 
