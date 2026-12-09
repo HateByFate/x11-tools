@@ -123,16 +123,16 @@ check-labels:
 revert-labels:
 	sudo ./nautilus-labels/patch.sh --revert
 
-# Убрать пункт «Отправить по эл. почте…» из меню Nautilus (патч разметки
-# в бинарнике: имя действия view.send-email → view.no-send-ml, те же 15 байт).
-patch-no-email:
-	sudo ./nautilus-no-email/patch.sh
+# Убрать лишние пункты из меню Nautilus: «Отправить по эл. почте…» и
+# «Видимые столбцы» (патч имён действий в разметке внутри бинарника).
+patch-menu:
+	sudo ./nautilus-menu/patch.sh
 
-check-no-email:
-	@./nautilus-no-email/patch.sh --check
+check-menu:
+	@./nautilus-menu/patch.sh --check
 
-revert-no-email:
-	sudo ./nautilus-no-email/patch.sh --revert
+revert-menu:
+	sudo ./nautilus-menu/patch.sh --revert
 
 release: all
 	rm -rf release
@@ -168,4 +168,4 @@ clean:
 	rm -rf $(BIN) release
 
 .PHONY: all tests test install install-templates install-scripts uninstall clean release deb \
-        patch-labels check-labels revert-labels patch-no-email check-no-email revert-no-email
+        patch-labels check-labels revert-labels patch-menu check-menu revert-menu
