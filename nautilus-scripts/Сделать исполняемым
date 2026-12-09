@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Делает выделенные файлы исполняемыми (chmod +x) — например скрипты из шаблона.
+set -euo pipefail
+
+readarray -t paths <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"
+count=0
+for path in "${paths[@]}"; do
+    [[ -z "$path" ]] && continue
+    if [[ -d "$path" ]]; then
+        continue
+    fi
+    chmod +x -- "$path"
+    count=$((count + 1))
+done
+
+if [[ "$count" -eq 0 ]]; then
+    zenity --error --title="Сделать исполняемым" \
+        --text="Не выбрано ни одного файла." 2>/dev/null || true
+    exit 1
+fi
+
+notify-send -i dialog-information "Права обновлены" "chmod +x: файлов $count" 2>/dev/null || true

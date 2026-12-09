@@ -6,6 +6,7 @@ BIN     := bin
 PREFIX  ?= $(HOME)/.local
 AUTOSTART := $(HOME)/.config/autostart
 NAUTILUS_EXT := $(HOME)/.local/share/nautilus-python/extensions
+NAUTILUS_SCRIPTS := $(HOME)/.local/share/nautilus/scripts
 TEMPLATES := $(HOME)/Templates
 DIST    := dist
 
@@ -60,7 +61,7 @@ test: all $(TESTS)
 	  ./$(BIN)/nautilus-refresh-test ./$(BIN)/nautilus-refresh || rc=1; \
 	  exit $$rc
 
-install: all install-templates
+install: all install-templates install-scripts
 	install -Dm755 $(BIN)/midmove $(PREFIX)/bin/midmove
 	install -Dm755 $(BIN)/headbat $(PREFIX)/bin/headbat
 	install -Dm755 $(BIN)/nautilus-refresh $(PREFIX)/bin/nautilus-refresh
@@ -80,6 +81,8 @@ uninstall:
 	rm -f $(PREFIX)/bin/midmove $(PREFIX)/bin/headbat $(PREFIX)/bin/nautilus-refresh
 	rm -f $(AUTOSTART)/midmove.desktop $(AUTOSTART)/headbat.desktop
 	rm -f $(NAUTILUS_EXT)/nautilus_refresh.py
+	rm -f "$(NAUTILUS_SCRIPTS)/Копировать путь" "$(NAUTILUS_SCRIPTS)/Сделать исполняемым" \
+	      "$(NAUTILUS_SCRIPTS)/Сжать в tar.gz" "$(NAUTILUS_SCRIPTS)/Открыть в редакторе"
 	rm -f $(HOME)/.local/share/icons/hicolor/scalable/apps/headbat.svg
 	@echo "удалено (udev-rule в /etc и шаблоны в $(TEMPLATES) удалите вручную, если ставили)"
 
@@ -93,6 +96,17 @@ install-templates:
 	  cp -n "$$f" "$(TEMPLATES)/$$b"; \
 	done
 	@echo "шаблоны «Создать документ»: $(TEMPLATES) → $$(ls '$(TEMPLATES)' | tr '\n' ' ')"
+
+# Скрипты для меню Nautilus «Скрипты»: ~/.local/share/nautilus/scripts.
+# Наши файлы перезаписываются (репозиторий — источник), чужие не трогаются.
+install-scripts:
+	install -d "$(NAUTILUS_SCRIPTS)"
+	@set -e; for f in nautilus-scripts/*; do \
+	  b=$$(basename "$$f"); \
+	  if [ "$$b" = "README.md" ]; then continue; fi; \
+	  install -m755 "$$f" "$(NAUTILUS_SCRIPTS)/$$b"; \
+	done
+	@echo "скрипты Nautilus: $(NAUTILUS_SCRIPTS) → $$(ls '$(NAUTILUS_SCRIPTS)' | tr '\n' ' ')"
 
 release: all
 	rm -rf release
@@ -127,4 +141,4 @@ deb: release
 clean:
 	rm -rf $(BIN) release
 
-.PHONY: all tests test install install-templates uninstall clean release deb
+.PHONY: all tests test install install-templates install-scripts uninstall clean release deb

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Копирует в буфер обмена полные пути выбранных файлов — по одному в строке,
+# с именем и расширением (не URI). Если ничего не выбрано — путь текущей папки.
+set -euo pipefail
+
+if [[ -n "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}" ]]; then
+    text="$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS"
+else
+    text="$(pwd)"
+fi
+
+if command -v xclip >/dev/null 2>&1; then
+    printf '%s' "$text" | xclip -selection clipboard
+elif command -v wl-copy >/dev/null 2>&1; then
+    printf '%s' "$text" | wl-copy
+else
+    zenity --error \
+        --title="Копировать путь" \
+        --text="Нужен xclip (или wl-clipboard), чтобы положить текст в буфер обмена:
+  sudo apt install xclip" 2>/dev/null || true
+    exit 1
+fi
+
+first=$(printf '%s\n' "$text" | head -1)
+count=$(printf '%s\n' "$text" | grep -c . || true)
+if [[ "$count" -gt 1 ]]; then
+    notify-send -i edit-copy "Скопировано путей: $count" "$first …" 2>/dev/null || true
+else
+    notify-send -i edit-copy "Путь скопирован" "$first" 2>/dev/null || true
+fi

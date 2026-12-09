@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Открывает выделенное в редакторе: Sublime Text (subl), иначе GNOME Text Editor,
+# иначе — приложением по умолчанию. Ничего не выбрано — открывает текущую папку.
+set -euo pipefail
+
+readarray -t paths <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"
+files=()
+for path in "${paths[@]}"; do
+    [[ -z "$path" ]] && continue
+    files+=("$path")
+done
+if [[ ${#files[@]} -eq 0 ]]; then
+    files=("$(pwd)")
+fi
+
+if command -v subl >/dev/null 2>&1; then
+    setsid subl -- "${files[@]}" >/dev/null 2>&1 &
+elif command -v gnome-text-editor >/dev/null 2>&1; then
+    setsid gnome-text-editor -- "${files[@]}" >/dev/null 2>&1 &
+else
+    setsid xdg-open -- "${files[@]}" >/dev/null 2>&1 &
+fi

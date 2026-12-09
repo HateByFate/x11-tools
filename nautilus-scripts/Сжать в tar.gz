@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Сжимает выделенное в .tar.gz рядом с файлами, одним пунктом меню.
+# Имя архива: по имени файла, если выбран один, иначе архив-ДАТА-ВРЕМЯ.tar.gz.
+set -euo pipefail
+
+readarray -t paths <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"
+names=()
+for path in "${paths[@]}"; do
+    [[ -z "$path" ]] && continue
+    names+=("$(basename -- "$path")")
+done
+
+if [[ ${#names[@]} -eq 0 ]]; then
+    zenity --error --title="Сжать в tar.gz" --text="Не выбрано ни одного файла." 2>/dev/null || true
+    exit 1
+fi
+
+if [[ ${#names[@]} -eq 1 ]]; then
+    base="${names[0]%.*}"
+    [[ -z "$base" ]] && base="${names[0]}"
+    archive="$base.tar.gz"
+else
+    archive="архив-$(date +%Y%m%d-%H%M%S).tar.gz"
+fi
+
+# не перезаписываем существующий архив
+stem="${archive%.tar.gz}"
+n=2
+while [[ -e "$archive" ]]; do
+    archive="$stem-$n.tar.gz"
+    n=$((n + 1))
+done
+
+tar -czf "$archive" -- "${names[@]}"
+notify-send -i package-x-generic "Архив создан" "$archive" 2>/dev/null || true

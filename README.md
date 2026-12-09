@@ -19,6 +19,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | --- | --- |
 | [`flameshot/`](flameshot/) | Готовый `flameshot.ini`: в панели только рисование, стрелка и копирование; без сохранения на диск, подсказок и уведомлений; серая рамка, красная кисть. |
 | [`nautilus-templates/`](nautilus-templates/) | Шаблоны для встроенного пункта Nautilus «Создать документ» (правый клик по фону папки). Ставятся в `~/Templates`: `make install-templates`. |
+| [`nautilus-scripts/`](nautilus-scripts/) | Скрипты для меню Nautilus «Скрипты»: копировать путь, сделать исполняемым, сжать в `.tar.gz`, открыть в редакторе. Ставятся в `~/.local/share/nautilus/scripts`: `make install-scripts`. |
 
 ## Сборка
 
@@ -32,8 +33,9 @@ sudo apt install build-essential libx11-dev
 make            # собрать всё в bin/
 make tests      # дополнительно собрать автотесты
 make test       # поднять midmove и прогнать автотесты
-make install    # поставить в ~/.local/bin, автозапуск GNOME и шаблоны в ~/Templates
+make install    # поставить в ~/.local/bin, автозапуск GNOME, шаблоны и скрипты Nautilus
 make install-templates  # только шаблоны «Создать документ» (существующие не перезаписывает)
+make install-scripts    # только скрипты меню «Скрипты» Nautilus
 make uninstall  # удалить установленное
 make clean      # убрать bin/
 make release    # собрать stripped-бинарники в release/ и deb-пакет в dist/
@@ -115,6 +117,12 @@ x11-tools/
 │   ├── Заметка.md            шаблон: markdown с заголовком
 │   ├── Скрипт bash.sh        шаблон: bash-скрипт с shebang
 │   └── README.md             как работает «Создать документ» и как добавить своё
+├── nautilus-scripts/         скрипты меню «Скрипты» (ставятся в ~/.local/share/nautilus/scripts)
+│   ├── Копировать путь       полные пути выделенных файлов в буфер (нужен xclip)
+│   ├── Сделать исполняемым   chmod +x для выделенных файлов
+│   ├── Сжать в tar.gz        архив рядом с файлами одним пунктом меню
+│   ├── Открыть в редакторе   Sublime Text / GNOME Text Editor / по умолчанию
+│   └── README.md             переменные окружения, свои горячие клавиши
 └── bin/                      результаты сборки (в git не попадает)
 ```
 
