@@ -21,6 +21,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-templates/`](nautilus-templates/) | Шаблоны для встроенного пункта Nautilus «Создать документ» (правый клик по фону папки). Ставятся в `~/Templates`: `make install-templates`. |
 | [`nautilus-scripts/`](nautilus-scripts/) | Скрипты для меню Nautilus «Скрипты»: копировать путь, сделать исполняемым, сжать в `.tar.gz`, открыть в редакторе. Ставятся в `~/.local/share/nautilus/scripts`: `make install-scripts`. |
 | [`nautilus-labels/`](nautilus-labels/) | Патч русского перевода Nautilus: пункт «Отправить в корзину» → «Удалить». Правится `/usr/share/locale/ru/LC_MESSAGES/nautilus.mo` (иначе подпись не изменить): `make patch-labels`. |
+| [`nautilus-no-email/`](nautilus-no-email/) | Убирает пункт «Отправить по эл. почте…» из меню Nautilus, не трогая Thunderbird и `mailto:`-ссылки: правится имя действия в разметке внутри бинарника (`view.send-email` → несуществующее): `make patch-no-email`. |
 
 ## Сборка
 
@@ -40,6 +41,9 @@ make install-scripts    # только скрипты меню «Скрипты�
 make patch-labels       # «Отправить в корзину» → «Удалить» в меню Nautilus (нужен sudo)
 make check-labels       # код 0, если патч на месте (для APT-hook)
 make revert-labels      # вернуть оригинальный перевод из /root/nautilus.mo.orig
+make patch-no-email     # убрать «Отправить по эл. почте…» из меню Nautilus (sudo)
+make check-no-email     # код 0, если пункт убран
+make revert-no-email    # вернуть пункт
 make uninstall  # удалить установленное
 make clean      # убрать bin/
 make release    # собрать stripped-бинарники в release/ и deb-пакет в dist/
@@ -130,6 +134,9 @@ x11-tools/
 ├── nautilus-labels/          патч русского перевода Nautilus
 │   ├── patch.sh              «Отправить в корзину» → «Удалить», --check / --revert
 │   └── README.md             почему только подменой .mo и как пережить обновления
+├── nautilus-no-email/        убрать «Отправить по эл. почте…» из меню Nautilus
+│   ├── patch.sh              правка имени действия в разметке внутри бинарника
+│   └── README.md             почему не отвязкой mailto и чем это безопасно
 └── bin/                      результаты сборки (в git не попадает)
 ```
 
