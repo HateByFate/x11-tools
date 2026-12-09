@@ -7,6 +7,7 @@ PREFIX  ?= $(HOME)/.local
 AUTOSTART := $(HOME)/.config/autostart
 NAUTILUS_EXT := $(HOME)/.local/share/nautilus-python/extensions
 NAUTILUS_SCRIPTS := $(HOME)/.local/share/nautilus/scripts
+NAUTILUS_MO := /usr/share/locale/ru/LC_MESSAGES/nautilus.mo
 TEMPLATES := $(HOME)/Templates
 DIST    := dist
 
@@ -108,6 +109,20 @@ install-scripts:
 	done
 	@echo "скрипты Nautilus: $(NAUTILUS_SCRIPTS) → $$(ls '$(NAUTILUS_SCRIPTS)' | tr '\n' ' ')"
 
+# Подпись «Отправить в корзину» → «Удалить» в меню Nautilus (патч перевода).
+# Nautilus берёт перевод из $(NAUTILUS_MO) — подменить его можно только файлом,
+# после обновления nautilus патч надо накатить снова (скрипт идемпотентен).
+patch-labels:
+	sudo ./nautilus-labels/patch.sh
+
+# 0 — пропатчено, 1 — нет (для APT-hook и проверок).
+check-labels:
+	@./nautilus-labels/patch.sh --check
+
+# Вернуть оригинальный перевод из /root/nautilus.mo.orig.
+revert-labels:
+	sudo ./nautilus-labels/patch.sh --revert
+
 release: all
 	rm -rf release
 	install -d release/DEBIAN release/usr/bin release/usr/share/applications \
@@ -141,4 +156,5 @@ deb: release
 clean:
 	rm -rf $(BIN) release
 
-.PHONY: all tests test install install-templates install-scripts uninstall clean release deb
+.PHONY: all tests test install install-templates install-scripts uninstall clean release deb \
+        patch-labels check-labels revert-labels

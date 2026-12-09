@@ -20,6 +20,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`flameshot/`](flameshot/) | Готовый `flameshot.ini`: в панели только рисование, стрелка и копирование; без сохранения на диск, подсказок и уведомлений; серая рамка, красная кисть. |
 | [`nautilus-templates/`](nautilus-templates/) | Шаблоны для встроенного пункта Nautilus «Создать документ» (правый клик по фону папки). Ставятся в `~/Templates`: `make install-templates`. |
 | [`nautilus-scripts/`](nautilus-scripts/) | Скрипты для меню Nautilus «Скрипты»: копировать путь, сделать исполняемым, сжать в `.tar.gz`, открыть в редакторе. Ставятся в `~/.local/share/nautilus/scripts`: `make install-scripts`. |
+| [`nautilus-labels/`](nautilus-labels/) | Патч русского перевода Nautilus: пункт «Отправить в корзину» → «Удалить». Правится `/usr/share/locale/ru/LC_MESSAGES/nautilus.mo` (иначе подпись не изменить): `make patch-labels`. |
 
 ## Сборка
 
@@ -36,6 +37,9 @@ make test       # поднять midmove и прогнать автотесты
 make install    # поставить в ~/.local/bin, автозапуск GNOME, шаблоны и скрипты Nautilus
 make install-templates  # только шаблоны «Создать документ» (существующие не перезаписывает)
 make install-scripts    # только скрипты меню «Скрипты» Nautilus
+make patch-labels       # «Отправить в корзину» → «Удалить» в меню Nautilus (нужен sudo)
+make check-labels       # код 0, если патч на месте (для APT-hook)
+make revert-labels      # вернуть оригинальный перевод из /root/nautilus.mo.orig
 make uninstall  # удалить установленное
 make clean      # убрать bin/
 make release    # собрать stripped-бинарники в release/ и deb-пакет в dist/
@@ -123,6 +127,9 @@ x11-tools/
 │   ├── Сжать в tar.gz        архив рядом с файлами одним пунктом меню
 │   ├── Открыть в редакторе   Sublime Text / GNOME Text Editor / по умолчанию
 │   └── README.md             переменные окружения, свои горячие клавиши
+├── nautilus-labels/          патч русского перевода Nautilus
+│   ├── patch.sh              «Отправить в корзину» → «Удалить», --check / --revert
+│   └── README.md             почему только подменой .mo и как пережить обновления
 └── bin/                      результаты сборки (в git не попадает)
 ```
 
