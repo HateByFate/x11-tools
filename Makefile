@@ -5,10 +5,12 @@ CFLAGS  += -DVERSION='"$(VERSION)"'
 BIN     := bin
 PREFIX  ?= $(HOME)/.local
 AUTOSTART := $(HOME)/.config/autostart
+NAUTILUS_EXT := $(HOME)/.local/share/nautilus-python/extensions
 DIST    := dist
 
-TOOLS := $(BIN)/midmove $(BIN)/headbat
-TESTS := $(BIN)/midmove-test $(BIN)/drag-end-test $(BIN)/drag-stress $(BIN)/headbat-protocol-test
+TOOLS := $(BIN)/midmove $(BIN)/headbat $(BIN)/nautilus-refresh
+TESTS := $(BIN)/midmove-test $(BIN)/drag-end-test $(BIN)/drag-stress \
+         $(BIN)/headbat-protocol-test $(BIN)/nautilus-refresh-test
 
 all: $(TOOLS)
 
@@ -37,6 +39,15 @@ $(BIN)/drag-stress: midmove/tests/drag_stress.c
 	@mkdir -p $(BIN)
 	$(CC) $(CFLAGS) -o $@ $< -lX11 -ldl
 
+# nautilus-refresh: Ctrl+R в окно Nautilus (XTest через dlopen, как в midmove).
+$(BIN)/nautilus-refresh: nautilus-refresh/nautilus_refresh.c
+	@mkdir -p $(BIN)
+	$(CC) $(CFLAGS) -o $@ $< -lX11 -ldl
+
+$(BIN)/nautilus-refresh-test: nautilus-refresh/tests/refresh_test.c
+	@mkdir -p $(BIN)
+	$(CC) $(CFLAGS) -o $@ $< -lX11
+
 tests: $(TESTS)
 
 test: all $(TESTS)
@@ -45,23 +56,29 @@ test: all $(TESTS)
 	  if ./$(BIN)/midmove-test; then rc=0; else rc=1; fi; \
 	  kill $$pid 2>/dev/null; \
 	  ./$(BIN)/headbat-protocol-test || rc=1; \
+	  ./$(BIN)/nautilus-refresh-test ./$(BIN)/nautilus-refresh || rc=1; \
 	  exit $$rc
 
 install: all
 	install -Dm755 $(BIN)/midmove $(PREFIX)/bin/midmove
 	install -Dm755 $(BIN)/headbat $(PREFIX)/bin/headbat
+	install -Dm755 $(BIN)/nautilus-refresh $(PREFIX)/bin/nautilus-refresh
+	install -Dm644 nautilus-refresh/nautilus_refresh.py $(NAUTILUS_EXT)/nautilus_refresh.py
 	install -d $(AUTOSTART)
 	sed 's|@EXEC@|$(PREFIX)/bin/midmove|' midmove/midmove.desktop.in > $(AUTOSTART)/midmove.desktop
 	sed 's|@EXEC@|$(PREFIX)/bin/headbat|' headbat/headbat.desktop.in > $(AUTOSTART)/headbat.desktop
 	install -Dm644 headbat/icons/headbat.svg $(HOME)/.local/share/icons/hicolor/scalable/apps/headbat.svg
-	@echo "установлено: $(PREFIX)/bin/{midmove,headbat}, автозапуск GNOME и иконка"
+	@echo "установлено: $(PREFIX)/bin/{midmove,headbat,nautilus-refresh}, расширение Nautilus,"
+	@echo "            автозапуск GNOME и иконка"
+	@echo "пункт «Обновить» появится после перезапуска Nautilus: nautilus -q"
 	@echo "для доступа к донглу G435 без root установите udev-rule (нужен sudo):"
 	@echo "  sudo install -Dm644 headbat/70-headbat.rules /etc/udev/rules.d/70-headbat.rules"
 	@echo "  sudo udevadm control --reload && sudo udevadm trigger"
 
 uninstall:
-	rm -f $(PREFIX)/bin/midmove $(PREFIX)/bin/headbat
+	rm -f $(PREFIX)/bin/midmove $(PREFIX)/bin/headbat $(PREFIX)/bin/nautilus-refresh
 	rm -f $(AUTOSTART)/midmove.desktop $(AUTOSTART)/headbat.desktop
+	rm -f $(NAUTILUS_EXT)/nautilus_refresh.py
 	rm -f $(HOME)/.local/share/icons/hicolor/scalable/apps/headbat.svg
 	@echo "удалено (udev-rule в /etc удалите вручную, если ставили)"
 
@@ -69,9 +86,13 @@ release: all
 	rm -rf release
 	install -d release/DEBIAN release/usr/bin release/usr/share/applications \
 	           release/usr/share/icons/hicolor/scalable/apps \
+	           release/usr/share/nautilus-python/extensions \
 	           release/usr/lib/udev/rules.d release/etc/xdg/autostart
 	install -s -Dm755 $(BIN)/midmove release/usr/bin/midmove
 	install -s -Dm755 $(BIN)/headbat release/usr/bin/headbat
+	install -s -Dm755 $(BIN)/nautilus-refresh release/usr/bin/nautilus-refresh
+	install -Dm644 nautilus-refresh/nautilus_refresh.py \
+	             release/usr/share/nautilus-python/extensions/nautilus_refresh.py
 	install -Dm644 headbat/icons/headbat.svg release/usr/share/icons/hicolor/scalable/apps/headbat.svg
 	install -Dm644 headbat/70-headbat.rules release/usr/lib/udev/rules.d/70-headbat.rules
 	install -Dm644 midmove/midmove.desktop.in release/usr/share/applications/midmove.desktop

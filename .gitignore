@@ -9,3 +9,7 @@ release/
 *.o
 *.d
 *.out
+
+# python-кеш от проверки расширений
+__pycache__/
+*.pyc

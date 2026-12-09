@@ -2,7 +2,8 @@
 
 Небольшие утилиты для X11-сессии (Debian + GNOME/mutter). Каждая утилита —
 маленький C-бинарник: midmove зависит только от libX11, headbat грузит
-GTK/appindicator через `dlopen` (заголовки не нужны).
+GTK/appindicator через `dlopen` (заголовки не нужны), nautilus-refresh —
+бинарник плюс расширение Nautilus на Python.
 
 ## Утилиты
 
@@ -10,6 +11,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны).
 | --- | --- |
 | [`midmove`](midmove/) | Двигает окно kitty средней кнопкой мыши: держишь кнопку и ведёшь указатель — окно едет, отпустил — остановилось. Короткий клик остаётся обычной средней кнопкой (вставка). |
 | [`headbat`](headbat/) | Заряд наушников Logitech G435 в трее GNOME + уведомления о низком заряде. Читает по HID-протоколу донгла; опрос пропускается, пока играет звук (чтение глушит звук на ~0.6 с). |
+| [`nautilus-refresh`](nautilus-refresh/) | Пункт «Обновить» в контекстном меню фона GNOME Files (правый клик по пустому месту в папке). Расширение nautilus-python + бинарник, который нажимает Ctrl+R в окне Nautilus. |
 
 ## Конфиги
 
@@ -55,7 +57,17 @@ sudo udevadm control --reload && sudo udevadm trigger
 make install
 ```
 
-Обе утилиты умеют версию: `midmove -V` / `headbat -V` (или `--version`).
+Все утилиты умеют версию: `midmove -V` / `headbat -V` / `nautilus-refresh -V`
+(или `--version`).
+
+`nautilus-refresh` состоит из двух частей: бинарник `nautilus-refresh` и расширение
+Nautilus `nautilus_refresh.py`. Для расширения нужен пакет `python3-nautilus`
+(в `make install` он не ставится — только в deb-зависимости):
+
+```sh
+sudo apt install python3-nautilus
+nautilus -q            # после установки расширения — перезапуск Nautilus
+```
 
 ## Требования и ограничения
 
@@ -64,6 +76,9 @@ make install
   Проверить сессию: `echo $XDG_SESSION_TYPE`.
 - `midmove` во время работы использует `libXtst.so.6` (пакет `libxtst6`, в Debian стоит
   по умолчанию). Заголовки не нужны — библиотека подключается через `dlopen()`.
+- `nautilus-refresh` тоже работает только на X11 и тоже подключает `libXtst.so.6` через
+  `dlopen()`. Расширению нужен `python3-nautilus`; без него пункт в меню просто не появится.
+  Клавиши нажимаются только окну с `WM_CLASS` Nautilus — чужие приложения не трогаются.
 - Всё проверено на Debian 13, GNOME 48.7 / mutter 48.7, kitty 0.41.1.
 
 ## Структура
@@ -87,6 +102,11 @@ x11-tools/
 ├── flameshot/                конфиг flameshot (утилита не наша, только .ini)
 │   ├── flameshot.ini         конфиг пользователя
 │   └── README.md             что изменено и как поставить
+├── nautilus-refresh/         пункт «Обновить» в меню фона Nautilus
+│   ├── nautilus_refresh.c    бинарник: Ctrl+R в окно Nautilus через XTest
+│   ├── nautilus_refresh.py   расширение nautilus-python (пункт меню)
+│   ├── README.md             описание и принцип работы
+│   └── tests/                автотест (фейковое окно с классом Nautilus)
 └── bin/                      результаты сборки (в git не попадает)
 ```
 

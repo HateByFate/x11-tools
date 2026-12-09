@@ -4,8 +4,9 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: HateByFate
-Depends: libc6 (>= 2.38), libx11-6
+Depends: libc6 (>= 2.38), libx11-6, python3-nautilus
 Description: Небольшие утилиты для X11-сессии (Debian + GNOME/mutter)
  Небольшие C-утилиты для X11-сессии: midmove — перетаскивание окна kitty
  средней кнопкой мыши, headbat — заряд наушников Logitech G435 в трее
- GNOME + уведомления о низком заряде.
+ GNOME + уведомления о низком заряде, nautilus-refresh — пункт «Обновить»
+ в контекстном меню фона GNOME Files (Ctrl+R в окно Nautilus).
