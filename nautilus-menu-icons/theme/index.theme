@@ -1,7 +1,7 @@
 [Icon Theme]
 Name=Win11-Menus
 Comment=Win11-стиль иконок контекстного меню Nautilus
-Inherits=FluentFolders
+Inherits=FluentFolders,Adwaita,hicolor
 Example=folder
 
 Directories=scalable/actions
