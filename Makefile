@@ -134,6 +134,14 @@ check-menu:
 revert-menu:
 	sudo ./nautilus-menu/patch.sh --revert
 
+# Иконки в контекстном меню Nautilus: своя сборка пакета nautilus с патчем
+# (см. nautilus-menu-icons/README.md). Долго: ~5 минут и ~150 сборочных пакетов.
+menu-icons:
+	./nautilus-menu-icons/rebuild.sh
+
+install-menu-icons:
+	./nautilus-menu-icons/rebuild.sh install
+
 release: all
 	rm -rf release
 	install -d release/DEBIAN release/usr/bin release/usr/share/applications \
@@ -168,4 +176,5 @@ clean:
 	rm -rf $(BIN) release
 
 .PHONY: all tests test install install-templates install-scripts uninstall clean release deb \
-        patch-labels check-labels revert-labels patch-menu check-menu revert-menu
+        patch-labels check-labels revert-labels patch-menu check-menu revert-menu \
+        menu-icons install-menu-icons

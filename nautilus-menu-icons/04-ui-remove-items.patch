@@ -1,0 +1,42 @@
+--- orig-nautilus-src/src/resources/ui/nautilus-files-view-context-menus.ui	2025-06-29 23:22:56.000000000 +0300
++++ nautilus-icons/nautilus-48.3/src/resources/ui/nautilus-files-view-context-menus.ui	2026-12-09 18:04:58.817125648 +0300
+@@ -37,11 +37,6 @@
+         <attribute name="label" translatable="yes">Select _All</attribute>
+         <attribute name="action">view.select-all</attribute>
+       </item>
+-      <item>
+-        <attribute name="label" translatable="yes">_Visible Columns</attribute>
+-        <attribute name="action">view.visible-columns</attribute>
+-        <attribute name="hidden-when">action-disabled</attribute>
+-      </item>
+     </section>
+     <section>
+       <item>
+@@ -218,11 +213,6 @@
+         <attribute name="hidden-when">action-disabled</attribute>
+       </item>
+       <item>
+-        <attribute name="label" translatable="yes" comments="Translators: This is the transitive verb meaning 'to send via email' (e.g. 'email this document to Angela).">Email…</attribute>
+-        <attribute name="action">view.send-email</attribute>
+-        <attribute name="hidden-when">action-disabled</attribute>
+-      </item>
+-      <item>
+         <attribute name="label" translatable="yes">Mo_ve to Trash</attribute>
+         <attribute name="action">view.move-to-trash</attribute>
+         <attribute name="hidden-when">action-disabled</attribute>
+--- orig-nautilus-src/src/resources/ui/nautilus-view-controls.ui	2025-06-29 23:22:56.000000000 +0300
++++ nautilus-icons/nautilus-48.3/src/resources/ui/nautilus-view-controls.ui	2026-12-09 18:05:18.900830456 +0300
+@@ -27,13 +27,6 @@
+         <attribute name="accel">&lt;control&gt;h</attribute>
+       </item>
+     </section>
+-    <section>
+-      <item>
+-        <attribute name="label" translatable="yes">_Visible Columns…</attribute>
+-        <attribute name="action">view.visible-columns</attribute>
+-        <attribute name="hidden-when">action-disabled</attribute>
+-      </item>
+-    </section>
+   </menu>
+   <template class="NautilusViewControls" parent="AdwBin">
+     <property name="child">

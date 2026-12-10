@@ -21,6 +21,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-templates/`](nautilus-templates/) | Шаблоны для встроенного пункта Nautilus «Создать документ» (правый клик по фону папки). Ставятся в `~/Templates`: `make install-templates`. |
 | [`nautilus-scripts/`](nautilus-scripts/) | Скрипты для меню Nautilus «Скрипты»: копировать путь, сделать исполняемым, сжать в `.tar.gz`, открыть в редакторе. Ставятся в `~/.local/share/nautilus/scripts`: `make install-scripts`. |
 | [`nautilus-labels/`](nautilus-labels/) | Патч русского перевода Nautilus: пункт «Отправить в корзину» → «Удалить». Правится `/usr/share/locale/ru/LC_MESSAGES/nautilus.mo` (иначе подпись не изменить): `make patch-labels`. |
+| [`nautilus-menu-icons/`](nautilus-menu-icons/) | Иконки в контекстном меню Nautilus: пересборка пакета с патчем, который вставляет иконки в штатные пункты GTK-меню. Заодно убирает «Отправить по эл. почте…» и «Видимые столбцы…» из разметки: `make menu-icons`, `make install-menu-icons`. |
 | [`nautilus-menu/`](nautilus-menu/) | Убирает лишние пункты меню Nautilus: «Отправить по эл. почте…» и «Видимые столбцы». Правится имя действия в разметке внутри бинарника (`view.send-email`, `view.visible-columns` → несуществующие), Thunderbird и `mailto:` не трогаются: `make patch-menu`. |
 
 ## Сборка

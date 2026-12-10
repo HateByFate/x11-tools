@@ -1,0 +1,18 @@
+--- orig-nautilus-src/src/nautilus-pathbar.c	2025-06-29 23:22:56.000000000 +0300
++++ nautilus-icons/nautilus-48.3/src/nautilus-pathbar.c	2026-12-09 17:55:01.069864315 +0300
+@@ -23,6 +23,7 @@
+ #include <gio/gio.h>
+ 
+ #include "nautilus-pathbar.h"
++#include "nautilus-menu-icons.h"
+ #include "nautilus-properties-window.h"
+ 
+ #include "nautilus-dnd.h"
+@@ -247,6 +248,7 @@
+ {
+     gtk_popover_menu_set_menu_model (self->current_view_menu_popover,
+                                      G_MENU_MODEL (self->current_view_menu));
++    nautilus_menu_icons_install (self->current_view_menu_popover);
+     self->bind_menu_model_to_popover_id = 0;
+     return G_SOURCE_REMOVE;
+ }

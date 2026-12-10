@@ -1,0 +1,26 @@
+--- orig-nautilus-src/src/nautilus-files-view.c	2025-06-29 23:22:56.000000000 +0300
++++ nautilus-icons/nautilus-48.3/src/nautilus-files-view.c	2026-12-09 17:43:55.627567832 +0300
+@@ -60,6 +60,7 @@
+ #include "nautilus-filename-utilities.h"
+ #include "nautilus-floating-bar.h"
+ #include "nautilus-global-preferences.h"
++#include "nautilus-menu-icons.h"
+ #include "nautilus-grid-view.h"
+ #include "nautilus-icon-info.h"
+ #include "nautilus-icon-names.h"
+@@ -8601,6 +8602,7 @@
+ 
+     gtk_popover_menu_set_menu_model (GTK_POPOVER_MENU (priv->selection_menu),
+                                      G_MENU_MODEL (priv->selection_menu_model));
++    nautilus_menu_icons_install (GTK_POPOVER_MENU (priv->selection_menu));
+ 
+     if (point == NULL)
+     {
+@@ -8654,6 +8656,7 @@
+ 
+     gtk_popover_menu_set_menu_model (GTK_POPOVER_MENU (priv->background_menu),
+                                      G_MENU_MODEL (priv->background_menu_model));
++    nautilus_menu_icons_install (GTK_POPOVER_MENU (priv->background_menu));
+ 
+     gtk_popover_set_pointing_to (GTK_POPOVER (priv->background_menu),
+                                  &(GdkRectangle){ point->x, point->y, 0, 0 });

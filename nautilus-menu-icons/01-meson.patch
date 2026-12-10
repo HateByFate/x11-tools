@@ -1,0 +1,11 @@
+--- orig-nautilus-src/src/meson.build	2025-06-29 23:22:56.000000000 +0300
++++ nautilus-icons/nautilus-48.3/src/meson.build	2026-12-09 17:43:37.559830593 +0300
+@@ -83,6 +83,8 @@
+   'nautilus-file-chooser.h',
+   'nautilus-files-view.c',
+   'nautilus-files-view.h',
++  'nautilus-menu-icons.c',
++  'nautilus-menu-icons.h',
+   'nautilus-files-view-dnd.c',
+   'nautilus-files-view-dnd.h',
+   'nautilus-floating-bar.c',
