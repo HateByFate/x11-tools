@@ -360,7 +360,11 @@ class Theme:
             "}",
             "",
             "/* ── контурный свет: 1px-кромка цветом [rim].color ───────────────── */",
-            "popover > contents {",
+            "/* селектор не короче темы (fluent-dark.css: popover.background >",
+            "   contents с фоном #2d2d2d): иначе правило темы перебьёт наше. */",
+            "popover > contents,",
+            "popover.background > contents {",
+            "  background-color: @theme_menu_bg;",
             "  border: %s solid @theme_rim;" % width,
             "}",
             "",
@@ -394,7 +398,7 @@ class Theme:
         qs_padding = m.get("qs_padding", "10px")
         qs_spacing = m.get("qs_spacing", "10px")
         toggle_radius = m.get("qs_toggle_radius", "12px")
-        popup = self.resolve("rgba(popover, alpha.menu)")
+        popup = self.resolve("rgba(popover, alpha.shell_menu)")
         rim = self.resolve("rgba(rim.color, rim.alpha)")
         return "\n".join([
             SHELL_BEGIN + " ──────────────────────────────────────────────",
@@ -660,7 +664,7 @@ def check_shell(theme):
     problems = []
     expected = [
         ("панель", theme.resolve("rgba(bg, alpha.panel)")),
-        ("поповеры", theme.resolve("rgba(popover, alpha.menu)")),
+        ("поповеры Shell", theme.resolve("rgba(popover, alpha.shell_menu)")),
         ("кромка поповеров", theme.resolve("rgba(rim.color, rim.alpha)")),
     ]
     for label, value in expected:

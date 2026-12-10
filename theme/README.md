@@ -53,7 +53,7 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 
 | Секция | Что задаёт | Куда попадает |
 | --- | --- | --- |
-| `[alpha]` | прозрачность поверхностей: `window`, `chrome`, `sidebar`, `card`, `menu`, `panel`, `terminal` | `@define-color theme_*` и палитра libadwaita в GTK4, меню Firefox, `background_opacity` kitty, проверка панели Shell |
+| `[alpha]` | прозрачность поверхностей: `window`, `chrome`, `sidebar`, `card`, `menu`, `shell_menu`, `panel`, `terminal` | `@define-color theme_*` и палитра libadwaita в GTK4, меню Firefox (`menu`), поповеры Shell (`shell_menu`), `background_opacity` kitty, проверка панели Shell |
 | `[rim]` | контурный свет: цвет, alpha, толщина | 1px-кромка `popover > contents` во всех GTK4-приложениях |
 | `[motion]` | длительности `fast_ms`/`base_ms`/`slow_ms`, `ease`, `enabled` | секция 4 gtk.css целиком генерируется из этих чисел |
 | `[metrics]` | радиусы окна/карточки/строки | пока справочные: радиусы Nautilus-настроек задаёт патч пакета |
@@ -61,8 +61,12 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 **Стекло.** `[alpha].window = 1.0` — плотное окно. 0.90–0.94 — стекло: под
 окном должен быть blur (Blur my Shell → Applications уже включён), иначе
 видны обои и чужие окна. Ниже 0.85 текст теряет контраст. Списки файлов,
-поля ввода и текст остаются на плотной подложке. `[alpha].menu` действует
-сразу в GTK-поповерах и в меню Firefox.
+поля ввода и текст остаются на плотной подложке.
+
+**Поповеры.** Прозрачность у них разная поневоле: `[alpha].shell_menu = 0.88`
+работает, потому что поповеры Shell размывает `blur-menus`; у GTK-поповеров и
+меню Firefox blur под ними нет, поэтому `[alpha].menu = 1.0` — при 0.88 сквозь
+меню был виден текст файлов.
 
 **Контурный свет.** `[rim].alpha = 0` отключает кромку, `0.10–0.20` — «стекло».
 Кромка ставится только поповерам: у окна Nautilus `box-shadow` трогать нельзя

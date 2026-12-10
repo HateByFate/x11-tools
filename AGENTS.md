@@ -232,8 +232,12 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   свет», «Режим полёта» и подсветка (`quick-settings-night-light`,
   `quick-settings-airplane-mode`, `quick-settings-backlight` = false), в QS
   остались «Проводное», «Режим производительности», «Тёмный стиль».
-  `[alpha].menu` опущен до `0.88`: сквозь поповер видно только размытый фон
-  (`blur-menus` у Blur my Shell работает). Плотность QS переехала в токены —
+  Прозрачность разведена: `[alpha].shell_menu = 0.88` (под поповерами Shell
+  `blur-menus` размывает фон), а `[alpha].menu = 1.0` — у GTK-поповеров и меню
+  Firefox blur под ними нет, при 0.88 сквозь меню читался текст файлов.
+  Заодно поправлен селектор: тема красит поповеры правилом
+  `popover.background > contents` (#2d2d2d), в gtk.css теперь тот же селектор,
+  иначе правило темы перебивало наше. Плотность QS переехала в токены —
   `[metrics].qs_radius 20px`, `qs_padding 10px`, `qs_spacing 10px`,
   `qs_toggle_radius 12px`; генератор пишет их вместе с фоном поповеров и
   кромкой в блок `@theme:shell-begin … @theme:shell-end` в конце

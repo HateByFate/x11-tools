@@ -69,7 +69,8 @@ window   = 0.92    # фон окна GTK4 (1.0 — плотно)
 chrome   = 0.92    # шапка, диалоги
 sidebar  = 1.0     # сайдбар
 card     = 1.0     # карточки, кнопки
-menu     = 0.88    # поповеры и меню (ниже 0.85 текст теряет контраст)
+menu     = 1.0     # поповеры GTK и меню Firefox: blur под ними нет, поэтому плотно
+shell_menu = 0.88  # поповеры Shell (под ними blur-menus)
 panel    = 0.72    # панель GNOME Shell
 terminal = 0.94    # kitty background_opacity
 
