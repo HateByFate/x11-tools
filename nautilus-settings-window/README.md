@@ -8,6 +8,8 @@
 | --- | --- | --- |
 | `01-preferences-window.patch` | `src/resources/ui/nautilus-preferences-dialog.ui`, `src/nautilus-preferences-dialog.c` | `AdwPreferencesDialog` → `AdwApplicationWindow` + `AdwNavigationSplitView`; страницы в `GtkStack`; в окно переехали сочетания клавиш, действия окна, справка и «О файлах» |
 | `02-po-ru-settings.patch` | `po/ru.po` | перевод новых строк окна |
+| `03-stack-transition.patch` | `.ui` | `crossfade` 180 мс между разделами |
+| `04-stack-non-homogeneous.patch` | `.ui` | `vhomogeneous=false`: прокрутка идёт по содержимому видимого раздела, а не по самому высокому |
 
 Шестерёнку в шапке переделывает `../nautilus-toolbar-layout/07-settings-button.patch`.
 
@@ -49,7 +51,10 @@ AdwApplicationWindow        ← класс nautilus-window (наш радиус/
 
 - страницы больше не прокручиваются сами (`settings_disable_inner_scrolling`);
 - крутит внешний `GtkScrolledWindow` с `propagate-natural-width/height=false`;
-- `GtkStack` переключается с `crossfade` 180 мс (`03-stack-transition.patch`).
+- `GtkStack` переключается с `crossfade` 180 мс (`03-stack-transition.patch`);
+- `GtkStack` не однороден по высоте (`04-stack-non-homogeneous.patch`): иначе
+  он равен самому высокому разделу («Сочетания клавиш», ~3000 px) и короткие
+  разделы прокручиваются в пустоту.
 
 Итог: 820×600 постоянно, размер окна при смене раздела не меняется. Сама
 смена — `crossfade` 180 мс (`03-stack-transition.patch`).

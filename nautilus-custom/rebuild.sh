@@ -61,7 +61,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our8
+OUR=+our9
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -164,6 +164,13 @@ fi
 if grep -q '<property name="transition-type">none</property>' \
         src/resources/ui/nautilus-preferences-dialog.ui; then
     patch -p1 --forward < "$SETTINGS/03-stack-transition.patch"
+fi
+
+# Прокрутка раздела — только по его содержимому: GtkStack по умолчанию
+# вертикально однороден и получает высоту самого высокого раздела, из-за
+# чего на коротких разделах скроллер прокручивался в пустоту.
+if ! grep -q 'vhomogeneous' src/resources/ui/nautilus-preferences-dialog.ui; then
+    patch -p1 --forward < "$SETTINGS/04-stack-non-homogeneous.patch"
 fi
 
 # Видимые столбцы списка в окне настроек («Видимые столбцы…» из меню мы

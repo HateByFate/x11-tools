@@ -1,0 +1,22 @@
+Окно настроек: прокрутка только по содержимому раздела.
+
+GtkStack по умолчанию вертикально однороден (vhomogeneous=true): стек
+получает высоту самого высокого раздела, и каждому разделу достаётся она
+же. Раздел «Сочетания клавиш» — 53 строки (~3000 px), поэтому на «Общих»
+(~1100 px) внешний скроллер давал ~1900 px пустоты: список кончается, а
+прокрутка продолжается. Ставим vhomogeneous=false — высота стека следует
+за видимым разделом; минимальную высоту по-прежнему гасит внешний
+GtkScrolledWindow, размер окна не меняется.
+
+Применять после 01-preferences-window.patch и 03-stack-transition.patch.
+
+--- a/src/resources/ui/nautilus-preferences-dialog.ui
++++ b/src/resources/ui/nautilus-preferences-dialog.ui
+@@ -330,6 +330,7 @@
+                       <object class="GtkStack" id="stack">
+                         <property name="transition-type">crossfade</property>
+                         <property name="transition-duration">180</property>
++                        <property name="vhomogeneous">false</property>
+ 
+                         <child>
+                           <object class="GtkStackPage">
