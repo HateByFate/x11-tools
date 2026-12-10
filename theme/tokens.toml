@@ -1,0 +1,230 @@
+# Единственный источник цветов темы Vesper.
+#
+# Всё остальное — kitty, GTK4/GTK3, Qt5/Qt6, Firefox — генерируется
+# из этого файла: python3 theme/gen.py --apply
+#
+# База — #101010 (палитра kitty/Vesper). Сине-серая рампа Fluent,
+# которую когда-то навязал recolor-vesper.py, переводится в нейтральные
+# серые с тем же порядком светлоты (таблица [gtk.legacy]).
+# Акцент и ANSI-цвета не меняются.
+
+[meta]
+name = "Vesper"
+description = "нейтральный тёмный фон #101010 + янтарный акцент #ffc799"
+
+[base]
+bg            = "#101010"   # фон окон и терминала
+bg_deep       = "#0a0a0a"   # таб-бар, панель, самые тёмные зоны
+surface       = "#141414"   # шапки, диалоги
+surface_alt   = "#161616"   # чередующиеся строки
+view          = "#191919"   # списки, поля ввода
+card          = "#1b1b1b"   # карточки, кнопки
+popover       = "#1f1f1f"   # поповеры, подсказки
+hover         = "#212121"   # hover / неактивные плашки
+disabled      = "#262626"   # неактивные элементы
+sidebar       = "#131313"   # сайдбар
+border        = "#2d2d2d"   # границы, выделение
+border_strong = "#3e3e3e"   # выраженные границы
+
+text          = "#e9e9ee"   # основной текст
+text_dim      = "#c6c6c6"   # вторичный текст
+text_muted    = "#8b8b8b"   # подсказки, плейсхолдеры
+
+accent        = "#ffc799"   # янтарный Vesper
+accent_hover  = "#ffddb8"
+accent_pressed = "#e8ae7a"
+accent_fg     = "#1a1a1a"   # текст на янтарной плашке
+
+white         = "#ffffff"
+black         = "#101010"
+red           = "#ff8080"
+green         = "#99ffe4"
+yellow        = "#ffc799"
+
+# ANSI-палитра терминала (kitty). Порядок и значения — как в kitty.conf.
+[ansi]
+"0"  = "#232323"
+"1"  = "#ff8080"
+"2"  = "#99ffe4"
+"3"  = "#ffc799"
+"4"  = "#a0a0a0"
+"5"  = "#ffc799"
+"6"  = "#99ffe4"
+"7"  = "#a0a0a0"
+"8"  = "#7e7e7e"
+"9"  = "#ff8080"
+"10" = "#99ffe4"
+"11" = "#ffc799"
+"12" = "#a0a0a0"
+"13" = "#ffc799"
+"14" = "#99ffe4"
+"15" = "#ffffff"
+
+# ── kitty ────────────────────────────────────────────────────────────
+# Значения — имя токена из [base]/[ansi] или готовый #hex.
+[kitty]
+background            = "bg"
+foreground            = "text"
+selection_background  = "border"
+selection_foreground  = "text"
+cursor                = "accent"
+cursor_text_color     = "bg"
+url_color             = "ansi.6"
+active_tab_background   = "accent"
+active_tab_foreground   = "bg"
+inactive_tab_background = "bg"
+inactive_tab_foreground = "ansi.8"
+tab_bar_background      = "bg_deep"
+
+# ── GTK4: именованные цвета libadwaita ───────────────────────────────
+[gtk4.named]
+window_bg_color          = "bg"
+window_fg_color          = "text"
+view_bg_color            = "view"
+view_fg_color            = "text"
+headerbar_bg_color       = "surface"
+headerbar_fg_color       = "text"
+headerbar_backdrop_color = "bg"
+card_bg_color            = "card"
+card_fg_color            = "text"
+dialog_bg_color          = "surface"
+popover_bg_color         = "popover"
+popover_fg_color         = "text"
+sidebar_bg_color         = "sidebar"
+accent_color             = "accent"
+accent_bg_color          = "accent"
+accent_fg_color          = "accent_fg"
+
+# Сине-серая рампа Fluent -> нейтральная (светлота сохранена, сдвиг
+# к якорю #101010). Применяется к fluent-dark.css, gtk.css и GTK3.
+# Повторный запуск ничего не меняет: старых значений уже нет.
+[gtk.legacy]
+"0f121a" = "0d0d0d"
+"12151e" = "101010"
+"151924" = "141414"
+"17171b" = "101010"
+"171b24" = "161616"
+"181c26" = "171717"
+"191e29" = "191919"
+"1b202b" = "1b1b1b"
+"1e2430" = "1f1f1f"
+"1e2432" = "1f1f1f"
+"202632" = "212121"
+"242b39" = "262626"
+"2a3243" = "2d2d2d"
+"3a4459" = "3e3e3e"
+"0b0e14" = "090909"
+"0d1017" = "0b0b0b"
+"0a0c12" = "070707"
+"05060a" = "010101"
+"141822" = "131313"
+"c9d2e3" = "c6c6c6"
+
+# ── Qt5/Qt6 (формат qt5ct/qt6ct) ─────────────────────────────────────
+# Роли идут в порядке QPalette::ColorRole; порядок задан в gen.py.
+[qt.roles]
+Window          = "bg"
+Background      = "bg"
+WindowText      = "text"
+Foreground      = "text"
+Base            = "view"
+AlternateBase   = "surface_alt"
+ToolTipBase     = "popover"
+ToolTipText     = "text"
+Text            = "text"
+PlaceholderText = "text_muted"
+Button          = "card"
+ButtonText      = "text"
+BrightText      = "white"
+Link            = "accent"
+LinkVisited     = "accent_pressed"
+Highlight       = "accent"
+HighlightedText = "accent_fg"
+Light           = "disabled"
+Midlight        = "hover"
+Dark            = "bg_deep"
+Mid             = "surface_alt"
+Shadow          = "#010101"
+
+[qt]
+# доля подмешивания фона для неактивных/отключённых цветов
+disabled_mix = 0.55
+
+# ── Firefox (chrome/userChrome.css) ──────────────────────────────────
+[firefox]
+profile = "7xzsuitd.default-esr-2"
+
+[[firefox.vars]]
+name  = "--lwt-accent-color"
+value = "bg"
+[[firefox.vars]]
+name  = "--lwt-text-color"
+value = "text"
+[[firefox.vars]]
+name  = "--toolbar-bgcolor"
+value = "surface"
+[[firefox.vars]]
+name  = "--toolbar-color"
+value = "text"
+[[firefox.vars]]
+name  = "--toolbarbutton-icon-fill"
+value = "text"
+[[firefox.vars]]
+name  = "--toolbarbutton-hover-background"
+value = "rgba(255, 199, 153, 0.14)"
+[[firefox.vars]]
+name  = "--toolbarbutton-active-background"
+value = "rgba(255, 199, 153, 0.24)"
+[[firefox.vars]]
+name  = "--tab-selected-bgcolor"
+value = "view"
+[[firefox.vars]]
+name  = "--tab-selected-textcolor"
+value = "text"
+[[firefox.vars]]
+name  = "--lwt-tab-text"
+value = "text"
+[[firefox.vars]]
+name  = "--tab-loading-fill"
+value = "accent"
+[[firefox.vars]]
+name  = "--tab-line-color"
+value = "accent"
+[[firefox.vars]]
+name  = "--toolbar-field-background-color"
+value = "view"
+[[firefox.vars]]
+name  = "--toolbar-field-focus-background-color"
+value = "card"
+[[firefox.vars]]
+name  = "--toolbar-field-color"
+value = "text"
+[[firefox.vars]]
+name  = "--toolbar-field-focus-color"
+value = "text"
+[[firefox.vars]]
+name  = "--urlbar-box-bgcolor"
+value = "view"
+[[firefox.vars]]
+name  = "--urlbar-box-text-color"
+value = "text"
+[[firefox.vars]]
+name  = "--urlbar-popup-url-color"
+value = "accent"
+[[firefox.vars]]
+name  = "--focus-outline-color"
+value = "accent"
+[[firefox.vars]]
+name  = "--sidebar-background-color"
+value = "surface"
+[[firefox.vars]]
+name  = "--sidebar-text-color"
+value = "text"
+
+# ── GNOME Shell ──────────────────────────────────────────────────────
+# Shell-тема kitty-glass-shell уже в палитре #101010 с янтарём;
+# генератор только проверяет, что она не разъехалась с токенами.
+[shell]
+theme_file = ".local/share/themes/kitty-glass-shell/gnome-shell/gnome-shell.css"
+panel_rgba = "rgba(16, 16, 16, 0.72)"
+accent_rgb = "255, 199, 153"

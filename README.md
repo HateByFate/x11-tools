@@ -18,6 +18,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | Файл | Что делает |
 | --- | --- |
 | [`flameshot/`](flameshot/) | Готовый `flameshot.ini`: в панели только рисование, стрелка и копирование; без сохранения на диск, подсказок и уведомлений; серая рамка, красная кисть. |
+| [`theme/`](theme/) | Единая палитра Vesper: один `tokens.toml` → kitty, GTK4/GTK3, Qt5/Qt6, Firefox. `make theme` пишет конфиги, `make theme-check` сверяет; shell-тему только проверяет. |
 | [`nautilus-templates/`](nautilus-templates/) | Шаблоны для встроенного пункта Nautilus «Создать документ» (правый клик по фону папки). Ставятся в `~/Templates`: `make install-templates`. |
 | [`nautilus-scripts/`](nautilus-scripts/) | Скрипты для меню Nautilus «Скрипты»: копировать путь, сделать исполняемым, сжать в `.tar.gz`, открыть в редакторе. Ставятся в `~/.local/share/nautilus/scripts`: `make install-scripts`. |
 | [`nautilus-custom/`](nautilus-custom/) | **Одна сборка Nautilus со всеми правками сразу**: места в сайдбаре, иконки меню, без «Отправить по эл. почте…»/«Видимые столбцы…», «Отправить в корзину» → «Удалить». Отдельные сборки затирали друг друга: `make nautilus-custom`, `make install-nautilus-custom`. |

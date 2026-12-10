@@ -368,22 +368,45 @@ projects edit x11-tools          # карточка проекта в ~/debian-a
 
 | # | Задача | Решение | Риск |
 | --- | --- | --- | --- |
-| X-2 | одна тема: kitty, GTK, Shell, Qt, Telegram | токены + генераторы; свести kitty `#101010` и GTK `#12151e`, закрыть `qt6ct`/Firefox | низкий |
+| X-2 | одна тема: kitty, GTK, Shell, Qt, Telegram | ✅ токены + генераторы `theme/`; база `#101010`, телеграм отдельно | низкий |
 | X-4 | вид быстрых настроек | сначала `just-perfection` + CSS shell-темы, затем QST (Shell 48/49) | низкий |
 | X-3 | питание как на десктопе | `powerprofilesctl set balanced`, `power-saver-profile-on-low-battery false`; battery-строки прятать патчем `cc-power-panel` | низкий–средний |
 | X-1 | прослушивание микрофона в Настройках | сначала `pactl load-module module-loopback`, потом switch в `cc-input-panel` (libpulse уже слинкован) | высокий |
+
+**X-2 (тема) — сделано 2026-12-10.** Каталог `theme/`: `tokens.toml` (единственный
+источник) + `gen.py` (stdlib, Python 3.11+) + README; цели `make theme`,
+`theme-dry`, `theme-check`. Генератор пишет:
+
+- `~/.config/kitty/theme.conf` (`include` в `kitty.conf`, старые цвета убраны);
+- `@define-color` в `~/.config/gtk-4.0/gtk.css` и перекраску рампы в
+  `gtk.css`/`fluent-dark.css`/`gtk-3.0/gtk.css` по таблице `[gtk.legacy]`;
+- схему из 22 ролей `QPalette` для `qt5ct` (и `qt6ct` на будущее) +
+  `color_scheme_path`/`custom_palette=true`;
+- `vesper-palette.css` в профиль Firefox (`@import` из `customChrome.css`);
+- shell-тему `kitty-glass-shell` только **проверяет** (панель
+  `rgba(16,16,16,.72)`, акцент `255,199,153`) — она уже в палитре.
+
+База выбрана **`#101010`** (kitty/Vesper), поэтому сине-серая рампа Fluent
+(`#12151e…`, которую навязал `recolor-vesper.py`) переведена в нейтральную
+с сохранением порядка светлоты; акцент и ANSI не менялись. Бэкапы —
+`~/.cache/x11-theme-backups/<дата>/`. **Telegram** — задача X-2b: он рисует
+своей палитрой, а полного шаблона `.tdesktop-palette` (все ключи) под рукой
+нет; без него получим чёрные элементы.
 
 X-1 и X-3 — один пакет `gnome-control-center`: одна сборка, один `apt-mark hold`.
 
 Факты 2026-12-10: `Chassis: desktop`, батареи нет; PPD активен, профиль
 `performance`; GNOME 48.7; QST поддерживает Shell 48/49; в
 `~/.config/gtk-4.0/gtk.css` 1010 строк Vesper-перекраски, shell-тема
-`kitty-glass-shell`.
+`kitty-glass-shell`. После X-2 цвета GTK берутся из `theme/tokens.toml`
+(нейтральная рампа `#101010`), руками `gtk.css`/`fluent-dark.css` не правят.
 
 ## Где что искать
 
 - Задачи проекта — `task project:x11-tools list` (Vikunja: `projects sync`);
   файлов-карточек в репозитории нет, план — раздел «GNOME-окружение» выше.
+- Тема окружения — `theme/tokens.toml` + `theme/gen.py` (`make theme`,
+  `make theme-check`); конфиги kitty/GTK/Qt/Firefox только генерируются.
 - Рабочий исходник после сборки: `~/.cache/nautilus-custom/nautilus-<версия>`
   (другой каталог — `WORKDIR=… ./nautilus-custom/rebuild.sh`).
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не

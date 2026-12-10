@@ -159,6 +159,19 @@ install-settings-css:
 	-nautilus -q
 	@echo "откат: удалить блок между >>> и <<< nautilus-settings-window"
 
+# Тема Vesper: один источник цветов (theme/tokens.toml) -> kitty, GTK4/GTK3,
+# Qt5/Qt6, Firefox. Shell-тему только проверяет. См. theme/README.md.
+THEME := theme
+
+theme:
+	python3 $(THEME)/gen.py --apply
+
+theme-dry:
+	python3 $(THEME)/gen.py
+
+theme-check:
+	python3 $(THEME)/gen.py --check
+
 # Старые имена целей ведут в объединённую сборку: отдельные сборки затирали
 # друг друга (общий /usr/bin/nautilus и nautilus.mo).
 menu-icons places-hide:
@@ -204,4 +217,5 @@ clean:
         menu-icons install-menu-icons \
         places-hide install-places-hide \
         nautilus-custom install-nautilus-custom check-nautilus \
-        hold-nautilus unhold-nautilus
+        hold-nautilus unhold-nautilus \
+        theme theme-dry theme-check
