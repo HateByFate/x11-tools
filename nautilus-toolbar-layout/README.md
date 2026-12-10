@@ -1,6 +1,6 @@
 # nautilus-toolbar-layout
 
-Пять патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
+Шесть патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
 окно и оставляют сайдбар плавающей карточкой под ней.
 
 | Патч | Файлы | Что делает |
@@ -10,6 +10,7 @@
 | `03-app-menu.patch` | `src/nautilus-window.c`, `nautilus-toolbar.c/.h` | модель `app_menu` из шаблона окна передаётся кнопке «⋯», чтобы подписи Undo/Redo продолжали обновляться |
 | `04-header-tweaks.patch` | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` | «⋯» → шестерёнка; кнопка режима просмотра без «▾»: `AdwSplitButton` → `GtkButton` с классом `view-toggle`, меню «Параметры отображения» и его модель вырезаны вместе с C-кодом |
 | `05-search-pill.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-toolbar.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` | поиск — круглая лупа, при нажатии разворачивается в пилюлю с полем ввода справа (путь на это время убирается); клик мимо поля закрывает поиск; пилюля пути — по ширине содержимого, но не шире 520 px (дальше прокрутка) |
+| `06-search-icon.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-query-editor.c` | значок поиска — обычная лупа `system-search-symbolic` вместо «папки с лупой»: и на кнопке, и в префиксе открытого поля |
 
 ## Зачем
 
@@ -74,6 +75,7 @@ AdwToastOverlay
 - 03 — по `nautilus_toolbar_set_app_menu` в `nautilus-toolbar.c`.
 - 04 — по классу `view-toggle` в `nautilus-view-controls.ui`.
 - 05 — по `search_area_stack` в `nautilus-toolbar.ui`.
+- 06 — по `system-search-symbolic` в `nautilus-toolbar.ui`.
 
 Проверить, что стоит сборка с патчами:
 

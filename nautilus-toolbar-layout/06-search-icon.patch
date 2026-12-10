@@ -1,0 +1,24 @@
+diff -u -r a/src/nautilus-query-editor.c b/src/nautilus-query-editor.c
+--- a/src/nautilus-query-editor.c	2026-12-10 09:40:12.652389646 +0300
++++ b/src/nautilus-query-editor.c	2026-12-10 09:40:17.148323296 +0300
+@@ -857,7 +857,7 @@
+ 
+     gtk_image_set_from_icon_name (GTK_IMAGE (editor->prefix_icon),
+                                   (editor->location != NULL ?
+-                                   "nautilus-folder-search-symbolic" :
++                                   "system-search-symbolic" :
+                                    "edit-find-symbolic"));
+     gtk_text_set_placeholder_text (GTK_TEXT (editor->text),
+                                    (editor->location != NULL ?
+diff -u -r a/src/resources/ui/nautilus-toolbar.ui b/src/resources/ui/nautilus-toolbar.ui
+--- a/src/resources/ui/nautilus-toolbar.ui	2026-12-10 09:40:12.644389765 +0300
++++ b/src/resources/ui/nautilus-toolbar.ui	2026-12-10 09:40:14.888356637 +0300
+@@ -127,7 +127,7 @@
+                         <property name="halign">center</property>
+                         <property name="valign">center</property>
+                         <property name="action_name">slot.search-visible</property>
+-                        <property name="icon_name">nautilus-folder-search-symbolic</property>
++                        <property name="icon_name">system-search-symbolic</property>
+                         <style>
+                           <class name="search-toggle"/>
+                         </style>

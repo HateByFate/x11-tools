@@ -32,6 +32,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-toolbar-layout/03-app-menu.patch` | модель `app_menu` передаётся кнопке «⋯» из окна — Undo/Redo сохраняют динамические подписи | `src/nautilus-window.c`, `src/nautilus-toolbar.c/.h` |
 | `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
 | `../nautilus-toolbar-layout/05-search-pill.patch` | поиск — круглая лупа → разворачивается в пилюлю с полем ввода справа; клик мимо поля закрывает поиск; путь по ширине содержимого до 520 px | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` |
+| `../nautilus-toolbar-layout/06-search-icon.patch` | значок поиска — обычная лупа `system-search-symbolic` (кнопка и префикс поля) | `nautilus-toolbar.ui`, `src/nautilus-query-editor.c` |
 
 Порядок и идемпотентность заданы в `rebuild.sh`: он проверяет `place_is_hidden` в
 `nautilusgtkplacessidebar.c`, наличие `src/nautilus-menu-icons.c` и строку `_Удалить`
@@ -71,8 +72,8 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our3** — наша сборка (2026-12-10, лупа-поиск и путь по содержимому).
-  `make check-nautilus` проходит 7/7, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
+  **48.3-2+our4** — наша сборка (2026-12-10, лупа-поиск, путь по содержимому,
+  простая лупа). `make check-nautilus` проходит 7/7, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
   `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
   остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
@@ -81,7 +82,7 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Там лежит исходник 48.3, патченный до `+our3`, и `.deb`;
+  перезагрузкой). Там лежит исходник 48.3, патченный до `+our4`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
@@ -104,6 +105,11 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   `nautilus_window_slot_set_search_visible(FALSE)`, функция стала публичной).
   Пилюля пути — по содержимому: `halign=start` + `propagate-natural-width` +
   `max-content-width=520` в `nautilus-pathbar.c`. Стрелки — одна общая пилюля.
+- **2026-12-10, версия `+our4`:** `06-search-icon.patch` — значок поиска заменён
+  на обычную лупу `system-search-symbolic` (кнопка в шапке и префикс открытого
+  поля), вместо `nautilus-folder-search-symbolic` («папка с лупой»). Иконка
+  большого статуса «ничего не найдено» (`nautilus-files-view.c`) намеренно
+  оставлена прежней.
 
 ## Что уже закрыто (2026-12-10)
 
