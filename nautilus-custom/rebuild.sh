@@ -11,7 +11,7 @@
 #   • «⋯» → шестерёнка, у кнопки режима убран «▾» с меню «Параметры
 #     отображения» (nautilus-toolbar-layout, патч 04);
 #   • поиск — лупа, которая разворачивается в пилюлю справа, путь по
-#     ширине содержимого; клик мимо поля закрывает поиск (патчи 05 и 09);
+#     ширине содержимого; клик мимо поля закрывает поиск (патчи 05, 09 и 10);
 #   • значок поиска — обычная лупа, а не «папка с лупой» (патч 06);
 #   • шестерёнка открывает полноценное окно настроек с сайдбаром вместо
 #     поповера «⋯»; в окно переехали сочетания клавиш, действия окна,
@@ -61,7 +61,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our10
+OUR=+our11
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -150,6 +150,12 @@ fi
 # забирает, поэтому focus-leave молчит и поиск оставался открытым.
 if ! grep -q 'search_blank_press' src/nautilus-toolbar.c; then
     patch -p1 --forward < "$TOOLBAR/09-search-blank-click.patch"
+fi
+
+# То же для пустого места сайдбара: строки фокус забирают, а фон карточки —
+# нет, поэтому поиск оставался открытым и там.
+if ! grep -q 'on_sidebar_click_released' src/nautilus-window.c; then
+    patch -p1 --forward < "$TOOLBAR/10-sidebar-blank-click.patch"
 fi
 
 # Окно настроек вместо AdwPreferencesDialog: AdwApplicationWindow →

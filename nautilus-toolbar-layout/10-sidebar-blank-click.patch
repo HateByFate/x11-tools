@@ -1,0 +1,54 @@
+Клик по пустому месту сайдбара закрывает поиск.
+
+Строки сайдбара поиск закрывают сами: клик забирает фокус, у поля поиска
+срабатывает GtkEventControllerFocus::leave. А фон карточки — между строками
+и под ними — фокус не забирает, поэтому поиск оставался открытым.
+
+Патч вешает GtkGestureClick на NautilusGtkPlacesSidebar: любой клик в
+сайдбаре закрывает поиск активного слота, как Esc. Перетаскивания в
+сайдбаре нет, поэтому проверок не нужно; строки, которые claim'ят нажатие
+(и так забирают фокус), жест просто не получает.
+
+Маркер в rebuild.sh — on_sidebar_click_released в src/nautilus-window.c.
+
+diff -u -r a/src/nautilus-window.c b/src/nautilus-window.c
+--- a/src/nautilus-window.c	2026-12-10 11:56:09.903725910 +0300
++++ b/src/nautilus-window.c	2026-12-10 11:56:03.471844024 +0300
+@@ -690,6 +690,23 @@
+     adw_overlay_split_view_set_show_sidebar (ADW_OVERLAY_SPLIT_VIEW (window->split_view), !revealed);
+ }
+ 
++/* Клик по пустому месту сайдбара закрывает поиск. Строки и так забирают
++ * фокус, а фон карточки — нет, поэтому focus-leave на поле поиска молчит. */
++static void
++on_sidebar_click_released (GtkGestureClick *gesture,
++                           int              n_press,
++                           double           x,
++                           double           y,
++                           NautilusWindow  *window)
++{
++    NautilusWindowSlot *slot = nautilus_window_get_active_slot (window);
++
++    if (slot != NULL && nautilus_window_slot_get_search_visible (slot))
++    {
++        nautilus_window_slot_set_search_visible (slot, FALSE);
++    }
++}
++
+ static void
+ nautilus_window_set_up_sidebar (NautilusWindow *window)
+ {
+@@ -698,6 +715,13 @@
+                                                  | NAUTILUS_OPEN_FLAG_NEW_TAB
+                                                  | NAUTILUS_OPEN_FLAG_NEW_WINDOW));
+ 
++    /* Клик по пустому месту карточки закрывает поиск, как Esc (патч 10). */
++    GtkGesture *sidebar_click = gtk_gesture_click_new ();
++    gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (sidebar_click), GDK_BUTTON_PRIMARY);
++    g_signal_connect (sidebar_click, "released",
++                      G_CALLBACK (on_sidebar_click_released), window);
++    gtk_widget_add_controller (window->places_sidebar, GTK_EVENT_CONTROLLER (sidebar_click));
++
+     g_signal_connect (window->places_sidebar, "drag-action-requested",
+                       G_CALLBACK (places_sidebar_drag_action_requested_cb), window);
+ #if 0 && NAUTILUS_DND_NEEDS_GTK4_REIMPLEMENTATION
