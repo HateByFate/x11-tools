@@ -1,0 +1,8 @@
+{
+  "uuid": "qs-control-center@hatebyfate",
+  "name": "Quick Settings Control Center",
+  "description": "Раскладка быстрых настроек в духе iPadOS Control Center: высокий медиа-тайл, круглые кнопки, плитки-карточки. Часть проекта x11-tools.",
+  "version": 1,
+  "shell-version": ["48"],
+  "url": "https://github.com/HateByFate/x11-tools"
+}

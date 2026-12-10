@@ -184,6 +184,25 @@ install-settings-css:
 	-nautilus -q
 	@echo "откат: удалить блок между >>> и <<< nautilus-settings-window"
 
+# Расширение Shell: быстрые настройки в духе Control Center. Ставится в
+# пользовательский каталог расширений, откат — gnome-extensions disable.
+QS_EXT := $(HOME)/.local/share/gnome-shell/extensions/qs-control-center@hatebyfate
+
+install-qs:
+	@mkdir -p $(QS_EXT)
+	cp qs-control-center/metadata.json qs-control-center/extension.js \
+	   qs-control-center/stylesheet.css $(QS_EXT)/
+	-gnome-extensions enable qs-control-center@hatebyfate
+	@echo "расширение: $(QS_EXT)"
+	@echo "откат: gnome-extensions disable qs-control-center@hatebyfate"
+
+uninstall-qs:
+	-gnome-extensions disable qs-control-center@hatebyfate
+	rm -rf $(QS_EXT)
+
+check-qs:
+	@./qs-control-center/check.sh
+
 # Тема Vesper: один источник цветов (theme/tokens.toml) -> kitty, GTK4/GTK3,
 # Qt5/Qt6, Firefox. Shell-тему только проверяет. См. theme/README.md.
 THEME := theme
