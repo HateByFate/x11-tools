@@ -23,8 +23,8 @@ AdwApplicationWindow        ← класс nautilus-window (наш радиус/
          │           └─ GtkListBox.navigation-sidebar.settings-list
          │              (заголовки «Настройки» / «Приложение», 8 разделов)
          └─ content: GtkScrolledWindow
-                     └─ GtkStack (transition none)
-                        ├─ general      ← старые «Общие» + подписи значков
+                     └─ GtkStack (crossfade 180 ms)
+                        ├─ general      ← старые «Общие» + подписи значков + столбцы списка
                         ├─ behavior     ← пункты контекстного меню
                         ├─ performance  ← поиск/миниатюры/счётчики
                         ├─ datetime     ← формат даты и времени
@@ -38,7 +38,8 @@ AdwApplicationWindow        ← класс nautilus-window (наш радиус/
 `show_create_link_row`, `show_delete_permanently_row`, `search_recursive_row`,
 `thumbnails_row`, `count_row`, `date_format_simple_row`/`_button`,
 `date_format_detailed_row`/`_button`, `captions_0..2_comborow`) сохранены,
-поэтому `nautilus_preferences_dialog_setup()` не меняется.
+поэтому `nautilus_preferences_dialog_setup()` не меняется. Группу «Столбцы
+списка» и её `id` (`column_*_row`) добавляет `../nautilus-list-columns/`.
 
 ## Почему окно не «прыгает» в размере
 
@@ -48,10 +49,10 @@ AdwApplicationWindow        ← класс nautilus-window (наш радиус/
 
 - страницы больше не прокручиваются сами (`settings_disable_inner_scrolling`);
 - крутит внешний `GtkScrolledWindow` с `propagate-natural-width/height=false`;
-- `GtkStack` переключается без анимации (`transition-type=none`).
+- `GtkStack` переключается с `crossfade` 180 мс (`03-stack-transition.patch`).
 
-Итог: 820×600 постоянно, переключение мгновенное, как в самом Nautilus и
-gnome-control-center.
+Итог: 820×600 постоянно, размер окна при смене раздела не меняется. Сама
+смена — `crossfade` 180 мс (`03-stack-transition.patch`).
 
 ## Оформление
 

@@ -1,0 +1,15 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -6745,3 +6745,12 @@
+ 
+ msgid "Uncheck a section to hide it from the sidebar."
+ msgstr "Снимите галочку, чтобы скрыть раздел из боковой панели."
++
++msgid "List View Columns"
++msgstr "Столбцы списка"
++
++msgid "Choose which columns are shown in the list view. The name column is always shown."
++msgstr "Выберите, что показывать в списке. Столбец «Имя» показывается всегда."
++
++msgid "Always shown"
++msgstr "Показывается всегда"

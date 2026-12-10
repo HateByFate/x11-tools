@@ -37,6 +37,8 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-settings-window/01-preferences-window.patch` | окно настроек вместо `AdwPreferencesDialog`: сайдбар-карточка, 8 разделов, компактный размер | `src/resources/ui/nautilus-preferences-dialog.ui`, `src/nautilus-preferences-dialog.c` |
 | `../nautilus-settings-window/02-po-ru-settings.patch` | перевод новых строк окна (Поведение, Действия, Дата и время, …) | `po/ru.po` |
 | `../nautilus-settings-window/03-stack-transition.patch` | разделы окна меняются плавно: `crossfade` 180 мс вместо мгновенной подмены страницы | `src/resources/ui/nautilus-preferences-dialog.ui` |
+| `../nautilus-list-columns/01-list-columns.patch` | «Столбцы списка» в окне настроек: переключатели видимости столбцов (пишут `default-visible-columns`) и ключ `show-star-column` для «звезды» | `data/org.gnome.nautilus.gschema.xml`, `src/nautilus-global-preferences.h`, `src/nautilus-list-view.c`, `nautilus-preferences-dialog.ui/.c` |
+| `../nautilus-list-columns/02-po-ru-columns.patch` | перевод группы «Столбцы списка» | `po/ru.po` |
 | `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
 | `../nautilus-toolbar-layout/05-search-pill.patch` | поиск — круглая лупа → разворачивается в пилюлю с полем ввода справа; клик мимо поля закрывает поиск; путь по ширине содержимого до 520 px | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` |
 | `../nautilus-toolbar-layout/06-search-icon.patch` | значок поиска — обычная лупа `system-search-symbolic` (кнопка и префикс поля) | `nautilus-toolbar.ui`, `src/nautilus-query-editor.c` |
@@ -59,7 +61,7 @@ make nautilus-custom / make install-nautilus-custom
 ### Проверить, что стоит именно наша сборка
 
 ```sh
-make check-nautilus        # 7 проверок, код 1 при провале
+make check-nautilus        # 12 проверок, код 1 при провале
 ```
 
 Вручную то же самое:
@@ -70,8 +72,10 @@ strings /usr/bin/nautilus | grep -q 'nautilus_menu_icons_install'    # икон�
 strings /usr/bin/nautilus | grep -c 'view.send-email'                # 0 — пункт убран
 strings /usr/bin/nautilus | grep -q 'settings-action'                # окно настроек
 strings /usr/bin/nautilus | grep -q 'preferences-system-symbolic'    # шестерёнка-кнопка
+strings /usr/bin/nautilus | grep -q 'column_star_row'                # столбцы списка
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/nautilus.mo | grep -A1 '^msgid "Mo_ve to Trash"'   # msgstr "_Удалить"
 gsettings get org.gnome.nautilus.preferences hidden-places           # массив URI
+gsettings get org.gnome.nautilus.list-view show-star-column          # ключ «звезды»
 ```
 
 Откат к стоковому пакету: `make unhold-nautilus && sudo apt install --reinstall nautilus`
@@ -81,8 +85,8 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our5** — наша сборка (2026-12-10, окно настроек вместо поповера
-  «⋯»). `make check-nautilus` проходит 10/10, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
+  **48.3-2+our7** — наша сборка (2026-12-10, окно настроек вместо поповера
+  «⋯», «Столбцы списка»). `make check-nautilus` проходит 12/12, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
   `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
   остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
@@ -91,7 +95,7 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Там лежит исходник 48.3, патченный до `+our4`, и `.deb`;
+  перезагрузкой). Там лежит исходник 48.3, патченный до `+our7`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
@@ -126,6 +130,16 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   Правило: `transition` по событию — можно (в простое 0 %), бесконечные
   `@keyframes` — нельзя (см. «лава» ниже). Выделение строк файлов не
   анимируется: Ctrl+A на 5 000 файлов = 5 000 переходов разом.
+- **2026-12-10, версия `+our7`:** «Столбцы списка» в окне настроек
+  (`nautilus-list-columns`). Переключатели Size/Modified/Type/Owner/Group/
+  Permissions/Detailed Type/Accessed/Created/Recency пишут массив
+  `org.gnome.nautilus.list-view default-visible-columns` (порядок — из
+  `default-column-order`), «Имя» всегда включено: без него нет значка,
+  отступов, дерева папок и растягивания на ширину. «Звезда» в набор столбцов
+  не входит (list view добавляет её принудительно), для неё новый ключ
+  `show-star-column` (bool, `true`) и подписка `changed::` — скрывается сразу,
+  в открытых окнах. Per-folder метаданные по-прежнему главнее; сейчас их нет
+  ни в одной папке, поэтому переключатели действуют везде.
 
 **Важно про проверку окна настроек:** в gresource этот `.ui` объявлен
 `compressed="true"`, поэтому `strings /usr/bin/nautilus` его НЕ видит — ни

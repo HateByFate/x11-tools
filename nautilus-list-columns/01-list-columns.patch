@@ -1,0 +1,271 @@
+--- a/data/org.gnome.nautilus.gschema.xml
++++ b/data/org.gnome.nautilus.gschema.xml
+@@ -242,6 +242,11 @@
+       <default>[ 'name', 'size', 'type', 'owner', 'group', 'permissions', 'mime_type', 'where', 'date_modified', 'date_modified_with_time', 'date_accessed', 'date_created', 'recency', 'starred' ]</default>
+       <summary>Column order in list view</summary>
+     </key>
++    <key type="b" name="show-star-column">
++      <default>true</default>
++      <summary>Show star column</summary>
++      <description>Whether to show the star column in list view where starring is supported.</description>
++    </key>
+     <key type="b" name="use-tree-view">
+       <default>false</default>
+       <summary>Use tree view</summary>
+--- a/src/nautilus-global-preferences.h
++++ b/src/nautilus-global-preferences.h
+@@ -85,6 +85,7 @@
+ #define NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_ZOOM_LEVEL		"default-zoom-level"
+ #define NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_VISIBLE_COLUMNS		"default-visible-columns"
+ #define NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_COLUMN_ORDER		"default-column-order"
++#define NAUTILUS_PREFERENCES_LIST_VIEW_SHOW_STAR_COLUMN			"show-star-column"
+ #define NAUTILUS_PREFERENCES_LIST_VIEW_USE_TREE                         "use-tree-view"
+ 
+ enum
+--- a/src/nautilus-list-view.c
++++ b/src/nautilus-list-view.c
+@@ -180,8 +180,10 @@
+     g_hash_table_insert (visible_columns_hash, g_strdup ("name"), g_strdup ("name"));
+ 
+     /* always show star column if supported */
+-    if (nautilus_tag_manager_can_star_contents (nautilus_tag_manager_get (), location) ||
+-        g_file_has_uri_scheme (location, SCHEME_STARRED))
++    if (g_settings_get_boolean (nautilus_list_view_preferences,
++                                NAUTILUS_PREFERENCES_LIST_VIEW_SHOW_STAR_COLUMN) &&
++        (nautilus_tag_manager_can_star_contents (nautilus_tag_manager_get (), location) ||
++         g_file_has_uri_scheme (location, SCHEME_STARRED)))
+     {
+         g_hash_table_insert (visible_columns_hash, g_strdup ("starred"), g_strdup ("starred"));
+     }
+@@ -1134,6 +1136,13 @@
+                              G_CALLBACK (update_columns_settings_from_metadata_and_preferences),
+                              self,
+                              G_CONNECT_SWAPPED);
++    /* «звезда» — отдельный ключ: список столбцов о ней не знает, а скрывать
++     * её надо сразу же, не дожидаясь переоткрытия папки. */
++    g_signal_connect_object (nautilus_list_view_preferences,
++                             "changed::" NAUTILUS_PREFERENCES_LIST_VIEW_SHOW_STAR_COLUMN,
++                             G_CALLBACK (update_columns_settings_from_metadata_and_preferences),
++                             self,
++                             G_CONNECT_SWAPPED);
+     g_signal_connect_object (nautilus_list_view_preferences,
+                              "changed::" NAUTILUS_PREFERENCES_LIST_VIEW_USE_TREE,
+                              G_CALLBACK (nautilus_list_view_reload),
+--- a/src/resources/ui/nautilus-preferences-dialog.ui
++++ b/src/resources/ui/nautilus-preferences-dialog.ui
+@@ -384,6 +384,73 @@
+                                     </child>
+                                   </object>
+                                 </child>
++                                <child>
++                                  <object class="AdwPreferencesGroup">
++                                    <property name="description" translatable="yes">Choose which columns are shown in the list view. The name column is always shown.</property>
++                                    <property name="title" translatable="yes">List View Columns</property>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_name_row">
++                                        <property name="subtitle" translatable="yes">Always shown</property>
++                                        <property name="title" translatable="yes">Name</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_size_row">
++                                        <property name="title" translatable="yes">Size</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_date_modified_row">
++                                        <property name="title" translatable="yes">Modified</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_type_row">
++                                        <property name="title" translatable="yes">Type</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_star_row">
++                                        <property name="title" translatable="yes">Star</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_owner_row">
++                                        <property name="title" translatable="yes">Owner</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_group_row">
++                                        <property name="title" translatable="yes">Group</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_permissions_row">
++                                        <property name="title" translatable="yes">Permissions</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_detailed_type_row">
++                                        <property name="title" translatable="yes">Detailed Type</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_accessed_row">
++                                        <property name="title" translatable="yes">Accessed</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_created_row">
++                                        <property name="title" translatable="yes">Created</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="column_recency_row">
++                                        <property name="title" translatable="yes">Recency</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
+                               </object>
+                             </property>
+                           </object>
+--- a/src/nautilus-preferences-dialog.c
++++ b/src/nautilus-preferences-dialog.c
+@@ -336,6 +336,131 @@
+     adw_combo_row_set_model (combo_row, G_LIST_MODEL (list_store));
+ }
+ 
++/* ── видимые столбцы списка ─────────────────────────────────────────
++ * Пункт «Видимые столбцы…» из контекстного меню мы убрали, поэтому набор
++ * столбцов настраивается здесь. default-column-order задаёт порядок, эти
++ * переключатели — только видимость. «Имя» всегда включено: в нём значок,
++ * отступы и стрелка разворачивания папок. «Звезда» — отдельный ключ. */
++
++typedef struct
++{
++    const char *name;
++    const char *row_id;
++} ListColumnToggle;
++
++static const ListColumnToggle list_column_toggles[] =
++{
++    { "size",          "column_size_row" },
++    { "date_modified", "column_date_modified_row" },
++    { "type",          "column_type_row" },
++    { "owner",         "column_owner_row" },
++    { "group",         "column_group_row" },
++    { "permissions",   "column_permissions_row" },
++    { "detailed_type", "column_detailed_type_row" },
++    { "date_accessed", "column_accessed_row" },
++    { "date_created",  "column_created_row" },
++    { "recency",       "column_recency_row" },
++};
++
++static void settings_free_builder (gpointer  data,
++                                   GClosure *closure);
++
++static gboolean
++list_column_is_managed (const char *name)
++{
++    for (guint i = 0; i < G_N_ELEMENTS (list_column_toggles); i++)
++    {
++        if (g_strcmp0 (name, list_column_toggles[i].name) == 0)
++        {
++            return TRUE;
++        }
++    }
++
++    return FALSE;
++}
++
++static void
++list_columns_write_setting (GtkBuilder *builder)
++{
++    g_auto (GStrv) current = g_settings_get_strv (nautilus_list_view_preferences,
++                                                  NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_VISIBLE_COLUMNS);
++    g_autoptr (GPtrArray) visible = g_ptr_array_new_with_free_func (g_free);
++
++    g_ptr_array_add (visible, g_strdup ("name"));
++
++    for (guint i = 0; i < G_N_ELEMENTS (list_column_toggles); i++)
++    {
++        GtkWidget *row = GTK_WIDGET (gtk_builder_get_object (builder,
++                                                             list_column_toggles[i].row_id));
++
++        if (row != NULL && adw_switch_row_get_active (ADW_SWITCH_ROW (row)))
++        {
++            g_ptr_array_add (visible, g_strdup (list_column_toggles[i].name));
++        }
++    }
++
++    /* столбцы расширений в интерфейсе не показаны — не теряем их */
++    for (guint i = 0; current[i] != NULL; i++)
++    {
++        if (g_strcmp0 (current[i], "name") != 0 && !list_column_is_managed (current[i]))
++        {
++            g_ptr_array_add (visible, g_strdup (current[i]));
++        }
++    }
++
++    g_ptr_array_add (visible, NULL);
++    g_settings_set_strv (nautilus_list_view_preferences,
++                         NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_VISIBLE_COLUMNS,
++                         (const char * const *) visible->pdata);
++}
++
++static void
++list_column_toggled (GObject    *object,
++                     GParamSpec *pspec,
++                     gpointer    user_data)
++{
++    (void) object;
++    (void) pspec;
++
++    list_columns_write_setting (GTK_BUILDER (user_data));
++}
++
++static void
++nautilus_preferences_dialog_setup_list_columns (GtkBuilder *builder)
++{
++    g_auto (GStrv) visible = g_settings_get_strv (nautilus_list_view_preferences,
++                                                   NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_VISIBLE_COLUMNS);
++    GtkWidget *name_row = GTK_WIDGET (gtk_builder_get_object (builder, "column_name_row"));
++
++    if (name_row != NULL)
++    {
++        adw_switch_row_set_active (ADW_SWITCH_ROW (name_row), TRUE);
++        gtk_widget_set_sensitive (name_row, FALSE);
++    }
++
++    for (guint i = 0; i < G_N_ELEMENTS (list_column_toggles); i++)
++    {
++        GtkWidget *row = GTK_WIDGET (gtk_builder_get_object (builder,
++                                                             list_column_toggles[i].row_id));
++
++        if (row == NULL)
++        {
++            continue;
++        }
++
++        adw_switch_row_set_active (ADW_SWITCH_ROW (row),
++                                   g_strv_contains ((const char * const *) visible,
++                                                    list_column_toggles[i].name));
++        g_signal_connect_data (row, "notify::active",
++                               G_CALLBACK (list_column_toggled),
++                               g_object_ref (builder), settings_free_builder, 0);
++    }
++
++    bind_builder_bool (builder, nautilus_list_view_preferences,
++                       "column_star_row",
++                       NAUTILUS_PREFERENCES_LIST_VIEW_SHOW_STAR_COLUMN);
++}
++
+ static void
+ nautilus_preferences_dialog_setup (GtkBuilder *builder)
+ {
+@@ -382,6 +507,7 @@
+                             (const char **) speed_tradeoff_values);
+ 
+     nautilus_preferences_dialog_setup_icon_caption_page (builder);
++    nautilus_preferences_dialog_setup_list_columns (builder);
+ }
+ 
+ /* ── окно настроек в дизайне нашей сборки ──────────────────────────

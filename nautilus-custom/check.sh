@@ -86,7 +86,21 @@ else
     bad "нет msgunfmt — переводы окна настроек не проверить"
 fi
 
-# 9. Версия установленного пакета совпадает с записью о последней сборке.
+# 10. Столбцы списка в окне настроек (nautilus-list-columns).
+if strings "$BIN" | grep -q 'column_star_row'; then
+    ok "настройки: «Столбцы списка»"
+else
+    bad "настройки: нет группы «Столбцы списка»"
+fi
+
+# 11. Ключ «звезды» в схеме настроек.
+if gsettings list-keys org.gnome.nautilus.list-view 2>/dev/null | grep -qx 'show-star-column'; then
+    ok "настройки: ключ show-star-column"
+else
+    bad "настройки: в схеме нет show-star-column"
+fi
+
+# 12. Версия установленного пакета совпадает с записью о последней сборке.
 if [ -f "$BUILT" ]; then
     want=$(awk '{print $2}' "$BUILT")
     have=$(dpkg-query -W -f='${Version}' nautilus 2>/dev/null || true)

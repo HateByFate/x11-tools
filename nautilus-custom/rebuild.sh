@@ -15,7 +15,9 @@
 #   • значок поиска — обычная лупа, а не «папка с лупой» (патч 06);
 #   • шестерёнка открывает полноценное окно настроек с сайдбаром вместо
 #     поповера «⋯»; в окно переехали сочетания клавиш, действия окна,
-#     справка и «О файлах» (nautilus-toolbar-layout/07 + nautilus-settings-window).
+#     справка и «О файлах» (nautilus-toolbar-layout/07 + nautilus-settings-window);
+#   • в окне настроек — «Столбцы списка»: видимость столбцов списка и
+#     отдельный выключатель «звезды» (nautilus-list-columns).
 #
 # Раньше это были отдельные сборки, и установка одной затирала другую
 # (у всех один /usr/bin/nautilus и один nautilus.mo). Теперь пакет один.
@@ -34,6 +36,7 @@ PLACES=$ROOT/nautilus-places-hide
 ICONS=$ROOT/nautilus-menu-icons
 TOOLBAR=$ROOT/nautilus-toolbar-layout
 SETTINGS=$ROOT/nautilus-settings-window
+COLUMNS=$ROOT/nautilus-list-columns
 WORK=${WORKDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nautilus-custom}
 # Версия Nautilus в trixie меняется — каталог ищем, а не зашиваем.
 SRC=$(find "$WORK" -maxdepth 1 -type d -name 'nautilus-[0-9]*' 2>/dev/null | sort -V | tail -n1)
@@ -58,7 +61,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our6
+OUR=+our7
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -154,6 +157,18 @@ fi
 if grep -q '<property name="transition-type">none</property>' \
         src/resources/ui/nautilus-preferences-dialog.ui; then
     patch -p1 --forward < "$SETTINGS/03-stack-transition.patch"
+fi
+
+# Видимые столбцы списка в окне настроек («Видимые столбцы…» из меню мы
+# убрали). Порядок — default-column-order, видимость — default-visible-columns;
+# «звезда» — отдельный ключ org.gnome.nautilus.list-view show-star-column.
+if ! grep -q 'column_star_row' src/resources/ui/nautilus-preferences-dialog.ui; then
+    patch -p1 --forward < "$COLUMNS/01-list-columns.patch"
+fi
+
+# Переводы новой группы окна настроек («Столбцы списка», «Показывается всегда»).
+if ! grep -q '^msgid "List View Columns"$' po/ru.po; then
+    patch -p1 --forward < "$COLUMNS/02-po-ru-columns.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej и «полусобранный» Nautilus.
