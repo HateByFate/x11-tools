@@ -70,7 +70,8 @@ msgunfmt /usr/share/locale/ru/LC_MESSAGES/nautilus.mo | grep -A1 'Mo_ve to Trash
 ## Откат
 
 ```sh
-sudo apt install --reinstall nautilus
+make unhold-nautilus            # без этого apt не тронет зафиксированный пакет
+sudo apt install --reinstall nautilus nautilus-data libnautilus-extension4
 ```
 
 dconf-ключ `hidden-places` при этом остаётся и ни на что не влияет.

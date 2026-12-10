@@ -63,8 +63,9 @@ msgunfmt /usr/share/locale/ru/LC_MESSAGES/nautilus.mo | grep -A1 '^msgid "Mo_ve 
 gsettings get org.gnome.nautilus.preferences hidden-places           # массив URI
 ```
 
-Откат к стоковому пакету: `sudo apt install --reinstall nautilus` (ключ
-`hidden-places` остаётся в dconf, стоковому Nautilus он не мешает).
+Откат к стоковому пакету: `make unhold-nautilus && sudo apt install --reinstall nautilus`
+(без снятия hold apt не станет менять зафиксированный пакет). Ключ `hidden-places`
+остаётся в dconf, стоковому Nautilus он не мешает.
 
 ## Состояние на 2026-12-10 (проверено)
 
