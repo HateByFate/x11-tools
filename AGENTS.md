@@ -30,6 +30,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-toolbar-layout/01-toolbar-left.patch` (125 строк) | раскладка шапки: путь и история слева, поиск справа; `show-title=false`, иначе AdwHeaderBar рисует заголовок окна | `src/resources/ui/nautilus-toolbar.ui` |
 | `../nautilus-toolbar-layout/02-single-topbar.patch` | одна шапка на всё окно: `NautilusToolbar` поднят над `AdwOverlaySplitView`, у сайдбара убрана своя `AdwHeaderBar`, «⋯» добавлена в общую шапку | `src/resources/ui/nautilus-window.ui`, `nautilus-toolbar.ui` |
 | `../nautilus-toolbar-layout/03-app-menu.patch` | модель `app_menu` передаётся кнопке «⋯» из окна — Undo/Redo сохраняют динамические подписи | `src/nautilus-window.c`, `src/nautilus-toolbar.c/.h` |
+| `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
 
 Порядок и идемпотентность заданы в `rebuild.sh`: он проверяет `place_is_hidden` в
 `nautilusgtkplacessidebar.c`, наличие `src/nautilus-menu-icons.c` и строку `_Удалить`
@@ -90,6 +91,13 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   в общую полосу, сайдбар — плавающая карточка. Версия `48.3-2+our2`; суффикс
   теперь переписывается в `rebuild.sh` (`OUR=+our2`), чтобы по `dpkg -l` было видно
   новую пересборку.
+- **2026-12-10, утро (после ночи):** `04-header-tweaks.patch` — «⋯» → шестерёнка,
+  кнопка режима без «▾» (меню «Параметры отображения» вырезано). Версия пакета
+  осталась `+our2` (пересборка в тот же день); отличать по времени файла `.deb`
+  в `~/.cache/nautilus-custom` и по `BUILT`. CSS-правки (стрелки в пилюлях,
+  поиск 370 px) живут в `~/.config/gtk-4.0/gtk.css`, в репозиторий не входят.
+  После удаления «▾» сортировка/размер/скрытые остались только на клавишах
+  и в контекстных меню.
 
 ## Что уже закрыто (2026-12-10)
 

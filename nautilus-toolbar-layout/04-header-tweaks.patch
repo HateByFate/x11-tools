@@ -1,0 +1,142 @@
+diff -u -r a/src/nautilus-view-controls.c b/src/nautilus-view-controls.c
+--- a/src/nautilus-view-controls.c	2026-12-10 09:21:56.130888993 +0300
++++ b/src/nautilus-view-controls.c	2026-12-10 09:22:17.142224902 +0300
+@@ -13,7 +13,6 @@
+     AdwBin parent_instance;
+ 
+     GtkWidget *view_split_button;
+-    GMenuModel *view_menu;
+ 
+     NautilusWindowSlot *window_slot;
+ };
+@@ -36,24 +35,14 @@
+                                        NautilusWindowSlot   *slot)
+ {
+     NautilusToolbarMenuSections *new_sections;
+-    g_autoptr (GMenuItem) zoom_item = NULL;
+-    g_autoptr (GMenuItem) sort_item = NULL;
+ 
++    /* Меню «Параметры отображения» убрано вместе с «▾», поэтому секции
++     * нужны только как признак: умеет ли текущее представление менять
++     * режим. Сортировка/размер/скрытые остаются на клавишах и в контекстном
++     * меню пути. */
+     new_sections = nautilus_window_slot_get_toolbar_menu_sections (slot);
+ 
+     gtk_widget_set_sensitive (self->view_split_button, (new_sections != NULL));
+-    if (new_sections == NULL)
+-    {
+-        return;
+-    }
+-
+-    /* Let's assume that sort section is the second item
+-     * in view_menu, as per nautilus-toolbar.ui. */
+-
+-    sort_item = g_menu_item_new_from_model (self->view_menu, 1);
+-    g_menu_remove (G_MENU (self->view_menu), 1);
+-    g_menu_item_set_section (sort_item, new_sections->sort_section);
+-    g_menu_insert_item (G_MENU (self->view_menu), 1, sort_item);
+ }
+ 
+ static void
+@@ -187,7 +176,6 @@
+ 
+     gtk_widget_class_set_template_from_resource (widget_class,
+                                                  "/org/gnome/nautilus/ui/nautilus-view-controls.ui");
+-    gtk_widget_class_bind_template_child (widget_class, NautilusViewControls, view_menu);
+     gtk_widget_class_bind_template_child (widget_class, NautilusViewControls, view_split_button);
+ }
+ 
+diff -u -r a/src/resources/ui/nautilus-toolbar.ui b/src/resources/ui/nautilus-toolbar.ui
+--- a/src/resources/ui/nautilus-toolbar.ui	2026-12-10 09:21:56.126889121 +0300
++++ b/src/resources/ui/nautilus-toolbar.ui	2026-12-10 09:21:58.934799411 +0300
+@@ -90,7 +90,9 @@
+         <child type="end">
+           <object class="GtkMenuButton" id="app_menu_button">
+             <property name="tooltip-text" translatable="yes">Main Menu</property>
+-            <property name="icon-name">open-menu-symbolic</property>
++            <!-- Шестерёнка вместо «⋯»: меню приложения остаётся тем же,
++                 меняется только иконка. -->
++            <property name="icon-name">emblem-system-symbolic</property>
+           </object>
+         </child>
+         <child type="end">
+diff -u -r a/src/resources/ui/nautilus-view-controls.ui b/src/resources/ui/nautilus-view-controls.ui
+--- a/src/resources/ui/nautilus-view-controls.ui	2026-12-10 09:21:56.130888993 +0300
++++ b/src/resources/ui/nautilus-view-controls.ui	2026-12-10 09:22:09.066478195 +0300
+@@ -1,67 +1,19 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <interface>
+-  <menu id="view_menu">
+-    <section>
+-      <attribute name="label" translatable="yes">Icon Size</attribute>
+-      <attribute name="display-hint">inline-buttons</attribute>
+-      <item>
+-        <attribute name="custom">zoom-out</attribute>
+-      </item>
+-      <item>
+-        <attribute name="custom">zoom-in</attribute>
+-      </item>
+-    </section>
+-    <section>
+-      <attribute name="label" translatable="yes" context="menu item" comments="Translators: a menu item in a group of sorting options in a toolbar menu, with criterions such as &quot;A-Z&quot; or &quot;Last Modified&quot;.">Sort</attribute>
+-      <!--
+-           Sort section.
+-
+-           The toolbar code assumes this is the second item of this menu model.
+-           Its contents is provided by the view.
+-      -->
+-    </section>
+-    <section>
+-      <item>
+-        <attribute name="label" translatable="yes">Show _Hidden Files</attribute>
+-        <attribute name="action">view.show-hidden-files</attribute>
+-        <attribute name="accel">&lt;control&gt;h</attribute>
+-      </item>
+-    </section>
+-  </menu>
++  <requires lib="gtk" version="4.0"/>
++  <!-- Кнопка режима просмотра без «▾» и без меню «Параметры отображения»
++       (размер значков, сортировка, скрытые файлы). В стоке это был
++       AdwSplitButton; меню вырезано вместе с C-кодом в
++       nautilus-view-controls.c. -->
+   <template class="NautilusViewControls" parent="AdwBin">
+     <property name="child">
+-      <object class="AdwSplitButton" id="view_split_button">
++      <object class="GtkButton" id="view_split_button">
+         <property name="halign">center</property>
+         <property name="valign">center</property>
+-        <property name="dropdown-tooltip" translatable="yes" comments="Translators: This is a noun, meaning the options pertaining to the view.">View Options</property>
+         <property name="action_name">slot.files-view-mode-toggle</property>
+-        <property name="popover">
+-          <object class="GtkPopoverMenu">
+-            <property name="menu-model">view_menu</property>
+-            <child type="zoom-out">
+-              <object class="GtkButton">
+-                <property name="icon-name">zoom-out-symbolic</property>
+-                <property name="action-name">view.zoom-out</property>
+-                <property name="tooltip-text" translatable="yes">Zoom Out</property>
+-                <style>
+-                  <class name="flat"/>
+-                  <class name="circular"/>
+-                </style>
+-              </object>
+-            </child>
+-            <child type="zoom-in">
+-              <object class="GtkButton">
+-                <property name="icon-name">zoom-in-symbolic</property>
+-                <property name="action-name">view.zoom-in</property>
+-                <property name="tooltip-text" translatable="yes">Zoom In</property>
+-                <style>
+-                  <class name="flat"/>
+-                  <class name="circular"/>
+-                </style>
+-              </object>
+-            </child>
+-          </object>
+-        </property>
++        <style>
++          <class name="view-toggle"/>
++        </style>
+         <binding name="icon-name">
+           <lookup name="icon-name">
+             <lookup name="window-slot">NautilusViewControls</lookup>

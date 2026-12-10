@@ -7,7 +7,9 @@
 #   • шапка как в референсе: история и путь слева, поиск справа
 #     (nautilus-toolbar-layout);
 #   • одна общая шапка на всё окно, меню «⋯» в ней, сайдбар — плавающая
-#     карточка (nautilus-toolbar-layout, патчи 02 и 03).
+#     карточка (nautilus-toolbar-layout, патчи 02 и 03);
+#   • «⋯» → шестерёнка, у кнопки режима убран «▾» с меню «Параметры
+#     отображения» (nautilus-toolbar-layout, патч 04).
 #
 # Раньше это были отдельные сборки, и установка одной затирала другую
 # (у всех один /usr/bin/nautilus и один nautilus.mo). Теперь пакет один.
@@ -98,6 +100,13 @@ fi
 # чтобы подписи Undo/Redo продолжали обновляться.
 if ! grep -q 'nautilus_toolbar_set_app_menu' src/nautilus-toolbar.c; then
     patch -p1 --forward < "$TOOLBAR/03-app-menu.patch"
+fi
+
+# Шапка: «⋯» → шестерёнка, у кнопки режима убран «▾» вместе с меню
+# «Параметры отображения» (размер значков, сортировка, скрытые файлы).
+# Маркер — класс view-toggle в шаблоне NautilusViewControls.
+if ! grep -q 'class name="view-toggle"' src/resources/ui/nautilus-view-controls.ui; then
+    patch -p1 --forward < "$TOOLBAR/04-header-tweaks.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej и «полусобранный» Nautilus.

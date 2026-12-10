@@ -23,7 +23,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-custom/`](nautilus-custom/) | **Одна сборка Nautilus со всеми правками сразу**: места в сайдбаре, иконки меню, без «Отправить по эл. почте…»/«Видимые столбцы…», «Отправить в корзину» → «Удалить». Отдельные сборки затирали друг друга: `make nautilus-custom`, `make install-nautilus-custom`. |
 | [`nautilus-menu-icons/`](nautilus-menu-icons/) | Иконки в контекстном меню Nautilus: пересборка пакета с патчем, который вставляет иконки в штатные пункты GTK-меню. Заодно убирает «Отправить по эл. почте…» и «Видимые столбцы…» из разметки. Сборка теперь объединённая — `make menu-icons` ведёт в `nautilus-custom`. |
 | [`nautilus-places-hide/`](nautilus-places-hide/) | Скрытие мест в сайдбаре Nautilus правым кликом: «Скрыть» и подменю «Показывать в сайдбаре» с галочками; ключ `hidden-places` в настройках. Сборка теперь объединённая — `make places-hide` ведёт в `nautilus-custom`. |
-| [`nautilus-toolbar-layout/`](nautilus-toolbar-layout/) | Шапка Nautilus: одна общая полоса на всё окно, путь и история слева, поиск справа, меню «⋯» в шапке; сайдбар — плавающая карточка. Патчи на `nautilus-window.ui`, `nautilus-toolbar.ui` и небольшой C-патч для меню. Сборка объединённая — `make nautilus-custom`. |
+| [`nautilus-toolbar-layout/`](nautilus-toolbar-layout/) | Шапка Nautilus: одна общая полоса на всё окно, путь и история слева, поиск справа, меню-шестерёнка в шапке; сайдбар — плавающая карточка. Патчи на `nautilus-window.ui`, `nautilus-toolbar.ui`, `nautilus-view-controls.ui` и небольшой C-патч. Сборка объединённая — `make nautilus-custom`. |
 
 ## Сборка
 

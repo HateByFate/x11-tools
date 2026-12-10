@@ -1,6 +1,6 @@
 # nautilus-toolbar-layout
 
-Три патча для Nautilus 48.3. Вместе они делают одну общую шапку на всё
+Четыре патча для Nautilus 48.3. Вместе они делают одну общую шапку на всё
 окно и оставляют сайдбар плавающей карточкой под ней.
 
 | Патч | Файлы | Что делает |
@@ -8,6 +8,7 @@
 | `01-toolbar-left.patch` | `src/resources/ui/nautilus-toolbar.ui` | путь и история слева, поиск справа (в стоке путь центрируется `GtkCenterBox`) |
 | `02-single-topbar.patch` | `src/resources/ui/nautilus-window.ui`, `nautilus-toolbar.ui` | `NautilusToolbar` поднят над `AdwOverlaySplitView`, у сайдбара убрана своя `AdwHeaderBar`; кнопка «⋯» добавлена в общую шапку |
 | `03-app-menu.patch` | `src/nautilus-window.c`, `nautilus-toolbar.c/.h` | модель `app_menu` из шаблона окна передаётся кнопке «⋯», чтобы подписи Undo/Redo продолжали обновляться |
+| `04-header-tweaks.patch` | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` | «⋯» → шестерёнка; кнопка режима просмотра без «▾»: `AdwSplitButton` → `GtkButton` с классом `view-toggle`, меню «Параметры отображения» и его модель вырезаны вместе с C-кодом |
 
 ## Зачем
 
@@ -57,7 +58,8 @@ AdwToastOverlay
 
 - история — `windowhandle box.start > stack button`;
 - поиск — `windowhandle box.end > stack button`;
-- меню «⋯» — `windowhandle box.end > menubutton > button`;
+- режим просмотра — `windowhandle box.end .view-toggle` (с патчем 04 вместо `splitbutton`);
+- меню приложения (шестерёнка) — `windowhandle box.end > menubutton > button`;
 - сайдбар — `.sidebar-pane` и `placessidebar` (карточка).
 
 ## Применение
@@ -67,6 +69,7 @@ AdwToastOverlay
 - 01 — по строке `child type="title"` в `nautilus-toolbar.ui` (после патча её нет);
 - 02 — по строке `Search Everywhere` в `nautilus-window.ui` (после патча её нет);
 - 03 — по `nautilus_toolbar_set_app_menu` в `nautilus-toolbar.c`.
+- 04 — по классу `view-toggle` в `nautilus-view-controls.ui`.
 
 Проверить, что стоит сборка с патчами:
 
