@@ -153,6 +153,9 @@ disabled_mix = 0.55
 # ── Firefox (chrome/userChrome.css) ──────────────────────────────────
 [firefox]
 profile = "7xzsuitd.default-esr-2"
+# пустой холст about:blank (в userContent.css, не префом:
+# browser.display.background_color.dark в ESR игнорируется)
+canvas = "bg"
 
 [[firefox.vars]]
 name  = "--lwt-accent-color"

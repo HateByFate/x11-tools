@@ -224,12 +224,42 @@ class Theme:
                 raise KeyError("неизвестный токен или значение: %s" % value)
             lines.append("  %s: %s !important;" % (item["name"], value))
         lines.append("}")
+        lines.append("")
+        lines.append("/* пустой холст: about:blank без своего фона */")
+        lines.append('@-moz-document url("about:blank") {')
+        lines.append("  html, body {")
+        lines.append("    background-color: %s !important;"
+                     % self.resolve(self.tokens["firefox"]["canvas"]))
+        lines.append("  }")
+        lines.append("}")
         return "\n".join(lines) + "\n"
 
     def firefox_custom(self, text):
         if 'vesper-palette.css' in text:
             return text
         return '@import url("vesper-palette.css");\n' + text
+
+    def firefox_content(self, text):
+        """userContent.css: наш импорт последним в блоке @import.
+
+        Контент — отдельный документ: переменные userChrome.css туда не
+        попадают, поэтому палитру нужно подключать и здесь.
+        """
+        if "vesper-palette.css" in text:
+            return text
+        lines = text.splitlines(keepends=True)
+        last_import = -1
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped.startswith("@import"):
+                last_import = i
+            elif stripped and not stripped.startswith(("@namespace", "/*")):
+                break
+        import_line = '@import url("vesper-palette.css");\n'
+        if last_import >= 0:
+            lines.insert(last_import + 1, import_line)
+            return "".join(lines)
+        return import_line + text
 
 
 def blend(color, toward, t):
@@ -319,6 +349,12 @@ def plan(theme):
         raise SystemExit("нет каталога профиля Firefox: %s" % chrome)
     add(ff_css, theme.firefox_css(), "переменные chrome")
     add(ff_custom, theme.firefox_custom(read(ff_custom)), "@import vesper-palette.css")
+
+    profile = chrome.parent
+    ff_content = chrome / "userContent.css"
+    content_old = read(ff_content) if ff_content.exists() else ""
+    add(ff_content, theme.firefox_content(content_old),
+        "@import vesper-palette.css (new tab и about:*)")
 
     return changes
 
