@@ -61,7 +61,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our7
+OUR=+our8
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -137,6 +137,13 @@ fi
 # nautilus_toolbar_set_app_menu остаётся пустой, чтобы не менять окно.
 if ! grep -q 'class name="settings-button"' src/resources/ui/nautilus-toolbar.ui; then
     patch -p1 --forward < "$TOOLBAR/07-settings-button.patch"
+fi
+
+# Переключение вкладок: новая страница въезжает справа (fade 0.55→1 +
+# сдвиг 14 px за 170 мс). Класс ставит nautilus-window.c, сама анимация —
+# в style.css приложения (его грузит GTK по resource base path).
+if ! grep -q 'nautilus-tab-switch-a' src/resources/style.css; then
+    patch -p1 --forward < "$TOOLBAR/08-tab-switch-animation.patch"
 fi
 
 # Окно настроек вместо AdwPreferencesDialog: AdwApplicationWindow →

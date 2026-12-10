@@ -1,0 +1,102 @@
+Переключение вкладок: новая страница въезжает справа.
+
+AdwTabView меняет страницу мгновенно — переходов у него нет. Патч ставит
+на показанную страницу класс, а эффект описан в style.css: fade 0.55→1 и
+сдвиг 14 px за 170 мс (ease-out). Классов два (a/b), потому что повторно
+применить тот же класс и заново запустить ту же анимацию нельзя.
+
+transform в API виджета GTK 4 нет, но CSS-анимация transform в 4.18
+работает (проверено: блок сдвигался на 100 px за 10 с). Анимация конечная:
+после 170 мс GTK не перерисовывает окно, в простое 0 % CPU.
+
+Маркер в rebuild.sh — nautilus-tab-switch-a в src/resources/style.css.
+
+--- a/src/nautilus-window.c
++++ b/src/nautilus-window.c
+@@ -329,6 +329,43 @@
+                                  menu_is_closed || g_queue_get_length (window->tab_data_queue) > 0);
+ }
+ 
++/* Переключение вкладок: новая страница въезжает справа.
++ *
++ * Сам эффект — CSS-анимация в style.css (приложение грузит его само:
++ * g_application_set_resource_base_path → /org/gnome/nautilus/style.css).
++ * Здесь только ставим класс. Повторно применить тот же класс и заново
++ * запустить анимацию нельзя, поэтому классов два (a/b) и каждый раз
++ * ставится противоположный.
++ *
++ * transform и opacity в CSS GTK 4.18 анимируются — в API виджета
++ * трансформа нет (gtk_widget_set_transform не существует), так что
++ * слайд возможен только через CSS.
++ *
++ * Анимация конечная: 170 мс после клика. В простое frame clock GTK
++ * не держится — вечные @keyframes стоят ~3 % CPU (см. «лаву» в gtk.css).
++ */
++#define TAB_SWITCH_CLASS_A "tab-switch-a"
++#define TAB_SWITCH_CLASS_B "tab-switch-b"
++
++static void
++tab_switch_animate (GtkWidget *widget)
++{
++    gboolean have_a;
++
++    /* Первую страницу не анимируем: окно в этот момент ещё не
++     * отрисовано, а его открытие анимирует сам mutter. */
++    if (!gtk_widget_get_mapped (widget))
++    {
++        return;
++    }
++
++    have_a = gtk_widget_has_css_class (widget, TAB_SWITCH_CLASS_A);
++    gtk_widget_remove_css_class (widget,
++                                 have_a ? TAB_SWITCH_CLASS_A : TAB_SWITCH_CLASS_B);
++    gtk_widget_add_css_class (widget,
++                              have_a ? TAB_SWITCH_CLASS_B : TAB_SWITCH_CLASS_A);
++}
++
+ static void
+ tab_view_notify_selected_page_cb (AdwTabView     *tab_view,
+                                   GParamSpec     *pspec,
+@@ -343,6 +380,8 @@
+ 
+     g_assert (widget != NULL);
+ 
++    tab_switch_animate (widget);
++
+     /* find slot corresponding to the target page */
+     slot = NAUTILUS_WINDOW_SLOT (widget);
+     g_assert (slot != NULL);
+--- a/src/resources/style.css
++++ b/src/resources/style.css
+@@ -358,3 +358,31 @@
+ .toolbar.no-bottom-padding {
+   padding-bottom: 0px;
+ }
++
++/* Переключение вкладок: новая страница мягко въезжает справа.
++ *
++ * Классы tab-switch-a / tab-switch-b ставит src/nautilus-window.c
++ * (патч nautilus-toolbar-layout/08). Анимаций две и они одинаковые,
++ * потому что повторный запуск одной и той же CSS-анимации на том же
++ * элементе не срабатывает — C-код каждый раз меняет класс на другой.
++ *
++ * transform в GTK 4.18 анимируется через CSS (в API виджета
++ * трансформа нет), opacity — тоже. Анимация конечная: 170 мс после
++ * переключения, в простое окно не перерисовывается. */
++@keyframes nautilus-tab-switch-a {
++  from { opacity: 0.55; transform: translate(14px, 0); }
++  to   { opacity: 1;    transform: translate(0, 0); }
++}
++
++@keyframes nautilus-tab-switch-b {
++  from { opacity: 0.55; transform: translate(14px, 0); }
++  to   { opacity: 1;    transform: translate(0, 0); }
++}
++
++.tab-switch-a {
++  animation: nautilus-tab-switch-a 170ms ease-out;
++}
++
++.tab-switch-b {
++  animation: nautilus-tab-switch-b 170ms ease-out;
++}

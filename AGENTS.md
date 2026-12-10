@@ -34,6 +34,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-toolbar-layout/05-search-pill.patch` | поиск-лупа разворачивается в пилюлю справа, путь по ширине содержимого | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.*`, `nautilus-pathbar.c` |
 | `../nautilus-toolbar-layout/06-search-icon.patch` | значок поиска — `system-search-symbolic` вместо «папки с лупой» | `nautilus-toolbar.ui`, `nautilus-query-editor.c` |
 | `../nautilus-toolbar-layout/07-settings-button.patch` | шестерёнка не открывает поповер: `GtkButton` с `app.preferences`, класс `settings-button` | `nautilus-toolbar.ui/.c` |
+| `../nautilus-toolbar-layout/08-tab-switch-animation.patch` | переключение вкладок: новая страница въезжает справа — `opacity` 0.55→1 и сдвиг 14 px за 170 мс. Классы `tab-switch-a/b` ставит C, анимация (`transform` + `opacity`) — в `style.css` приложения: в API виджета GTK 4 трансформы нет, CSS `transform` в 4.18 анимируется | `src/nautilus-window.c`, `src/resources/style.css` |
 | `../nautilus-settings-window/01-preferences-window.patch` | окно настроек вместо `AdwPreferencesDialog`: сайдбар-карточка, 8 разделов, компактный размер | `src/resources/ui/nautilus-preferences-dialog.ui`, `src/nautilus-preferences-dialog.c` |
 | `../nautilus-settings-window/02-po-ru-settings.patch` | перевод новых строк окна (Поведение, Действия, Дата и время, …) | `po/ru.po` |
 | `../nautilus-settings-window/03-stack-transition.patch` | разделы окна меняются плавно: `crossfade` 180 мс вместо мгновенной подмены страницы | `src/resources/ui/nautilus-preferences-dialog.ui` |
@@ -85,8 +86,9 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our7** — наша сборка (2026-12-10, окно настроек вместо поповера
-  «⋯», «Столбцы списка»). `make check-nautilus` проходит 12/12, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
+  **48.3-2+our8** — наша сборка (2026-12-10, окно настроек вместо поповера
+  «⋯», «Столбцы списка», переключение вкладок с анимацией). `make check-nautilus`
+  проходит 13/13, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
   `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
   остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
@@ -95,7 +97,7 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Там лежит исходник 48.3, патченный до `+our7`, и `.deb`;
+  перезагрузкой). Там лежит исходник 48.3, патченный до `+our8`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
@@ -140,6 +142,17 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   `show-star-column` (bool, `true`) и подписка `changed::` — скрывается сразу,
   в открытых окнах. Per-folder метаданные по-прежнему главнее; сейчас их нет
   ни в одной папке, поэтому переключатели действуют везде.
+- **2026-12-10, версия `+our8`:** переключение вкладок анимировано
+  (`nautilus-toolbar-layout/08`): новая страница въезжает справа — `opacity`
+  0.55→1 и `transform: translate(14px)` за 170 мс `ease-out`. Классы
+  `tab-switch-a/b` ставит `nautilus-window.c` в `notify::selected-page`
+  (два класса — повторный запуск одной и той же CSS-анимации не срабатывает),
+  сами `@keyframes` — в `src/resources/style.css` приложения: его грузит GTK
+  по `g_application_set_resource_base_path`, а `transform` в API виджета GTK 4
+  нет — только CSS (проверено: 100 px за 10 с в тестовом окне). Первую
+  страницу не анимируем: окно в этот момент ещё не отрисовано, его открытие
+  анимирует mutter. `style.css` не сжат, поэтому `strings` его видит —
+  проверка в `check.sh` по `nautilus-tab-switch-a`.
 - **2026-12-10, день:** скроллбары (секция 5 `gtk.css`). У overlay-скроллбара
   темы Fluent в состоянии `.hovering` была сплошная плашка `rgba(60,60,60,.9)`,
   а ползунок — 6 px / 16 % белого: как только курсор над списком (почти всегда),

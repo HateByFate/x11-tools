@@ -100,7 +100,15 @@ else
     bad "настройки: в схеме нет show-star-column"
 fi
 
-# 12. Версия установленного пакета совпадает с записью о последней сборке.
+# 12. Переключение вкладок: CSS-анимация в style.css приложения
+# (nautilus-toolbar-layout/08). style.css не сжат, поэтому виден в strings.
+if strings "$BIN" | grep -q 'nautilus-tab-switch-a'; then
+    ok "вкладки: анимация переключения"
+else
+    bad "вкладки: нет nautilus-tab-switch-a — патч 08 не попал в сборку"
+fi
+
+# 13. Версия установленного пакета совпадает с записью о последней сборке.
 if [ -f "$BUILT" ]; then
     want=$(awk '{print $2}' "$BUILT")
     have=$(dpkg-query -W -f='${Version}' nautilus 2>/dev/null || true)

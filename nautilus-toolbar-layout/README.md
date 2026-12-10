@@ -1,8 +1,9 @@
 # nautilus-toolbar-layout
 
-Семь патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
-окно, оставляют сайдбар плавающей карточкой под ней, а шестерёнка открывает
-полноценное окно настроек (см. `../nautilus-settings-window`).
+Восемь патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
+окно, оставляют сайдбар плавающей карточкой под ней, шестерёнка открывает
+полноценное окно настроек (см. `../nautilus-settings-window`), а вкладки
+переключаются с мягким слайдом.
 
 | Патч | Файлы | Что делает |
 | --- | --- | --- |
@@ -13,6 +14,7 @@
 | `05-search-pill.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-toolbar.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` | поиск — круглая лупа, при нажатии разворачивается в пилюлю с полем ввода справа (путь на это время убирается); клик мимо поля закрывает поиск; пилюля пути — по ширине содержимого, но не шире 520 px (дальше прокрутка) |
 | `06-search-icon.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-query-editor.c` | значок поиска — обычная лупа `system-search-symbolic` вместо «папки с лупой»: и на кнопке, и в префиксе открытого поля |
 | `07-settings-button.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-toolbar.c` | шестерёнка перестаёт открывать поповер: `GtkMenuButton` → `GtkButton` с `action-name=app.preferences` и классом `settings-button`; `nautilus_toolbar_set_app_menu()` остаётся пустой, чтобы не менять `nautilus-window.c` |
+| `08-tab-switch-animation.patch` | `src/nautilus-window.c`, `src/resources/style.css` | переключение вкладок: новая страница въезжает справа — `opacity` 0.55→1 и `transform: translate(14px)` за 170 мс `ease-out`. Классы `tab-switch-a`/`tab-switch-b` ставит C-код (два класса — чтобы анимация перезапускалась), сама анимация — в `style.css` приложения: в API виджета GTK 4 трансформа нет, а CSS `transform` в 4.18 анимируется |
 
 ## Зачем
 
@@ -78,6 +80,7 @@ AdwToastOverlay
 - 04 — по классу `view-toggle` в `nautilus-view-controls.ui`.
 - 05 — по `search_area_stack` в `nautilus-toolbar.ui`.
 - 06 — по `system-search-symbolic` в `nautilus-toolbar.ui`.
+- 08 — по `nautilus-tab-switch-a` в `src/resources/style.css`.
 
 Проверить, что стоит сборка с патчами:
 
