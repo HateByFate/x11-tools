@@ -59,9 +59,6 @@ struct op
     size_t    n_ids;
     size_t    cap_ids;
 
-    /* устройства по умолчанию, собранные из pa_context_get_server_info */
-    char *def_source;
-    char *def_sink;
 };
 
 static int wait_done (struct op *op)
@@ -156,9 +153,6 @@ static void op_disconnect (struct op *op)
     free (op->ids);
     op->ids = NULL;
     op->n_ids = op->cap_ids = 0;
-    free (op->def_source);
-    free (op->def_sink);
-    op->def_source = op->def_sink = NULL;
 }
 
 static int is_our_module (const pa_module_info *info)
@@ -167,32 +161,6 @@ static int is_our_module (const pa_module_info *info)
            strcmp (info->name, "module-loopback") == 0 &&
            info->argument != NULL &&
            strstr (info->argument, MARKER) != NULL;
-}
-
-/* ---- сервер: имена устройств по умолчанию ---- */
-
-static void server_info_cb (pa_context *ctx, const pa_server_info *info, void *userdata)
-{
-    struct op *op = userdata;
-    (void) ctx;
-
-    op->done = 1;
-    if (info == NULL)
-        return;
-
-    if (info->default_source_name && info->default_source_name[0])
-        op->def_source = strdup (info->default_source_name);
-    if (info->default_sink_name && info->default_sink_name[0])
-        op->def_sink = strdup (info->default_sink_name);
-}
-
-static int get_defaults (struct op *op)
-{
-    op->done = 0;
-    if (!pa_context_get_server_info (op->ctx, server_info_cb, op) ||
-        wait_done (op) < 0)
-        return -1;
-    return 0;
 }
 
 /* ---- поиск и выгрузка наших модулей ---- */
@@ -335,11 +303,10 @@ static int cmd_on (const char *opt_source, const char *opt_sink, int latency)
         goto out;
     }
 
-    if (get_defaults (&op) < 0)
-        goto out;
-
-    if (load_loopback (&op, opt_source ? opt_source : op.def_source,
-                       opt_sink ? opt_sink : op.def_sink, latency) < 0)
+    /* Без --source/--sink аргументы не передаём вообще: PipeWire линкует
+     * loopback к текущим устройствам по умолчанию и сам переключает его при
+     * смене умолчания. Явные имена — это target.object, жёсткая привязка. */
+    if (load_loopback (&op, opt_source, opt_sink, latency) < 0)
         goto out;
 
     if (!quiet)

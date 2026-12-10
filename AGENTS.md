@@ -261,6 +261,12 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
      грузит `module-loopback` с маркером `source_output_name=mic-monitor
      sink_input_name=mic-monitor latency_msec=50`, `off`/`status` ищут модуль по
      маркеру, чужие loopback не трогают; `on` идемпотентен; `status` — код 0/1.
+     **Устройства не разрешаются в имена:** без `--source`/`--sink` аргументы
+     не передаются, PipeWire линкует к текущему умолчанию и переключает при
+     смене (`sink=`/`source=` — это `target.object`, жёсткая привязка;
+     проверено на null-sink: sink-input сел на default-выход). Первая версия
+     разрешала default через `pa_context_get_server_info` и пришпиливала —
+     из-за этого loopback остался на HDMI после смены выхода на G435.
   2. Патч `gnome-control-center-custom/01-mic-monitor.patch`: в `input_group`
      после громкости — `AdwSwitchRow` (title/subtitle), в `.c` —
      `mic_monitor_row` и `g_spawn_sync` к `micmon` (абсолютный
