@@ -249,6 +249,28 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   Осталось: подпись «Режим производительности» обрезается самой оболочкой —
   лечится только QST или отказом от переключателя (кандидат в X-3).
 
+- **2026-12-10, X-4b (вид QS, задача 31):** быстрые настройки перерисованы
+  токенами: `[alpha].qs_tile 0.06`, `qs_tile_hover 0.10`, `qs_active 0.18`,
+  `qs_active_hover 0.24`; `[metrics].qs_toggle_width 13.5em`,
+  `qs_toggle_height 3.7em`, `qs_icon_size 1.3em`, `qs_slider_height 12px`,
+  `qs_handle_radius 9px`, `qs_toggle_radius 20px`, `qs_padding 12px`.
+  `gen.py` пишет в `@theme:shell-*`: выключенная плитка — белое стекло,
+  включённая — полупрозрачный янтарь с янтарным текстом, слайдер-пилюля
+  с янтарным заполнением, янтарный фокус, те же радиусы у сплит-кнопок
+  и раскрытого меню. Ширина 13.5em заодно лечит задачу 30 (подпись
+  «Режим питания» больше не обрезается).
+  **Грабли (важно):** Blur my Shell перекрашивает элементы QS своим CSS
+  (`bms-popup-background-transparent .quick-toggle:checked
+  { background-color: -st-accent-color !important }`), его stylesheet
+  грузится после темы — поэтому плитки были системного жёлтого акцента
+  `#c88800`, а не янтарные, и `!important` в теме не помогал.
+  Лечится ключом расширения `popup preserve-shell-theme=true` (blur
+  остаётся, стили элементов не трогаются):
+  `gsettings --schemadir ~/.local/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas
+  set org.gnome.shell.extensions.blur-my-shell.popup preserve-shell-theme true`.
+  Проверка: временно `qs_toggle_radius=4px` — углы плиток стали прямыми,
+  значит блок применяется; после включения ключа цвета должны стать
+  янтарными.
 - **2026-12-10, X-1 (прослушивание микрофона) — сделано.** Факты, на которых
   всё построено: стоит `gnome-control-center` **1:48.4-1~deb13u1**, но версия
   `cc-input-panel` из плана существует только в **GNOME 49**; в 48.4 панель

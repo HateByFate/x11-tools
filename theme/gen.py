@@ -395,11 +395,27 @@ class Theme:
         """
         m = self.tokens.get("metrics", {})
         qs_radius = m.get("qs_radius", "20px")
-        qs_padding = m.get("qs_padding", "10px")
+        qs_padding = m.get("qs_padding", "12px")
         qs_spacing = m.get("qs_spacing", "10px")
-        toggle_radius = m.get("qs_toggle_radius", "12px")
+        toggle_radius = m.get("qs_toggle_radius", "20px")
+        toggle_width = m.get("qs_toggle_width", "13.5em")
+        toggle_height = m.get("qs_toggle_height", "3.7em")
+        icon_size = m.get("qs_icon_size", "1.3em")
+        slider_height = m.get("qs_slider_height", "12px")
+        handle_radius = m.get("qs_handle_radius", "9px")
+
         popup = self.resolve("rgba(popover, alpha.shell_menu)")
         rim = self.resolve("rgba(rim.color, rim.alpha)")
+        accent = self.resolve("accent")
+        accent_fg = self.resolve("accent_fg")
+        tile = self.resolve("rgba(white, alpha.qs_tile)")
+        tile_hover = self.resolve("rgba(white, alpha.qs_tile_hover)")
+        active = self.resolve("rgba(accent, alpha.qs_active)")
+        active_hover = self.resolve("rgba(accent, alpha.qs_active_hover)")
+        subtitle = self.resolve("rgba(accent, 0.65)")
+        focus = self.resolve("rgba(accent, 0.55)")
+        separator = self.resolve("rgba(accent, 0.35)")
+
         return "\n".join([
             SHELL_BEGIN + " ──────────────────────────────────────────────",
             "   Сгенерировано theme/gen.py из theme/tokens.toml — секции [alpha],",
@@ -424,12 +440,47 @@ class Theme:
             "\tspacing-columns: %s;" % qs_spacing,
             "}",
             "",
-            ".quick-toggle,",
-            ".quick-menu-toggle .quick-toggle,",
-            ".quick-toggle-has-menu .quick-toggle {",
+            "/* плитки: выключенная — белое стекло, включённая — янтарь [alpha].qs_* */",
+            ".quick-toggle {",
+            "\tmin-width: %s;" % toggle_width,
+            "\tmax-width: %s;" % toggle_width,
+            "\tmin-height: %s;" % toggle_height,
             "\tborder-radius: %s;" % toggle_radius,
+            "\tbackground-color: %s;" % tile,
             "}",
             "",
+            ".quick-toggle:hover {",
+            "\tbackground-color: %s;" % tile_hover,
+            "}",
+            "",
+            ".quick-toggle .quick-toggle-icon {",
+            "\ticon-size: %s;" % icon_size,
+            "}",
+            "",
+            ".quick-toggle .quick-toggle-title {",
+            "\tfont-weight: 600;",
+            "}",
+            "",
+            ".quick-toggle:checked,",
+            ".quick-menu-toggle .quick-toggle:checked,",
+            ".quick-toggle-has-menu .quick-toggle:checked {",
+            "\tcolor: %s;" % accent,
+            "\tbackground-color: %s;" % active,
+            "\tborder-color: transparent;",
+            "}",
+            "",
+            ".quick-toggle:checked:hover,",
+            ".quick-menu-toggle .quick-toggle:checked:hover,",
+            ".quick-toggle-has-menu .quick-toggle:checked:hover {",
+            "\tcolor: %s;" % accent,
+            "\tbackground-color: %s;" % active_hover,
+            "}",
+            "",
+            ".quick-toggle:checked .quick-toggle-subtitle {",
+            "\tcolor: %s;" % subtitle,
+            "}",
+            "",
+            "/* сплит-кнопка с меню: те же радиусы, что у плитки */",
             ".quick-menu-toggle .quick-toggle:ltr,",
             ".quick-toggle-has-menu .quick-toggle:ltr {",
             "\tborder-radius: %s 0 0 %s;" % (toggle_radius, toggle_radius),
@@ -438,6 +489,78 @@ class Theme:
             ".quick-menu-toggle .quick-toggle:rtl,",
             ".quick-toggle-has-menu .quick-toggle:rtl {",
             "\tborder-radius: 0 %s %s 0;" % (toggle_radius, toggle_radius),
+            "}",
+            "",
+            ".quick-toggle-has-menu .quick-toggle-menu-button {",
+            "\tbackground-color: %s;" % tile,
+            "\tcolor: inherit;",
+            "}",
+            "",
+            ".quick-toggle-has-menu .quick-toggle-menu-button:ltr {",
+            "\tborder-radius: 0 %s %s 0;" % (toggle_radius, toggle_radius),
+            "}",
+            "",
+            ".quick-toggle-has-menu .quick-toggle-menu-button:rtl {",
+            "\tborder-radius: %s 0 0 %s;" % (toggle_radius, toggle_radius),
+            "}",
+            "",
+            ".quick-toggle-has-menu .quick-toggle-menu-button:hover {",
+            "\tbackground-color: %s;" % tile_hover,
+            "}",
+            "",
+            ".quick-toggle-has-menu .quick-toggle-menu-button:checked {",
+            "\tcolor: %s;" % accent,
+            "\tbackground-color: %s;" % active,
+            "}",
+            "",
+            ".quick-toggle-has-menu .quick-toggle-menu-button:checked:hover {",
+            "\tbackground-color: %s;" % active_hover,
+            "}",
+            "",
+            ".quick-toggle-has-menu:checked .quick-toggle-separator {",
+            "\tbackground-color: %s;" % separator,
+            "}",
+            "",
+            "/* системные кнопки (скриншот, настройки, блокировка, питание) */",
+            ".quick-settings-system-item .icon-button {",
+            "\tbackground-color: %s;" % tile,
+            "}",
+            "",
+            ".quick-settings-system-item .icon-button:hover {",
+            "\tbackground-color: %s;" % tile_hover,
+            "}",
+            "",
+            "/* слайдеры громкости/яркости: пилюля с янтарным заполнением */",
+            ".quick-slider .slider-bin {",
+            "\tbackground-color: %s;" % tile,
+            "\tborder-radius: 999px;",
+            "}",
+            "",
+            ".quick-slider .slider {",
+            "\t-barlevel-height: %s;" % slider_height,
+            "\t-barlevel-border-width: 0px;",
+            "\t-barlevel-background-color: %s;" % tile_hover,
+            "\t-barlevel-active-background-color: %s;" % accent,
+            "\t-slider-handle-radius: %s;" % handle_radius,
+            "}",
+            "",
+            "/* раскрытое меню плитки — та же кромка и стекло */",
+            ".quick-toggle-menu {",
+            "\tborder-radius: %s;" % qs_radius,
+            "\tbackground-color: %s !important;" % popup,
+            "\tbox-shadow: inset 0 0 0 1px %s;" % rim,
+            "}",
+            "",
+            ".quick-toggle-menu .header .icon.active {",
+            "\tbackground-color: %s;" % accent,
+            "\tcolor: %s;" % accent_fg,
+            "}",
+            "",
+            "/* фокус — янтарный, как в GTK-теме */",
+            ".quick-toggle:focus,",
+            ".slider-bin:focus,",
+            ".icon-button:focus {",
+            "\tbox-shadow: inset 0 0 0 2px %s !important;" % focus,
             "}",
             SHELL_END,
         ]) + "\n"
@@ -666,6 +789,7 @@ def check_shell(theme):
         ("панель", theme.resolve("rgba(bg, alpha.panel)")),
         ("поповеры Shell", theme.resolve("rgba(popover, alpha.shell_menu)")),
         ("кромка поповеров", theme.resolve("rgba(rim.color, rim.alpha)")),
+        ("активная плитка QS", theme.resolve("rgba(accent, alpha.qs_active)")),
     ]
     for label, value in expected:
         if value not in text:

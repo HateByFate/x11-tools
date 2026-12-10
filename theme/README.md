@@ -38,7 +38,8 @@ Firefox и Qt-приложений. GNOME Shell перезапускать не 
 GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генератор **не
 переписывает**, а дописывает в конец `gnome-shell.css` блок
 `@theme:shell-begin … @theme:shell-end`: фон поповеров из `[alpha].menu`,
-кромка из `[rim]`, плотность быстрых настроек из `[metrics]` (`qs_*`).
+кромка из `[rim]`, быстрые настройки из `[alpha].qs_*` и `[metrics].qs_*`
+(плитки, слайдеры, системные кнопки, фокус).
 Остальную тему он только сверяет — панель с `rgba(bg, alpha.panel)` и акцент
 с `[base].accent`; расхождение печатается предупреждением. После `make theme`
 тему Shell нужно перечитать: переключить
@@ -56,7 +57,7 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 | `[alpha]` | прозрачность поверхностей: `window`, `chrome`, `sidebar`, `card`, `menu`, `shell_menu`, `panel`, `terminal` | `@define-color theme_*` и палитра libadwaita в GTK4, меню Firefox (`menu`), поповеры Shell (`shell_menu`), `background_opacity` kitty, проверка панели Shell |
 | `[rim]` | контурный свет: цвет, alpha, толщина | 1px-кромка `popover > contents` во всех GTK4-приложениях |
 | `[motion]` | длительности `fast_ms`/`base_ms`/`slow_ms`, `ease`, `enabled` | секция 4 gtk.css целиком генерируется из этих чисел |
-| `[metrics]` | радиусы окна/карточки/строки | пока справочные: радиусы Nautilus-настроек задаёт патч пакета |
+| `[metrics]` | радиусы окна/карточки/строки; плотность и размеры быстрых настроек Shell (`qs_*`) | `@theme:shell-*` в shell-теме: радиус/отступы/плитки/иконки/слайдер |
 
 **Стекло.** `[alpha].window = 1.0` — плотное окно. 0.90–0.94 — стекло: под
 окном должен быть blur (Blur my Shell → Applications уже включён), иначе
@@ -87,6 +88,18 @@ gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.applicatio
 Панель Shell размывает отдельная секция `panel` (там `static-blur` уже `true`),
 её `override-background` рисует `rgba(bg, alpha.panel)` из темы.
 
+**Blur my Shell и QS.** По умолчанию расширение перекрашивает элементы быстрых
+настроек своим CSS (`bms-popup-background-transparent .quick-toggle:checked
+{ background-color: -st-accent-color !important }`), и янтарные плитки из
+`[alpha].qs_*` не видны — они получают системный акцент (был жёлтый
+`#c88800`). Нужен ключ, при котором blur остаётся, а стили элементов не
+трогаются:
+
+```sh
+D=~/.local/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas
+gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.popup preserve-shell-theme true
+```
+
 **Анимации.** `[motion].enabled = false` гасит все переходы. Бесконечные
 `@keyframes` запрещены — держат frame clock и дают ~3 % CPU в простое.
 Анимация вкладок Nautilus (170 мс) живёт в `src/resources/style.css` патча,
@@ -100,9 +113,9 @@ gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.applicatio
 - **GNOME Shell** — только блок `@theme:shell-begin` в конце
   `gnome-shell.css` (поповеры и плотность QS); остальная тема
   `kitty-glass-shell` правится руками. Панель и акцент только сверяются.
-- **Подписи переключателей QS** — длинная («Режим производительности»)
-  обрезается самой оболочкой; убрать или укоротить её можно только
-  расширением (QST), а не CSS.
+- **Подписи переключателей QS** — длинная («Режим питания» / «Производительный»)
+  обрезалась при ширине 12em. Лечится шириной плитки `[metrics].qs_toggle_width`
+  (сейчас 13.5em); если снова не влезает — расширить, QST не обязателен.
 
 - **Telegram Desktop** (`/mnt/Disk/Telegram`) рисует своей палитрой и не
   читает ни GTK, ни qt5ct. Для него нужен полный `.tdesktop-palette` (в бинаре

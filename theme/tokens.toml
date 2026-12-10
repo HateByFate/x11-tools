@@ -74,6 +74,12 @@ shell_menu = 0.88  # поповеры Shell (под ними blur-menus)
 panel    = 0.72    # панель GNOME Shell
 terminal = 0.94    # kitty background_opacity
 
+# быстрые настройки Shell: плитки переключателей и их активное состояние
+qs_tile        = 0.06  # фон выключенной плитки (белый поверх поповера)
+qs_tile_hover  = 0.10  # hover выключенной плитки
+qs_active       = 0.18  # заливка включённой плитки (янтарь)
+qs_active_hover = 0.24  # hover включённой плитки
+
 # ── Контурный свет («кромка») ────────────────────────────────────────
 # 1px-обводка цветом accent: светлая кромка у стеклянных поверхностей.
 [rim]
@@ -97,10 +103,15 @@ slow_ms = 140    # рамки фокуса, звезда, скроллбар
 window_radius = "12px"
 card_radius   = "16px"
 row_radius    = "12px"
-qs_radius       = "20px"   # меню быстрых настроек (Shell)
-qs_padding      = "10px"
-qs_spacing      = "10px"
-qs_toggle_radius = "12px"  # переключатели QS
+qs_radius        = "20px"   # меню быстрых настроек (Shell)
+qs_padding       = "12px"
+qs_spacing       = "10px"
+qs_toggle_radius = "20px"   # переключатели QS
+qs_toggle_width  = "13.5em" # плитка; шире 12em — «Режим производительности» не обрезается
+qs_toggle_height = "3.7em"  # плитка выше стоковой 3.273em
+qs_icon_size     = "1.3em"  # значок в плитке
+qs_slider_height = "12px"   # высота полосы громкости/яркости
+qs_handle_radius = "9px"    # ползунок слайдера
 
 # ── kitty ────────────────────────────────────────────────────────────
 # Значения — имя токена из [base]/[ansi] или готовый #hex.
