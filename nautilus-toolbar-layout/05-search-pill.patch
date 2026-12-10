@@ -1,0 +1,219 @@
+diff -u -r a/src/nautilus-pathbar.c b/src/nautilus-pathbar.c
+--- a/src/nautilus-pathbar.c	2026-12-10 09:33:23.306933364 +0300
++++ b/src/nautilus-pathbar.c	2026-12-10 09:34:31.865750914 +0300
+@@ -294,6 +294,12 @@
+                                     /* hscrollbar-policy */ GTK_POLICY_EXTERNAL,
+                                     /* vscrollbar-policy */ GTK_POLICY_NEVER);
+     gtk_widget_set_hexpand (self->scrolled, TRUE);
++    /* Пилюля пути растёт вместе с путём, но не бесконечно: до 520 px,
++     * дальше путь прокручивается внутри (как в Проводнике). Без
++     * propagate-natural-width scrolled-окно не запрашивает ширину контента,
++     * и с halign=start пилюля схлопнулась бы до одной кнопки меню. */
++    gtk_scrolled_window_set_propagate_natural_width (GTK_SCROLLED_WINDOW (self->scrolled), TRUE);
++    gtk_scrolled_window_set_max_content_width (GTK_SCROLLED_WINDOW (self->scrolled), 520);
+     gtk_box_append (GTK_BOX (self), self->scrolled);
+ 
+     adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (self->scrolled));
+diff -u -r a/src/nautilus-toolbar.c b/src/nautilus-toolbar.c
+--- a/src/nautilus-toolbar.c	2026-12-10 09:33:23.286933717 +0300
++++ b/src/nautilus-toolbar.c	2026-12-10 09:34:00.250290762 +0300
+@@ -49,6 +49,7 @@
+     GtkWidget *search_button_stack;
+     GtkWidget *search_button;
+     GtkWidget *search_button_placeholder;
++    GtkWidget *search_area_stack;
+     GtkWidget *app_menu_button;
+ 
+     gboolean show_location_entry;
+@@ -114,6 +115,13 @@
+                                  search_global ? self->search_button_placeholder : self->search_button);
+     gtk_stack_set_visible_child (GTK_STACK (self->history_controls_stack),
+                                  search_global ? self->history_controls_placeholder : self->history_controls);
++
++    /* Справа: либо круглая лупа, либо пилюля с полем ввода. Путь при этом
++     * убирается (страница "search" в toolbar_switcher остаётся пустой). */
++    gboolean search_visible = (self->window_slot != NULL &&
++                               nautilus_window_slot_get_search_visible (self->window_slot));
++    gtk_stack_set_visible_child_name (GTK_STACK (self->search_area_stack),
++                                      search_visible ? "entry" : "button");
+ }
+ 
+ static void
+@@ -252,6 +260,16 @@
+ }
+ 
+ static void
++on_search_focus_leave (NautilusToolbar *self)
++{
++    if (self->window_slot != NULL &&
++        nautilus_window_slot_get_search_visible (self->window_slot))
++    {
++        nautilus_window_slot_set_search_visible (self->window_slot, FALSE);
++    }
++}
++
++static void
+ nautilus_toolbar_init (NautilusToolbar *self)
+ {
+     g_type_ensure (NAUTILUS_TYPE_HISTORY_CONTROLS);
+@@ -261,6 +279,14 @@
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
+ 
++    /* Клик мимо поля поиска закрывает поиск, как Esc, — не надо тянуться
++     * к кнопке-лупе. Контроллер висит на контейнере: пока фокус внутри
++     * (поле, фильтры, крестик), шапка не меняется. */
++    GtkEventController *search_focus = gtk_event_controller_focus_new ();
++    g_signal_connect_swapped (search_focus, "leave",
++                              G_CALLBACK (on_search_focus_leave), self);
++    gtk_widget_add_controller (self->search_container, search_focus);
++
+     GtkShortcutController *shortcuts = GTK_SHORTCUT_CONTROLLER (gtk_shortcut_controller_new ());
+ 
+     gtk_shortcut_controller_set_scope (shortcuts, GTK_SHORTCUT_SCOPE_MANAGED);
+@@ -507,6 +533,7 @@
+     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, search_button_stack);
+     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, search_button);
+     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, search_button_placeholder);
++    gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, search_area_stack);
+     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, app_menu_button);
+ 
+     gtk_widget_class_bind_template_callback (widget_class, nautilus_toolbar_close_location_entry);
+diff -u -r a/src/nautilus-window-slot.c b/src/nautilus-window-slot.c
+--- a/src/nautilus-window-slot.c	2026-12-10 09:33:23.294933576 +0300
++++ b/src/nautilus-window-slot.c	2026-12-10 09:34:12.542079805 +0300
+@@ -176,8 +176,8 @@
+ static void nautilus_window_slot_set_loading (NautilusWindowSlot *self,
+                                               gboolean            loading);
+ char *nautilus_window_slot_get_location_uri (NautilusWindowSlot *self);
+-static void nautilus_window_slot_set_search_visible (NautilusWindowSlot *self,
+-                                                     gboolean            visible);
++void nautilus_window_slot_set_search_visible (NautilusWindowSlot *self,
++                                              gboolean            visible);
+ static void nautilus_window_slot_set_location (NautilusWindowSlot *self,
+                                                GFile              *location);
+ static void nautilus_window_slot_set_viewed_file (NautilusWindowSlot *self,
+@@ -494,7 +494,7 @@
+                       G_CALLBACK (query_editor_focus_view_callback), self);
+ }
+ 
+-static void
++void
+ nautilus_window_slot_set_search_visible (NautilusWindowSlot *self,
+                                          gboolean            visible)
+ {
+diff -u -r a/src/nautilus-window-slot.h b/src/nautilus-window-slot.h
+--- a/src/nautilus-window-slot.h	2026-12-10 09:33:23.298933506 +0300
++++ b/src/nautilus-window-slot.h	2026-12-10 09:34:15.002037751 +0300
+@@ -100,6 +100,9 @@
+ 
+ gboolean nautilus_window_slot_get_search_visible           (NautilusWindowSlot *slot);
+ 
++void     nautilus_window_slot_set_search_visible           (NautilusWindowSlot *slot,
++                                                            gboolean            visible);
++
+ gboolean nautilus_window_slot_get_search_global            (NautilusWindowSlot *self);
+ 
+ GList* nautilus_window_slot_get_selection                  (NautilusWindowSlot *slot);
+diff -u -r a/src/resources/ui/nautilus-toolbar.ui b/src/resources/ui/nautilus-toolbar.ui
+--- a/src/resources/ui/nautilus-toolbar.ui	2026-12-10 09:33:23.282933786 +0300
++++ b/src/resources/ui/nautilus-toolbar.ui	2026-12-10 09:33:41.418616686 +0300
+@@ -45,6 +45,10 @@
+                       <object class="NautilusPathBar" id="path_bar">
+                         <property name="valign">center</property>
+                         <property name="hexpand">false</property>
++                        <!-- halign=start: пилюля по ширине пути, а не на всю
++                             шапку. Ограничение роста — в nautilus-pathbar.c
++                             (max-content-width). -->
++                        <property name="halign">start</property>
+                         <property name="window-slot"
+                                   bind-source="NautilusToolbar" bind-property="window-slot" bind-flags="sync-create"/>
+                       </object>
+@@ -74,12 +78,13 @@
+                   </object>
+                 </child>
+                 <child>
++                  <!-- Пока идёт поиск, путь убирается: поле ввода живёт
++                       справа, в пилюле поиска. Страница оставлена пустой,
++                       чтобы C-код мог её показывать. -->
+                   <object class="GtkStackPage">
+                     <property name="name">search</property>
+                     <property name="child">
+-                      <object class="GtkBox" id="search_container">
+-                        <property name="orientation">vertical</property>
+-                      </object>
++                      <object class="AdwBin"/>
+                     </property>
+                   </object>
+                 </child>
+@@ -102,25 +107,56 @@
+           </object>
+         </child>
+         <child type="end">
+-          <object class="GtkStack" id="search_button_stack">
+-            <property name="hhomogeneous">true</property>
++          <!-- Две страницы: лупа (поиск закрыт) и поле ввода (поиск открыт).
++               hhomogeneous=false, иначе пилюля поиска всегда занимала бы
++               ширину поля ввода. Какую страницу показывать, решает
++               toolbar_update_appearance() по slot.search-visible. -->
++          <object class="GtkStack" id="search_area_stack">
++            <property name="hhomogeneous">false</property>
+             <property name="transition-type">crossfade</property>
+             <child>
+-              <object class="GtkToggleButton" id="search_button">
+-                <property name="tooltip_text" translatable="yes">Search Current Folder</property>
+-                <property name="halign">center</property>
+-                <property name="valign">center</property>
+-                <property name="action_name">slot.search-visible</property>
+-                <property name="icon_name">nautilus-folder-search-symbolic</property>
+-                <binding name="active">
+-                  <lookup name="search-visible">
+-                    <lookup name="window-slot">NautilusToolbar</lookup>
+-                  </lookup>
+-                </binding>
++              <object class="GtkStackPage">
++                <property name="name">button</property>
++                <property name="child">
++                  <object class="GtkStack" id="search_button_stack">
++                    <property name="hhomogeneous">true</property>
++                    <property name="transition-type">crossfade</property>
++                    <child>
++                      <object class="GtkToggleButton" id="search_button">
++                        <property name="tooltip_text" translatable="yes">Search Current Folder</property>
++                        <property name="halign">center</property>
++                        <property name="valign">center</property>
++                        <property name="action_name">slot.search-visible</property>
++                        <property name="icon_name">nautilus-folder-search-symbolic</property>
++                        <style>
++                          <class name="search-toggle"/>
++                        </style>
++                        <binding name="active">
++                          <lookup name="search-visible">
++                            <lookup name="window-slot">NautilusToolbar</lookup>
++                          </lookup>
++                        </binding>
++                      </object>
++                    </child>
++                    <child>
++                      <object class="AdwBin" id="search_button_placeholder"/>
++                    </child>
++                  </object>
++                </property>
+               </object>
+             </child>
+             <child>
+-              <object class="AdwBin" id="search_button_placeholder"/>
++              <object class="GtkStackPage">
++                <property name="name">entry</property>
++                <property name="child">
++                  <object class="GtkBox" id="search_container">
++                    <property name="orientation">vertical</property>
++                    <style>
++                      <class name="search-pill"/>
++                    </style>
++                  </object>
++                </property>
++              </object>
+             </child>
+           </object>
+         </child>

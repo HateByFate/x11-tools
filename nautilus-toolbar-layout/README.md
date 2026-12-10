@@ -1,6 +1,6 @@
 # nautilus-toolbar-layout
 
-Четыре патча для Nautilus 48.3. Вместе они делают одну общую шапку на всё
+Пять патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
 окно и оставляют сайдбар плавающей карточкой под ней.
 
 | Патч | Файлы | Что делает |
@@ -9,6 +9,7 @@
 | `02-single-topbar.patch` | `src/resources/ui/nautilus-window.ui`, `nautilus-toolbar.ui` | `NautilusToolbar` поднят над `AdwOverlaySplitView`, у сайдбара убрана своя `AdwHeaderBar`; кнопка «⋯» добавлена в общую шапку |
 | `03-app-menu.patch` | `src/nautilus-window.c`, `nautilus-toolbar.c/.h` | модель `app_menu` из шаблона окна передаётся кнопке «⋯», чтобы подписи Undo/Redo продолжали обновляться |
 | `04-header-tweaks.patch` | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` | «⋯» → шестерёнка; кнопка режима просмотра без «▾»: `AdwSplitButton` → `GtkButton` с классом `view-toggle`, меню «Параметры отображения» и его модель вырезаны вместе с C-кодом |
+| `05-search-pill.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-toolbar.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` | поиск — круглая лупа, при нажатии разворачивается в пилюлю с полем ввода справа (путь на это время убирается); клик мимо поля закрывает поиск; пилюля пути — по ширине содержимого, но не шире 520 px (дальше прокрутка) |
 
 ## Зачем
 
@@ -46,20 +47,22 @@ AdwToastOverlay
 
 ## Побочный эффект, о котором надо помнить
 
-Настоящее поле поиска (`search_container`, страница `search` того же стека)
-живёт в левой группе: при открытом поиске строка ввода появляется после
-стрелок, а не по центру. Это осознанно: стек один, и разносить его страницы
-по разным группам без правки C нельзя.
+Поиск живёт справа (патч 05): при открытом поиске путь убирается, а лупа
+разворачивается в пилюлю с полем ввода. Страница `search` стека
+`toolbar_switcher` осталась пустой (`AdwBin`) — C-код переключает её, чтобы
+скрыть путь. Клик мимо поля закрывает поиск (focus-leave на
+`search_container` → `slot.search-visible = false`), Esc работает как раньше.
 
 ## CSS
 
 Раскладка поменялась — позиционные селекторы в `~/.config/gtk-4.0/gtk.css`
 должны это учитывать:
 
-- история — `windowhandle box.start > stack button`;
-- поиск — `windowhandle box.end > stack button`;
+- история — пилюля на `windowhandle box.start > stack`, кнопки внутри;
+- поиск — `windowhandle box.end .search-toggle` (лупа) и `#NautilusQueryEditor` (открытая пилюля);
 - режим просмотра — `windowhandle box.end .view-toggle` (с патчем 04 вместо `splitbutton`);
 - меню приложения (шестерёнка) — `windowhandle box.end > menubutton > button`;
+- путь — `#NautilusPathBar` (ширина по содержимому, максимум 520 px);
 - сайдбар — `.sidebar-pane` и `placessidebar` (карточка).
 
 ## Применение
@@ -70,6 +73,7 @@ AdwToastOverlay
 - 02 — по строке `Search Everywhere` в `nautilus-window.ui` (после патча её нет);
 - 03 — по `nautilus_toolbar_set_app_menu` в `nautilus-toolbar.c`.
 - 04 — по классу `view-toggle` в `nautilus-view-controls.ui`.
+- 05 — по `search_area_stack` в `nautilus-toolbar.ui`.
 
 Проверить, что стоит сборка с патчами:
 

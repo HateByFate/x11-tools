@@ -31,6 +31,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-toolbar-layout/02-single-topbar.patch` | одна шапка на всё окно: `NautilusToolbar` поднят над `AdwOverlaySplitView`, у сайдбара убрана своя `AdwHeaderBar`, «⋯» добавлена в общую шапку | `src/resources/ui/nautilus-window.ui`, `nautilus-toolbar.ui` |
 | `../nautilus-toolbar-layout/03-app-menu.patch` | модель `app_menu` передаётся кнопке «⋯» из окна — Undo/Redo сохраняют динамические подписи | `src/nautilus-window.c`, `src/nautilus-toolbar.c/.h` |
 | `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
+| `../nautilus-toolbar-layout/05-search-pill.patch` | поиск — круглая лупа → разворачивается в пилюлю с полем ввода справа; клик мимо поля закрывает поиск; путь по ширине содержимого до 520 px | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` |
 
 Порядок и идемпотентность заданы в `rebuild.sh`: он проверяет `place_is_hidden` в
 `nautilusgtkplacessidebar.c`, наличие `src/nautilus-menu-icons.c` и строку `_Удалить`
@@ -70,8 +71,8 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our2** — наша сборка (2026-12-10, единая шапка). `make check-nautilus`
-  проходит 7/7, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
+  **48.3-2+our3** — наша сборка (2026-12-10, лупа-поиск и путь по содержимому).
+  `make check-nautilus` проходит 7/7, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
   `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
   остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
@@ -80,7 +81,7 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Там лежат исходник 48.3, патченный до `+our2`, и `.deb`;
+  перезагрузкой). Там лежит исходник 48.3, патченный до `+our3`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
@@ -92,12 +93,17 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   теперь переписывается в `rebuild.sh` (`OUR=+our2`), чтобы по `dpkg -l` было видно
   новую пересборку.
 - **2026-12-10, утро (после ночи):** `04-header-tweaks.patch` — «⋯» → шестерёнка,
-  кнопка режима без «▾» (меню «Параметры отображения» вырезано). Версия пакета
-  осталась `+our2` (пересборка в тот же день); отличать по времени файла `.deb`
-  в `~/.cache/nautilus-custom` и по `BUILT`. CSS-правки (стрелки в пилюлях,
-  поиск 370 px) живут в `~/.config/gtk-4.0/gtk.css`, в репозиторий не входят.
-  После удаления «▾» сортировка/размер/скрытые остались только на клавишах
-  и в контекстных меню.
+  кнопка режима без «▾» (меню «Параметры отображения» вырезано). Версия была
+  `+our2`. CSS-правки (стрелки, ширина пути, поиск) живут в
+  `~/.config/gtk-4.0/gtk.css`, в репозиторий не входят. После удаления «▾»
+  сортировка/размер/скрытые остались только на клавишах и в контекстных меню.
+- **2026-12-10, ещё позже:** `05-search-pill.patch` — версия `+our3`. Поиск справа:
+  круглая лупа разворачивается в пилюлю с полем ввода, путь на это время
+  убирается (страница `search` стека `toolbar_switcher` пустая); клик мимо поля
+  закрывает поиск (`GtkEventControllerFocus::leave` на `search_container` →
+  `nautilus_window_slot_set_search_visible(FALSE)`, функция стала публичной).
+  Пилюля пути — по содержимому: `halign=start` + `propagate-natural-width` +
+  `max-content-width=520` в `nautilus-pathbar.c`. Стрелки — одна общая пилюля.
 
 ## Что уже закрыто (2026-12-10)
 
