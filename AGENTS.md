@@ -23,7 +23,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 
 | Патч | Что делает | Файлы |
 | --- | --- | --- |
-| `../nautilus-places-hide/01-places-hide.patch` (633 строки) | скрываемые места в сайдбаре, подменю с галочками, ключ `hidden-places` в gsettings | `data/org.gnome.nautilus.gschema.xml`, `src/gtk/nautilusgtkplacessidebar.c`, `po/ru.po` |
+| `../nautilus-places-hide/01-places-hide.patch` (624 строки) | скрываемые места в сайдбаре, подменю с галочками, ключ `hidden-places` в gsettings, перевод двух новых пунктов | `data/org.gnome.nautilus.gschema.xml`, `src/gtk/nautilusgtkplacessidebar.c`, `po/ru.po` |
 | `../nautilus-menu-icons/*.patch` (4 шт.) | иконки в контекстном меню и меню пути; заодно убраны «Отправить по эл. почте…» и «Видимые столбцы…» | `meson.build`, `src/resources/ui/nautilus-files-view.ui`, `src/nautilus-pathbar.c` |
 | `../nautilus-menu-icons/nautilus-menu-icons.c/.h` | реализация вставки иконок | копируются в `src/` |
 | `05-po-ru-labels.patch` (11 строк) | «Отправить в корзину» → «Удалить» | `po/ru.po` |
@@ -73,7 +73,9 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   (`starred`, `Videos`, `Music`, `Pictures`, `x-network-view`, `Documents`, `recent`).
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
   `libadwaita-1-dev` стоят — сборка возможна без доустановки.
-- **`apt-mark showhold` всё ещё пуст** — единственная незакрытая дыра, требует `sudo`.
+- `apt-mark showhold` — **выставлен**: `nautilus`, `nautilus-data`,
+  `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
+  обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Версия установленного пакета пока `48.3-2`: хвост `+our1` появится только после
   следующей сборки. `rebuild.sh` дописывает его сам.
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
@@ -91,12 +93,14 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 | проверки только в README | `nautilus-custom/check.sh` + `make check-nautilus` |
 | `dpkg -i` по маске мог поставить старый .deb | ставится ровно `nautilus_${ver}` и `nautilus-data_${ver}` |
 | не видно, против чего собрано | `nautilus-custom/BUILT` (версия + дата), пишется при сборке |
+| `apt upgrade` сносил сборку | `make hold-nautilus` — пакет зафиксирован |
+| на чистом дереве `05-po-ru-labels.patch` падал: тот же хунк уже был внутри `01-places-hide.patch` | дубликат убран из places-hide, 05 применяется отдельно (проверено на чистом дереве) |
 
 ## Критика: что осталось
 
-1. **`apt-mark hold` не выставлен** — `make hold-nautilus` (нужен `sudo`).
-   Без него `apt upgrade` вернёт стоковый Nautilus и снесёт правки. После hold
-   обновления безопасности надо отслеживать вручную и пересобирать на новой версии.
+1. **Обновления безопасности — вручную.** Пакет зафиксирован, значит security-обновление
+   Nautilus само не придёт: надо периодически смотреть `apt list --upgradable` и
+   Debian security tracker, снимать hold, пересобирать на новой версии и ставить снова.
 2. **Мёртвый груз:** `nautilus-labels/`, `nautilus-menu/` правили бинарник и `.mo`
    на стоковом Nautilus; для объединённой сборки не нужны, но занимают место в
    документации и Makefile. Удалять только по решению пользователя.
@@ -124,7 +128,7 @@ libadwaita/GNOME; свой менеджер на GTK4/Python дал бы пох�
 ### Шаг A — гигиена (сделано 2026-12-10, кроме hold)
 
 1. ✅ `debian/changelog`: версия `48.3-2+our1` — дописывается в `rebuild.sh`.
-2. ⏳ `sudo apt-mark hold` — `make hold-nautilus`, ждёт подтверждения.
+2. ✅ `sudo apt-mark hold` — `make hold-nautilus`, пакет зафиксирован.
 3. ✅ `rebuild.sh`: `SRC` через поиск `nautilus-<версия>`, `WORK` по умолчанию
    `~/.cache/nautilus-custom`.
 4. ✅ Проверка `*.rej` после патчей: сборка падает.
@@ -179,7 +183,7 @@ ls src/ | grep -E 'name-cell|list-view|grid-view|file\.c|rename'
 
 | # | Задача | Риск | Время |
 | --- | --- | --- | --- |
-| 0 | ~~версия `+our1` + `SRC`/`WORK`~~ ✅; `apt-mark hold` ⏳ | низкий | ~30 мин + сборка |
+| 0 | ~~версия `+our1`, `SRC`/`WORK`, `apt-mark hold`~~ ✅ | низкий | сделано |
 | 1 | ~~`*.rej`-проверка, `make check-nautilus`, `BUILT`~~ ✅ | низкий | ~30 мин |
 | 2 | `gtk.css` — вид | нулевой | ~1 ч, итеративно |
 | 3 | `06-hide-extensions.patch`: ключи + отрисовка + сортировка | **высокий** | 1–2 дня |
