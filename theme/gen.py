@@ -579,11 +579,16 @@ def check_shell(theme):
         return ["shell: нет %s" % path]
     text = read(path)
     problems = []
-    panel = theme.resolve("rgba(bg, alpha.panel)")
+    expected = [
+        ("панель", theme.resolve("rgba(bg, alpha.panel)")),
+        ("поповеры", theme.resolve("rgba(popover, alpha.menu)")),
+        ("кромка поповеров", theme.resolve("rgba(rim.color, rim.alpha)")),
+    ]
+    for label, value in expected:
+        if value not in text:
+            problems.append("shell: %s не %s" % (label, value))
     accent = theme.resolve("accent")
     accent_rgb = "%d, %d, %d" % tuple(int(accent[i:i + 2], 16) for i in (1, 3, 5))
-    if panel not in text:
-        problems.append("shell: панель не %s" % panel)
     if accent_rgb not in text:
         problems.append("shell: нет янтарного акцента %s" % accent_rgb)
     return problems

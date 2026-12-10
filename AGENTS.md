@@ -218,6 +218,16 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   → Applications уже включён). Проверено: `make theme-check` = 0, генератор
   идемпотентен, Nautilus стартует без ошибок CSS (только давнее
   `AdwTabBar … min height -3`).
+- **2026-12-10, X-5 шаг 2 (стекло включено):** `[alpha]` — `window 0.92`,
+  `chrome 0.92`, `menu 0.95`, `terminal 0.94`; `sidebar`/`card` оставлены
+  `1.0` (плотная подложка под текстом). Окно, шапка и kitty полупрозрачны,
+  под ними blur. **На X11 у Blur my Shell обязателен `static-blur=true`**
+  в секции `applications`: без него blur-актёр остаётся за поверхностью и
+  текст под окном виден резко (проверено). В `whitelist` добавлен `kitty`
+  (было `org.gnome.Nautilus`, `TelegramDesktop`). Поповеры Shell приведены
+  к токенам: `rgba(31, 31, 31, 0.95)` и кромка `rgba(255, 199, 153, 0.16)`
+  (панель уже была `rgba(bg, 0.72)`); `check_shell` теперь сверяет и их.
+  CPU в простое: nautilus 0 %, gnome-shell 0 %.
 
 **Важно про проверку окна настроек:** в gresource этот `.ui` объявлен
 `compressed="true"`, поэтому `strings /usr/bin/nautilus` его НЕ видит — ни

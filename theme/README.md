@@ -63,6 +63,21 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 Кромка ставится только поповерам: у окна Nautilus `box-shadow` трогать нельзя
 (окно дёргается при открытии, см. AGENTS.md).
 
+**Blur на X11.** mutter размытия не умеет, размывает расширение Blur my Shell.
+Для окон обязателен `static-blur` — иначе blur-актёр остаётся за непрозрачной
+поверхностью и текст под окном виден резко (проверено 2026-12-10), — и
+приложение должно быть в `whitelist`:
+
+```sh
+D=~/.local/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas
+gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.applications static-blur true
+gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.applications whitelist \
+  "['org.gnome.Nautilus', 'TelegramDesktop', 'kitty']"
+```
+
+Панель Shell размывает отдельная секция `panel` (там `static-blur` уже `true`),
+её `override-background` рисует `rgba(bg, alpha.panel)` из темы.
+
 **Анимации.** `[motion].enabled = false` гасит все переходы. Бесконечные
 `@keyframes` запрещены — держат frame clock и дают ~3 % CPU в простое.
 Анимация вкладок Nautilus (170 мс) живёт в `src/resources/style.css` патча,
