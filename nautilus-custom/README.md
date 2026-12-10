@@ -27,9 +27,18 @@
 ```sh
 sudo apt-get build-dep nautilus      # один раз
 sudo apt-get install gtk-doc-tools   # debian/rules собирает с -Ddocs=true
-./rebuild.sh                         # .deb в /tmp/opencode/nautilus-custom
+./rebuild.sh                         # .deb в ~/.cache/nautilus-custom
 ./rebuild.sh install                 # поставить + перезапустить Nautilus
 ```
+
+Версия пакета получается `48.3-2+our1` (хвост `+our1` дописывается в
+`debian/changelog` автоматически): так свою сборку видно в `dpkg -l`, и `apt`
+считает её новее дистрибутивной. Каталог исходника определяется по маске
+`nautilus-<версия>`, поэтому новая версия в trixie не ломает скрипт.
+Другой каталог: `WORKDIR=… ./rebuild.sh`.
+
+Признак частично применённого патча (`*.rej`) — немедленная ошибка сборки:
+лучше не собрать, чем поставить полусобранный Nautilus.
 
 Через Makefile: `make nautilus-custom`, `make install-nautilus-custom`.
 Старые цели `make menu-icons` и `make places-hide` теперь ведут сюда же.
@@ -37,7 +46,20 @@ sudo apt-get install gtk-doc-tools   # debian/rules собирает с -Ddocs=t
 Иконочная тема для меню ставится отдельно и пересборкой не сносится:
 `make install-icons-theme`.
 
-## Проверка
+## Проверка и «зажать пакет»
+
+```sh
+make check-nautilus        # или ./check.sh: пять проверок, код 1 при провале
+make hold-nautilus         # apt-mark hold — иначе apt upgrade вернёт стоковый
+make unhold-nautilus       # снять hold (например, перед обновлением)
+```
+
+`check.sh` проверяет бинарник (`show-place-`, `nautilus_menu_icons_install`,
+отсутствие `view.send-email`), перевод в `nautilus.mo` и совпадение версии
+установленного пакета с `BUILT` — файлом, который `rebuild.sh` обновляет при
+каждой сборке (версия и дата; его стоит коммитить).
+
+Вручную то же самое:
 
 ```sh
 strings /usr/bin/nautilus | grep -E 'Show in Sidebar|show-place-'

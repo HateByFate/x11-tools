@@ -50,7 +50,14 @@ Nautilus) для объединённой сборки **не нужны** — �
 ### Проверить, что стоит именно наша сборка
 
 ```sh
+make check-nautilus        # 5 проверок, код 1 при провале
+```
+
+Вручную то же самое:
+
+```sh
 strings /usr/bin/nautilus | grep -cE 'show-place-|Show in Sidebar'   # >0 — наш
+strings /usr/bin/nautilus | grep -q 'nautilus_menu_icons_install'    # иконки меню
 strings /usr/bin/nautilus | grep -c 'view.send-email'                # 0 — пункт убран
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/nautilus.mo | grep -A1 '^msgid "Mo_ve to Trash"'   # msgstr "_Удалить"
 gsettings get org.gnome.nautilus.preferences hidden-places           # массив URI
@@ -62,48 +69,48 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 ## Состояние на 2026-12-10 (проверено)
 
 - `nautilus 48.3-2` и `nautilus-data 48.3-2` — **наша сборка уже установлена**:
-  проверки `strings` и `msgunfmt` выше проходят, `hidden-places` содержит 7 URI
+  `make check-nautilus` проходит (5/5), `hidden-places` содержит 7 URI
   (`starred`, `Videos`, `Music`, `Pictures`, `x-network-view`, `Documents`, `recent`).
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
   `libadwaita-1-dev` стоят — сборка возможна без доустановки.
-- **`apt-mark showhold` пуст.** Версия нашего пакета совпадает с Debian (`48.3-2`),
-  отличить свою сборку по `dpkg -l` нельзя.
-- `/tmp/opencode/nautilus-custom` пуст (перезагрузка чистит `/tmp`) — следующая
-  сборка потянет `apt source` и полные ~10–20 мин.
+- **`apt-mark showhold` всё ещё пуст** — единственная незакрытая дыра, требует `sudo`.
+- Версия установленного пакета пока `48.3-2`: хвост `+our1` появится только после
+  следующей сборки. `rebuild.sh` дописывает его сам.
+- Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
+  перезагрузкой). Сейчас он пуст — первая сборка потянет `apt source` и ~10–20 мин.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 
-## Критика: что не так с текущим конвейером
+## Что уже закрыто (2026-12-10)
 
-По убыванию важности.
+| Было | Стало |
+| --- | --- |
+| версия пакета не отличалась от Debian | `debian/changelog` получает `+our1` автоматически |
+| `SRC=$WORK/nautilus-48.3` зашит | поиск `nautilus-<версия>` + `sort -V` |
+| сборка в `/tmp` | `~/.cache/nautilus-custom` (или `WORKDIR=…`) |
+| частичный патч ловился глазами | проверка `*.rej` → сборка падает |
+| проверки только в README | `nautilus-custom/check.sh` + `make check-nautilus` |
+| `dpkg -i` по маске мог поставить старый .deb | ставится ровно `nautilus_${ver}` и `nautilus-data_${ver}` |
+| не видно, против чего собрано | `nautilus-custom/BUILT` (версия + дата), пишется при сборке |
 
-1. **Нет `apt-mark hold`.** Любой `apt upgrade` вернёт стоковый Nautilus и молча
-   снесёт все правки. Это главная дыра.
-2. **Версия пакета не отличается от Debian.** Собираем `48.3-2` при том же `48.3-2`
-   в репозитории: `apt` не видит разницы, а значит не видит и повода обновлять по-
-   своему; после `hold` непонятно, что именно стоит. Нужно `48.3-2+our1` в
-   `debian/changelog` — плюс-версия новее оригинала и не мешает `apt` считать
-   нашу сборку апгрейдом.
-3. **`SRC=$WORK/nautilus-48.3` зашит в `rebuild.sh`.** Когда trixie получит 48.4+
-   (backports/security), скрипт не найдёт каталог. Нужен поиск `nautilus-*` или
-   `dpkg-parsechangelog`.
-4. **Сборка в `/tmp`.** После перезагрузки всё заново: `apt source` + полная сборка.
-   Лучше `~/.cache/nautilus-custom` (не `/tmp`, не в git).
-5. **Нет фиксации «против какой версии собрано».** В git не видно, на какой версии
-   Debian проверялись патчи. Дешёвое лечение — файл `nautilus-custom/BUILT`
-   (версия + дата) или строка в README.
-6. **Проверки живут только в README.** Нет `make check-nautilus`, который прогоняет
-   три команды из раздела «Проверить» и возвращает код. Без него легко уехать на
-   стоковой сборке и не заметить.
-7. **Частичное применение патчей ловится руками.** `patch --forward` при расхождении
-   контекста оставляет `*.rej` и правит что смог; идемпотентность проверяется
-   только для places и icons, но не для `05-po-ru-labels` и не для отдельных
-   файлов внутри `nautilus-menu-icons`. Стоит проверять `*.rej` и падать.
-8. **Обновления безопасности для зажатого пакета — вручную.** После `hold` надо
-   периодически смотреть `apt list --upgradable` и Debian security tracker, иначе
-   в файловом менеджере копится известная уязвимость.
-9. **Мёртвый груз:** `nautilus-labels/`, `nautilus-menu/` (для стокового пакета),
-   `bin/*-test` в git-игноре — ок, но README про них помнит, а Makefile цели держит.
-   Не вредит, но путает: две правки одного и того же двумя способами.
+## Критика: что осталось
+
+1. **`apt-mark hold` не выставлен** — `make hold-nautilus` (нужен `sudo`).
+   Без него `apt upgrade` вернёт стоковый Nautilus и снесёт правки. После hold
+   обновления безопасности надо отслеживать вручную и пересобирать на новой версии.
+2. **Мёртвый груз:** `nautilus-labels/`, `nautilus-menu/` правили бинарник и `.mo`
+   на стоковом Nautilus; для объединённой сборки не нужны, но занимают место в
+   документации и Makefile. Удалять только по решению пользователя.
+3. **Нет автоматики на смену версии Nautilus**: патчи проверены на 48.3, при 48.4
+   их придётся перебазировать руками (скрипт упадёт на `*.rej` — это штатно).
+4. **`BUILT` делает дерево грязным** после каждой сборки — это осознанно: файл
+   фиксирует, что именно собрано, и коммитится вместе с правками.
+
+## Критика: почему так, а не иначе
+
+- Патчи применяются скриптом к свежему `apt source`, а не через `debian/patches`
+  (quilt): проще читать и переносить, не нужно вести серию. Минус — `dpkg-source`
+  не знает о патчах; для нашей задачи это не требуется (пакет не раздаётся).
+- Свой файловый менеджер отклонён: см. «Что хотим сделать» → почему форк.
 
 ## Что хотим сделать (запрос пользователя)
 
@@ -114,16 +121,15 @@ SMB/SFTP/MTP), трекер-поиск, thumbnailers, корзина, архив
 libadwaita/GNOME; свой менеджер на GTK4/Python дал бы похожий вид и ~20–30%
 функционала. Форк пакета — единственный путь, дающий 100% совпадение, и он уже есть.
 
-### Шаг A — гигиена (без новых патчей)
+### Шаг A — гигиена (сделано 2026-12-10, кроме hold)
 
-1. `debian/changelog`: версия `48.3-2+our1` (в `rebuild.sh` — правка перед сборкой
-   или патч `06-debian-version.patch`).
-2. `sudo apt-mark hold nautilus nautilus-data libnautilus-extension4`.
-3. `rebuild.sh`: `SRC` через поиск `nautilus-*`, `WORK` по умолчанию
+1. ✅ `debian/changelog`: версия `48.3-2+our1` — дописывается в `rebuild.sh`.
+2. ⏳ `sudo apt-mark hold` — `make hold-nautilus`, ждёт подтверждения.
+3. ✅ `rebuild.sh`: `SRC` через поиск `nautilus-<версия>`, `WORK` по умолчанию
    `~/.cache/nautilus-custom`.
-4. Проверять `*.rej` после каждой серии `patch` и падать.
-5. Цель `make check-nautilus` (три проверки из README, ненулевой код при провале).
-6. `nautilus-custom/BUILT` — версия Nautilus + дата сборки, обновляется `rebuild.sh`.
+4. ✅ Проверка `*.rej` после патчей: сборка падает.
+5. ✅ `make check-nautilus` → `nautilus-custom/check.sh` (5 проверок).
+6. ✅ `nautilus-custom/BUILT` — версия + дата, пишется при сборке.
 
 ### Шаг B — `06-hide-extensions.patch` (главная фича)
 
@@ -173,8 +179,8 @@ ls src/ | grep -E 'name-cell|list-view|grid-view|file\.c|rename'
 
 | # | Задача | Риск | Время |
 | --- | --- | --- | --- |
-| 0 | `apt-mark hold` + версия `+our1` + `SRC`/`WORK` в `rebuild.sh` | низкий | ~30 мин + сборка |
-| 1 | `*.rej`-проверка, `make check-nautilus`, `BUILT` | низкий | ~30 мин |
+| 0 | ~~версия `+our1` + `SRC`/`WORK`~~ ✅; `apt-mark hold` ⏳ | низкий | ~30 мин + сборка |
+| 1 | ~~`*.rej`-проверка, `make check-nautilus`, `BUILT`~~ ✅ | низкий | ~30 мин |
 | 2 | `gtk.css` — вид | нулевой | ~1 ч, итеративно |
 | 3 | `06-hide-extensions.patch`: ключи + отрисовка + сортировка | **высокий** | 1–2 дня |
 | 4 | переименование, поиск, конфликты, коллизии | **высокий** | 1–2 дня |
@@ -183,8 +189,8 @@ ls src/ | grep -E 'name-cell|list-view|grid-view|file\.c|rename'
 
 ## Где что искать
 
-- Рабочий исходник после сборки: `/tmp/opencode/nautilus-custom/nautilus-48.3`
-  (в перспективе `~/.cache/nautilus-custom/nautilus-*`).
+- Рабочий исходник после сборки: `~/.cache/nautilus-custom/nautilus-<версия>`
+  (другой каталог — `WORKDIR=… ./nautilus-custom/rebuild.sh`).
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не
   правит ли Debian уже то же место.
 - gschema: `data/org.gnome.nautilus.gschema.xml`; после установки —

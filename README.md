@@ -49,6 +49,9 @@ make check-menu         # код 0, если всё убрано
 make revert-menu        # вернуть пункты
 make places-hide        # пересобрать nautilus со скрываемыми местами в сайдбаре (~5 мин)
 make install-places-hide  # собрать, поставить и перезапустить Nautilus
+make check-nautilus     # код 0, если в системе стоит наша сборка
+make hold-nautilus      # зажать пакет (sudo), чтобы apt upgrade не вернул стоковый
+make unhold-nautilus    # снять hold
 make uninstall  # удалить установленное
 make clean      # убрать bin/
 make release    # собрать stripped-бинарники в release/ и deb-пакет в dist/

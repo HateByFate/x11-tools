@@ -142,6 +142,20 @@ nautilus-custom:
 install-nautilus-custom:
 	./nautilus-custom/rebuild.sh install
 
+# Проверка, что в системе стоит наша сборка (те же проверки, что в README).
+check-nautilus:
+	@./nautilus-custom/check.sh
+
+# Зажать пакет: иначе первый apt upgrade вернёт стоковый Nautilus и снесёт
+# все правки. Обновления безопасности после hold — ставить вручную,
+# повторяя сборку на новой версии.
+hold-nautilus:
+	sudo apt-mark hold nautilus nautilus-data libnautilus-extension4
+	@apt-mark showhold | grep -E '^(nautilus|libnautilus-extension4)' || true
+
+unhold-nautilus:
+	sudo apt-mark unhold nautilus nautilus-data libnautilus-extension4
+
 # Иконочная тема для иконок меню: Fluent System Icons (MIT, Microsoft).
 # См. nautilus-menu-icons/README.md → «Своя тема иконок».
 ICONS_THEME := $(HOME)/.local/share/icons/Win11-Menus
@@ -198,4 +212,5 @@ clean:
         patch-labels check-labels revert-labels patch-menu check-menu revert-menu \
         menu-icons install-menu-icons \
         places-hide install-places-hide \
-        nautilus-custom install-nautilus-custom
+        nautilus-custom install-nautilus-custom check-nautilus \
+        hold-nautilus unhold-nautilus
