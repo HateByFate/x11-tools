@@ -5,7 +5,9 @@
 #   • без пунктов «Отправить по эл. почте…» и «Видимые столбцы…»;
 #   • «Отправить в корзину» → «Удалить» прямо в переводе;
 #   • шапка как в референсе: история и путь слева, поиск справа
-#     (nautilus-toolbar-layout).
+#     (nautilus-toolbar-layout);
+#   • одна общая шапка на всё окно, меню «⋯» в ней, сайдбар — плавающая
+#     карточка (nautilus-toolbar-layout, патчи 02 и 03).
 #
 # Раньше это были отдельные сборки, и установка одной затирала другую
 # (у всех один /usr/bin/nautilus и один nautilus.mo). Теперь пакет один.
@@ -42,12 +44,15 @@ fi
 
 cd "$SRC"
 
-# Версия пакета: 48.3-2 → 48.3-2+our1. Нужна, чтобы свою сборку было видно
+# Версия пакета: 48.3-2 → 48.3-2+our2. Нужна, чтобы свою сборку было видно
 # в dpkg -l (иначе она не отличима от дистрибутивной) и чтобы apt считал её
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
-if ! head -n1 debian/changelog | grep -q '+our'; then
-    ver=$(dpkg-parsechangelog -SVersion)
-    sed -i "1s/($ver)/($ver+our1)/" debian/changelog
+# Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
+# сборки с +our1, иначе получилось бы +our1+our2.
+OUR=+our2
+ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
+if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
+    sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
 fi
 
 have_places=0
@@ -81,6 +86,18 @@ fi
 # по ней же и делает шаг идемпотентным.
 if grep -q 'child type="title"' src/resources/ui/nautilus-toolbar.ui; then
     patch -p1 --forward < "$TOOLBAR/01-toolbar-left.patch"
+fi
+
+# Одна шапка на всё окно: NautilusToolbar поднят над AdwOverlaySplitView,
+# у сайдбара убрана своя AdwHeaderBar, меню «⋯» перенесено в общую шапку.
+if grep -q 'Search Everywhere' src/resources/ui/nautilus-window.ui; then
+    patch -p1 --forward < "$TOOLBAR/02-single-topbar.patch"
+fi
+
+# Кнопке «⋯» в NautilusToolbar передаём модель app_menu из шаблона окна,
+# чтобы подписи Undo/Redo продолжали обновляться.
+if ! grep -q 'nautilus_toolbar_set_app_menu' src/nautilus-toolbar.c; then
+    patch -p1 --forward < "$TOOLBAR/03-app-menu.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej и «полусобранный» Nautilus.

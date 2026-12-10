@@ -28,6 +28,8 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-menu-icons/nautilus-menu-icons.c/.h` | реализация вставки иконок | копируются в `src/` |
 | `05-po-ru-labels.patch` (11 строк) | «Отправить в корзину» → «Удалить» | `po/ru.po` |
 | `../nautilus-toolbar-layout/01-toolbar-left.patch` (125 строк) | раскладка шапки: путь и история слева, поиск справа; `show-title=false`, иначе AdwHeaderBar рисует заголовок окна | `src/resources/ui/nautilus-toolbar.ui` |
+| `../nautilus-toolbar-layout/02-single-topbar.patch` | одна шапка на всё окно: `NautilusToolbar` поднят над `AdwOverlaySplitView`, у сайдбара убрана своя `AdwHeaderBar`, «⋯» добавлена в общую шапку | `src/resources/ui/nautilus-window.ui`, `nautilus-toolbar.ui` |
+| `../nautilus-toolbar-layout/03-app-menu.patch` | модель `app_menu` передаётся кнопке «⋯» из окна — Undo/Redo сохраняют динамические подписи | `src/nautilus-window.c`, `src/nautilus-toolbar.c/.h` |
 
 Порядок и идемпотентность заданы в `rebuild.sh`: он проверяет `place_is_hidden` в
 `nautilusgtkplacessidebar.c`, наличие `src/nautilus-menu-icons.c` и строку `_Удалить`
@@ -47,7 +49,7 @@ make nautilus-custom / make install-nautilus-custom
 ### Проверить, что стоит именно наша сборка
 
 ```sh
-make check-nautilus        # 5 проверок, код 1 при провале
+make check-nautilus        # 7 проверок, код 1 при провале
 ```
 
 Вручную то же самое:
@@ -67,28 +69,33 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our1** — наша сборка (2026-12-10). `make check-nautilus` проходит 6/6,
-  `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`, `Pictures`,
-  `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0` остаётся
-  `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
+  **48.3-2+our2** — наша сборка (2026-12-10, единая шапка). `make check-nautilus`
+  проходит 7/7, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
+  `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
+  остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
   `libadwaita-1-dev` стоят — сборка возможна без доустановки.
 - `apt-mark showhold` — **выставлен**: `nautilus`, `nautilus-data`,
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Там лежат исходник 48.3, патченный до `+our1`, и `.deb`;
+  перезагрузкой). Там лежат исходник 48.3, патченный до `+our2`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
   слева, поиск справа). Версия пакета та же `48.3-2+our1` — по `dpkg -l` эту пересборку
   от предыдущей не отличить, смотреть `nautilus-custom/BUILT` и дату файла `.deb`.
+- **2026-12-10, ночь:** единая шапка на всё окно (`02-single-topbar.patch` +
+  `03-app-menu.patch`): у сайдбара больше нет своей `AdwHeaderBar`, меню «⋯» переехало
+  в общую полосу, сайдбар — плавающая карточка. Версия `48.3-2+our2`; суффикс
+  теперь переписывается в `rebuild.sh` (`OUR=+our2`), чтобы по `dpkg -l` было видно
+  новую пересборку.
 
 ## Что уже закрыто (2026-12-10)
 
 | Было | Стало |
 | --- | --- |
-| версия пакета не отличалась от Debian | `debian/changelog` получает `+our1` автоматически |
+| версия пакета не отличалась от Debian | `debian/changelog` получает `+our2` автоматически |
 | `SRC=$WORK/nautilus-48.3` зашит | поиск `nautilus-<версия>` + `sort -V` |
 | сборка в `/tmp` | `~/.cache/nautilus-custom` (или `WORKDIR=…`) |
 | частичный патч ловился глазами | проверка `*.rej` → сборка падает |
@@ -133,12 +140,12 @@ libadwaita/GNOME; свой менеджер на GTK4/Python дал бы пох�
 
 ### Шаг A — гигиена (сделано 2026-12-10, кроме hold)
 
-1. ✅ `debian/changelog`: версия `48.3-2+our1` — дописывается в `rebuild.sh`.
+1. ✅ `debian/changelog`: версия `48.3-2+our2` — дописывается в `rebuild.sh`.
 2. ✅ `sudo apt-mark hold` — `make hold-nautilus`, пакет зафиксирован.
 3. ✅ `rebuild.sh`: `SRC` через поиск `nautilus-<версия>`, `WORK` по умолчанию
    `~/.cache/nautilus-custom`.
 4. ✅ Проверка `*.rej` после патчей: сборка падает.
-5. ✅ `make check-nautilus` → `nautilus-custom/check.sh` (5 проверок).
+5. ✅ `make check-nautilus` → `nautilus-custom/check.sh` (7 проверок).
 6. ✅ `nautilus-custom/BUILT` — версия + дата, пишется при сборке.
 
 ### Шаг B — `06-hide-extensions.patch` (главная фича)
@@ -189,7 +196,7 @@ ls src/ | grep -E 'name-cell|list-view|grid-view|file\.c|rename'
 
 | # | Задача | Риск | Время |
 | --- | --- | --- | --- |
-| 0 | ~~версия `+our1`, `SRC`/`WORK`, `apt-mark hold`~~ ✅ | низкий | сделано |
+| 0 | ~~версия `+our2`, `SRC`/`WORK`, `apt-mark hold`~~ ✅ | низкий | сделано |
 | 1 | ~~`*.rej`-проверка, `make check-nautilus`, `BUILT`~~ ✅ | низкий | ~30 мин |
 | 2 | `gtk.css` — вид | нулевой | ~1 ч, итеративно |
 | 3 | `06-hide-extensions.patch`: ключи + отрисовка + сортировка | **высокий** | 1–2 дня |

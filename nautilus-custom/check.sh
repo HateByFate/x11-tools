@@ -53,7 +53,14 @@ else
     bad "нет msgunfmt (пакет gettext) — перевод не проверить"
 fi
 
-# 5. Версия установленного пакета совпадает с записью о последней сборке.
+# 5. Единая шапка: кнопка «⋯» перенесена в NautilusToolbar (патч 02/03).
+if strings "$BIN" | grep -q 'app_menu_button'; then
+    ok "шапка: одна общая, меню «⋯» в ней"
+else
+    bad "шапка: нет app_menu_button — стоит сборка без единой шапки"
+fi
+
+# 6. Версия установленного пакета совпадает с записью о последней сборке.
 if [ -f "$BUILT" ]; then
     want=$(awk '{print $2}' "$BUILT")
     have=$(dpkg-query -W -f='${Version}' nautilus 2>/dev/null || true)
