@@ -396,13 +396,14 @@ class Theme:
         m = self.tokens.get("metrics", {})
         qs_radius = m.get("qs_radius", "20px")
         qs_padding = m.get("qs_padding", "12px")
-        qs_spacing = m.get("qs_spacing", "10px")
+        qs_spacing = m.get("qs_spacing", "12px")
         toggle_radius = m.get("qs_toggle_radius", "20px")
-        toggle_width = m.get("qs_toggle_width", "13.5em")
-        toggle_height = m.get("qs_toggle_height", "3.7em")
-        icon_size = m.get("qs_icon_size", "1.3em")
-        slider_height = m.get("qs_slider_height", "12px")
-        handle_radius = m.get("qs_handle_radius", "9px")
+        toggle_width = m.get("qs_toggle_width", "15em")
+        toggle_height = m.get("qs_toggle_height", "6.2em")
+        icon_size = m.get("qs_icon_size", "1.35em")
+        icon_pad = m.get("qs_icon_pad", "13px")
+        slider_height = m.get("qs_slider_height", "10px")
+        handle_radius = m.get("qs_handle_radius", "8px")
 
         popup = self.resolve("rgba(popover, alpha.shell_menu)")
         rim = self.resolve("rgba(rim.color, rim.alpha)")
@@ -410,11 +411,14 @@ class Theme:
         accent_fg = self.resolve("accent_fg")
         tile = self.resolve("rgba(white, alpha.qs_tile)")
         tile_hover = self.resolve("rgba(white, alpha.qs_tile_hover)")
+        icon_bg = self.resolve("rgba(white, alpha.qs_icon)")
+        icon_bg_active = self.resolve("rgba(white, alpha.qs_icon_active)")
         active = self.resolve("rgba(accent, alpha.qs_active)")
-        active_hover = self.resolve("rgba(accent, alpha.qs_active_hover)")
-        subtitle = self.resolve("rgba(accent, 0.65)")
+        active_hover = self.resolve("rgba(accent_hover, alpha.qs_active)")
+        subtitle = self.resolve("rgba(text, 0.65)")
+        subtitle_active = self.resolve("rgba(accent_fg, 0.75)")
         focus = self.resolve("rgba(accent, 0.55)")
-        separator = self.resolve("rgba(accent, 0.35)")
+        separator = self.resolve("rgba(accent_fg, 0.30)")
 
         return "\n".join([
             SHELL_BEGIN + " ──────────────────────────────────────────────",
@@ -453,18 +457,38 @@ class Theme:
             "\tbackground-color: %s;" % tile_hover,
             "}",
             "",
+            "/* сплит-кнопка занимает ровно одну ячейку сетки, а не «плитка + стрелка» */",
+            ".quick-toggle-has-menu,",
+            ".quick-menu-toggle {",
+            "\tmin-width: %s;" % toggle_width,
+            "\tmax-width: %s;" % toggle_width,
+            "}",
+            "",
+            "/* значок в белом кружке, как в Control Center */",
             ".quick-toggle .quick-toggle-icon {",
             "\ticon-size: %s;" % icon_size,
+            "\tpadding: %s;" % icon_pad,
+            "\tborder-radius: 999px;",
+            "\tbackground-color: %s;" % icon_bg,
+            "}",
+            "",
+            ".quick-toggle:checked .quick-toggle-icon {",
+            "\tbackground-color: %s;" % icon_bg_active,
             "}",
             "",
             ".quick-toggle .quick-toggle-title {",
             "\tfont-weight: 600;",
             "}",
             "",
+            ".quick-toggle .quick-toggle-subtitle {",
+            "\tfont-size: 0.82em;",
+            "\tcolor: %s;" % subtitle,
+            "}",
+            "",
             ".quick-toggle:checked,",
             ".quick-menu-toggle .quick-toggle:checked,",
             ".quick-toggle-has-menu .quick-toggle:checked {",
-            "\tcolor: %s;" % accent,
+            "\tcolor: %s;" % accent_fg,
             "\tbackground-color: %s;" % active,
             "\tborder-color: transparent;",
             "}",
@@ -472,12 +496,12 @@ class Theme:
             ".quick-toggle:checked:hover,",
             ".quick-menu-toggle .quick-toggle:checked:hover,",
             ".quick-toggle-has-menu .quick-toggle:checked:hover {",
-            "\tcolor: %s;" % accent,
+            "\tcolor: %s;" % accent_fg,
             "\tbackground-color: %s;" % active_hover,
             "}",
             "",
             ".quick-toggle:checked .quick-toggle-subtitle {",
-            "\tcolor: %s;" % subtitle,
+            "\tcolor: %s;" % subtitle_active,
             "}",
             "",
             "/* сплит-кнопка с меню: те же радиусы, что у плитки */",
@@ -509,7 +533,7 @@ class Theme:
             "}",
             "",
             ".quick-toggle-has-menu .quick-toggle-menu-button:checked {",
-            "\tcolor: %s;" % accent,
+            "\tcolor: %s;" % accent_fg,
             "\tbackground-color: %s;" % active,
             "}",
             "",
@@ -530,10 +554,11 @@ class Theme:
             "\tbackground-color: %s;" % tile_hover,
             "}",
             "",
-            "/* слайдеры громкости/яркости: пилюля с янтарным заполнением */",
+            "/* слайдеры громкости/яркости: высокая пилюля с янтарным заполнением */",
             ".quick-slider .slider-bin {",
+            "\tpadding: 9px 12px;",
             "\tbackground-color: %s;" % tile,
-            "\tborder-radius: 999px;",
+            "\tborder-radius: 20px;",
             "}",
             "",
             ".quick-slider .slider {",
