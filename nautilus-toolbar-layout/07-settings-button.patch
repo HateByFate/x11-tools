@@ -1,0 +1,45 @@
+--- a/src/resources/ui/nautilus-toolbar.ui
++++ b/src/resources/ui/nautilus-toolbar.ui
+@@ -93,11 +93,15 @@
+           </object>
+         </child>
+         <child type="end">
+-          <object class="GtkMenuButton" id="app_menu_button">
+-            <property name="tooltip-text" translatable="yes">Main Menu</property>
+-            <!-- Шестерёнка вместо «⋯»: меню приложения остаётся тем же,
+-                 меняется только иконка. -->
+-            <property name="icon-name">emblem-system-symbolic</property>
++          <!-- Шестерёнка открывает окно настроек (патч nautilus-settings-window):
++               меню приложения больше нет, все его пункты переехали в окно. -->
++          <object class="GtkButton" id="app_menu_button">
++            <property name="tooltip-text" translatable="yes">Preferences</property>
++            <property name="icon-name">preferences-system-symbolic</property>
++            <property name="action-name">app.preferences</property>
++            <style>
++              <class name="settings-button"/>
++            </style>
+           </object>
+         </child>
+         <child type="end">
+--- a/src/nautilus-toolbar.c
++++ b/src/nautilus-toolbar.c
+@@ -672,14 +672,15 @@
+     nautilus_toolbar_set_window_slot_real (self, window_slot);
+ }
+ 
+-/* Модель главного меню живёт в шаблоне окна (nautilus-window.ui): там же
+- * лежит секция undo/redo, подписи которой обновляются из nautilus-window.c.
+- * Кнопка "⋯" теперь в общей шапке, поэтому модель передаётся ей из окна. */
++/* Окно настроек (nautilus-settings-window) заменило меню приложения:
++ * кнопка-шестерёнка больше не показывает поповер, а открывает окно по
++ * действию app.preferences. Функция сохранена, чтобы не трогать вызов из
++ * nautilus-window.c; модель меню и секция undo/redo ей больше не нужны. */
+ void
+ nautilus_toolbar_set_app_menu (NautilusToolbar *self,
+                                GMenuModel      *menu)
+ {
+     g_return_if_fail (NAUTILUS_IS_TOOLBAR (self));
+ 
+-    gtk_menu_button_set_menu_model (GTK_MENU_BUTTON (self->app_menu_button), menu);
++    (void) menu;
+ }

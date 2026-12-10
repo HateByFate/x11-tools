@@ -1,7 +1,8 @@
 # nautilus-toolbar-layout
 
-Шесть патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
-окно и оставляют сайдбар плавающей карточкой под ней.
+Семь патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
+окно, оставляют сайдбар плавающей карточкой под ней, а шестерёнка открывает
+полноценное окно настроек (см. `../nautilus-settings-window`).
 
 | Патч | Файлы | Что делает |
 | --- | --- | --- |
@@ -11,6 +12,7 @@
 | `04-header-tweaks.patch` | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` | «⋯» → шестерёнка; кнопка режима просмотра без «▾»: `AdwSplitButton` → `GtkButton` с классом `view-toggle`, меню «Параметры отображения» и его модель вырезаны вместе с C-кодом |
 | `05-search-pill.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-toolbar.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` | поиск — круглая лупа, при нажатии разворачивается в пилюлю с полем ввода справа (путь на это время убирается); клик мимо поля закрывает поиск; пилюля пути — по ширине содержимого, но не шире 520 px (дальше прокрутка) |
 | `06-search-icon.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-query-editor.c` | значок поиска — обычная лупа `system-search-symbolic` вместо «папки с лупой»: и на кнопке, и в префиксе открытого поля |
+| `07-settings-button.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-toolbar.c` | шестерёнка перестаёт открывать поповер: `GtkMenuButton` → `GtkButton` с `action-name=app.preferences` и классом `settings-button`; `nautilus_toolbar_set_app_menu()` остаётся пустой, чтобы не менять `nautilus-window.c` |
 
 ## Зачем
 
