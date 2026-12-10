@@ -1,0 +1,14 @@
+[Icon Theme]
+Name=Win11-Menus
+Comment=Win11-стиль иконок контекстного меню Nautilus
+Inherits=FluentFolders
+Example=folder
+
+Directories=scalable/actions
+
+[scalable/actions]
+Context=Actions
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable

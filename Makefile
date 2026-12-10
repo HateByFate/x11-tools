@@ -139,6 +139,17 @@ revert-menu:
 menu-icons:
 	./nautilus-menu-icons/rebuild.sh
 
+# Иконочная тема для иконок меню: Fluent System Icons (MIT, Microsoft).
+# См. nautilus-menu-icons/README.md → «Своя тема иконок».
+ICONS_THEME := $(HOME)/.local/share/icons/Win11-Menus
+
+install-icons-theme:
+	@mkdir -p $(ICONS_THEME)
+	cp -r nautilus-menu-icons/theme/. $(ICONS_THEME)/
+	-gsettings set org.gnome.desktop.interface icon-theme 'Win11-Menus'
+	@echo "иконки меню: $(ICONS_THEME) (тема Win11-Menus)"
+	@echo "откат: gsettings set org.gnome.desktop.interface icon-theme FluentFolders && nautilus -q"
+
 install-menu-icons:
 	./nautilus-menu-icons/rebuild.sh install
 

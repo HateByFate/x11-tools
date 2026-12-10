@@ -74,3 +74,43 @@ sudo apt-get install gtk-doc-tools   # debian/rules собирает с -Ddocs=t
   иконок — у них нет имени действия в таблице.
 - Иконки берутся из текущей темы (FluentFolders → Papirus); если имени нет,
   пункт остаётся без иконки.
+
+## Своя тема иконок: Win11-Menus (Fluent)
+
+Патч рисует иконки по именам из таблицы (`edit-cut-symbolic` и т. д.), а сами
+картинки берутся из иконочной темы. В `theme/` лежит минимальная тема
+`Win11-Menus` с настоящими Fluent System Icons (Microsoft, MIT):
+
+- 29 имён — ровно те, что запрашивает патч (сверено с таблицей в `nautilus-menu-icons.c`);
+- наследует `FluentFolders`, поэтому меняются только иконки меню: папки,
+  приложения и остальное остаются прежними;
+- папки янтарные (`#FFC799`, акцент темы Vesper), консоль синяя, остальное —
+  цвет текста. Имена с суффиксом `-symbolic` GTK перекрашивает сам (классы
+  `.warning`/`.success`), имена без суффикса (`folder-move`, `folder-copy`,
+  `window-new`, `emblem-symbolic-link`) несут цвет прямо в SVG.
+
+Установка / обновление:
+
+```sh
+make -C ~/x11-tools install-icons-theme   # копирует тему + переключает gsettings
+nautilus -q                               # перечитать тему
+```
+
+Пересобрать иконки из исходников Microsoft:
+
+```sh
+python3 fetch-fluent-icons.py   # скачать 29 SVG в theme/
+python3 colorize.py             # классы палитры + фиксированные цвета
+```
+
+Откат на прежние иконки (Papirus через FluentFolders):
+
+```sh
+gsettings set org.gnome.desktop.interface icon-theme 'FluentFolders' && nautilus -q
+```
+
+Лицензия на иконки — MIT, Microsoft: `theme/LICENSE`.
+
+Если GTK не находит иконку по имени, пункт остаётся без картинки: добавьте имя
+в `theme/scalable/actions/` — имя должно совпадать с таблицей в
+`nautilus-menu-icons.c`.
