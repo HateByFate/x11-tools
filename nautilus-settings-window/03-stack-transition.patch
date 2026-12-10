@@ -1,0 +1,20 @@
+Окно настроек: плавная смена раздела вместо мгновенной подмены.
+Стек разделов (`GtkStack id="stack"`) в 01-preferences-window создан с
+`transition-type=none` — страница менялась рывком. Ставим crossfade на
+180 мс: это та же анимация, что у AdwViewStack в libadwaita, и стоит она
+только 180 мс после клика (в простое frame clock не держится).
+
+Применять после 01-preferences-window.patch.
+
+--- a/src/resources/ui/nautilus-preferences-dialog.ui
++++ b/src/resources/ui/nautilus-preferences-dialog.ui
+@@ -328,7 +328,8 @@
+                     <property name="vscrollbar-policy">automatic</property>
+                     <property name="child">
+                       <object class="GtkStack" id="stack">
+-                        <property name="transition-type">none</property>
++                        <property name="transition-type">crossfade</property>
++                        <property name="transition-duration">180</property>
+ 
+                         <child>
+                           <object class="GtkStackPage">

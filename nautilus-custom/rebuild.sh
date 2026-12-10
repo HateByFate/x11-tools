@@ -58,7 +58,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our5
+OUR=+our6
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -147,6 +147,13 @@ fi
 # Переводы новых строк окна (Поведение, Действия, Сочетания клавиш, …).
 if ! grep -q '^msgid "Behavior"$' po/ru.po; then
     patch -p1 --forward < "$SETTINGS/02-po-ru-settings.patch"
+fi
+
+# Переход между разделами окна настроек: crossfade 180 мс вместо мгновенной
+# подмены страницы (01 создаёт стек с transition-type=none).
+if grep -q '<property name="transition-type">none</property>' \
+        src/resources/ui/nautilus-preferences-dialog.ui; then
+    patch -p1 --forward < "$SETTINGS/03-stack-transition.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej и «полусобранный» Nautilus.
