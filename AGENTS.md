@@ -493,6 +493,7 @@ projects edit x11-tools          # карточка проекта в ~/debian-a
 | X-4 | вид быстрых настроек | сначала `just-perfection` + CSS shell-темы, затем QST (Shell 48/49) | низкий |
 | X-3 | питание как на десктопе | `powerprofilesctl set balanced`, `power-saver-profile-on-low-battery false`; battery-строки прятать патчем `cc-power-panel` | низкий–средний |
 | X-1 | прослушивание микрофона в Настройках | ✅ `micmon` (loopback) + строка «Прослушивать микрофон» в `cc-sound-panel`; пакет `+our1`, hold | высокий |
+| X-6 | «Настройки» GNOME в оформлении окна настроек Nautilus | эталон — `nautilus-settings-window`; сначала CSS, потом патч шапки; подробно — раздел «X-6» ниже | средний |
 
 **X-2 (тема) — сделано 2026-12-10.** Каталог `theme/`: `tokens.toml` (единственный
 источник) + `gen.py` (stdlib, Python 3.11+) + README; цели `make theme`,
@@ -538,6 +539,217 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 `kitty-glass-shell`. После X-2 цвета GTK берутся из `theme/tokens.toml`
 (нейтральная рампа `#101010`), руками `gtk.css`/`fluent-dark.css` не правят.
 
+## X-6 — «Настройки» GNOME в оформлении окна настроек Nautilus (записано 2026-12-10)
+
+**Запрос пользователя:** «наши стандартные настройки должны быть вот такими» —
+то есть `gnome-control-center` (Настройки GNOME) должен выглядеть как **наше окно
+настроек Nautilus** (`nautilus-settings-window`), которое эталон: та же шапка,
+карточка-сайдбар, заголовки секций, карточки-группы, янтарный фокус.
+
+**Эталон — как выглядит (описание скриншота из чата 2026-12-10):**
+
+- окно компактное (≈820×600), **одна шапка на всё окно**: слева пилюля
+  «Настройки» (иконка + текст), справа кнопки `— □ ×`; промежуточных шапок нет;
+- сайдбар — плавающая карточка со скруглением 16 px и отступами:
+  заголовки секций «Настройки» / «Приложение» (0.85em, 600, opacity 0.55),
+  строки с иконками, выбранная строка — янтарная плашка + вертикальная линия
+  слева (`accent-line.png`);
+- контент без шапки: заголовки разделов («Общие», «Подписи при виде сеткой»,
+  «Столбцы списка») и карточки-группы 16 px; фокусная строка обведена янтарём
+  2 px; поля-переключатели справа.
+
+### Откуда брать код и значения
+
+| Что | Файл |
+| --- | --- |
+| структура окна | `nautilus-settings-window/01-preferences-window.patch` (1239 строк) + `README.md` → «Структура окна» |
+| CSS-эталон | `nautilus-settings-window/settings.css` (174 строки) |
+| тот же CSS в живом виде | `~/.config/gtk-4.0/gtk.css`, блок `/* >>> nautilus-settings-window */` — правила 1:1, но с префиксом `.nautilus-window` |
+| заголовки секций | патч 01: `row.heading-row` + `label.heading`; в коде — `nautilus-preferences-dialog.c` |
+
+Ключевые значения эталона (повторять 1:1):
+
+| Элемент | Значение |
+| --- | --- |
+| карточка сайдбара | `alpha(#ffffff, 0.045)`, радиус 16 px, margin `6px 10px 10px 8px`, padding 4 |
+| строка списка | min-height 38 px, радиус 12, margin `3px 4px`, padding `0 14px` |
+| выбранная строка | фон `alpha(#ffc799, 0.14…0.18)`, слева линия 3×20 px `#ffc799` |
+| заголовок секции | 0.85em, weight 600, letter-spacing 0.02em, opacity 0.55 |
+| группа-карточка | `alpha(#ffffff, 0.045)`, радиус 16, строки без своего фона |
+| фокус строки | `inset 0 0 0 2px #ffc799` |
+| контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
+
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our1`, hold)
+
+- исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
+  (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
+  `check.sh`, `BUILT`); версия `+ourN` переписывается в `rebuild.sh`.
+- окно: `shell/cc-window.ui` — `AdwApplicationWindow` 980×640 →
+  `AdwNavigationSplitView`:
+  - sidebar: `AdwNavigationPage` → `AdwToolbarView` (top: `AdwHeaderBar`
+    с `search_button` и меню; top: `GtkSearchBar` + `search_entry`) →
+    `GtkScrolledWindow` → `CcPanelList`;
+  - content: `cc-window.c:146` `adw_navigation_split_view_set_content(...)` —
+    ставит `CcPanel` (это `AdwNavigationPage`, см. `shell/cc-panel.ui`).
+- список: `shell/cc-panel-list.ui`, оба `GtkListBox` с классом
+  `navigation-sidebar`; строки — обычные `GtkListBoxRow` (grid, margin 12/6),
+  **без CSS-классов**; `header_func` в `cc-panel-list.c` ставит между группами
+  только `GtkSeparator` (порядок — в `panel_order`), **заголовков секций нет**.
+- страницы панелей: **51** `.ui` с `AdwToolbarView` + `AdwHeaderBar`; шапку
+  рисует `.ui` видимой страницы. На подстраницах libadwaita сама вставляет в
+  эту шапку кнопку «назад» — **убирать шапки панелей нельзя** без потери
+  навигации (в эталоне подстраниц нет).
+- переводы: домен `gnome-control-center-2.0.mo` (не `gnome-control-center.mo`),
+  наши патчи X-1/X-3 живут в той же сборке.
+- сборка/установка: `make control-center` → `install-control-center` →
+  `check-control-center` (6/6); после `dpkg -i` hold возвращается
+  (`rebuild.sh install`), при ручной установке — `make hold`.
+- откат: `make unhold` + `sudo apt install --reinstall gnome-control-center`.
+
+### Этап 1 — CSS, без пересборки (делать первым)
+
+Файл `~/.config/gtk-4.0/gtk.css`, **вне** `@theme:begin…end` (генератор его
+перезапишет) — либо, если правило общее, в `[theme_region]` через `gen.py`.
+Откат — удалить блок; бэкап — `~/.cache/x11-theme-backups/`.
+
+Селекторы (область — только Настройки, чтобы не задеть Nautilus):
+
+```css
+/* сайдбар: карточка вместо полосы (фон .sidebar-pane уже #131313 из токенов) */
+.sidebar-pane list.navigation-sidebar { … card 16, margin, padding … }
+.sidebar-pane list.navigation-sidebar > row { … 38 px, radius 12 … }
+/* контент и карточки-группы */
+preferencespage, preferencespage > scrolledwindow > viewport { background: none }
+preferencesgroup list, preferencesgroup .boxed-list { … alpha(#fff,.045), 16 … }
+preferencesgroup row:first-child/:last-child { border-radius: 16 }
+/* фокус строки — янтарь */
+preferencesgroup row.activatable:focus:not(:selected) { box-shadow: inset 0 0 0 2px @accent_bg_color }
+/* шапку панели — в «заголовок раздела»: прозрачный фон, без рамки, текст слева */
+```
+
+Подводные камни:
+
+- `preferencespage` / `preferencesgroup` — имена узлов libadwaita, проверять
+  живьём (`GTK_DEBUG=interactive` или по факту применения);
+- правила без префикса затронут все GTK4-приложения — если нужен только gcc,
+  префиксовать классом окна (`window.background` недостаточно: он у всех),
+  безопаснее — через отдельный стиль app-id не выйдет, поэтому принимать
+  глобальность осознанно;
+- шапку панели не убирать: на подстраницах в ней кнопка «назад».
+
+### Этап 2 — патч «одна шапка» (пересборка ~10 мин)
+
+Новый патч `gnome-control-center-custom/03-single-topbar.patch`:
+
+| Файл | Правка |
+| --- | --- |
+| `shell/cc-window.ui` | окно: `AdwApplicationWindow` → `AdwToolbarView` (top: `AdwHeaderBar` с пилюлей «Настройки», `search_button`, меню, кнопки окна; второй top: `GtkSearchBar`) → content: `AdwNavigationSplitView`; у sidebar-страницы остаётся только `GtkScrolledWindow`; `default-width/height` 820×600 |
+| `shell/cc-window.c` | id не меняются (`split_view`, `panel_list`, `search_button`, `search_bar`, `search_entry`) — проверить `gtk_widget_class_bind_template_child` и bind'ы; при необходимости — заголовок/действия |
+| CSS | пилюля «Настройки» как `.settings-title-pill` (радиус 999, `alpha(#fff,.055)`), но без префикса `.nautilus-window` |
+
+Риск средний: трогаем шапку окна, но не 51 панель. Проверки:
+скриншот окна (одна полоса, ширина 820), `make check-control-center`,
+subpage-навигация (например, «Система» → подстраница, кнопка «назад»).
+
+### Этап 3 — заголовки секций в сайдбаре (опционально)
+
+`cc-panel-list.c`, `header_func`: вместо `GtkSeparator` ставить
+`GtkListBoxRow` с `GtkLabel` (классы `heading-row` / `heading`) по
+`RowData.category` (`CC_CATEGORY_*`; сейчас различаются только SYSTEM/PRIVACY,
+иначе — остальные). Названия — новые строки → `po/ru.po` (патч в стиле `02-po-ru`)
+или взять существующие переводы, если есть. Риск низкий, но нужна пересборка.
+
+### Как проверять (для следующей сессии)
+
+```sh
+# эталон для сравнения: наше окно настроек Nautilus
+nautilus -q; nautilus &          # шестерёнка в шапке окна файлов
+# цель: Настройки GNOME
+gnome-control-center sound
+# снимок только окна (не весь экран)
+xwininfo -root -tree | grep -E '"Настройки"|gnome-control-center'
+import -window <id> /tmp/opencode/gcc.png
+# в снимке не должно быть синих ассетов Fluent
+convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -cE '3281EA|1A73E8'   # 0
+# и должен быть янтарь
+convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'           # >0
+```
+
+### Открытые решения (решить до этапа 2)
+
+1. Размер окна: 820×600 как в эталоне или оставить 980×640.
+2. Поиск: пилюля в шапке (как `05-search-pill` у Nautilus) или оставить
+   `GtkSearchBar` под шапкой.
+3. Заголовки секций в сайдбаре — делать (этап 3) или нет.
+4. Шапки панелей: только перекраска в «заголовок» (этап 1) или ещё уменьшить
+   высоту до 54 px.
+
+### Состояние на 2026-12-10 18:00
+
+- **Сделано и проверено:** синие PNG-ассеты Fluent (ползунки, линия выбора,
+   рамка фокуса) перекрашены в янтарь и генерируются из `[gtk4.assets]`;
+   `.sidebar-pane` получает `#131313` из `[base].sidebar`; в окне «Настройки»
+   синих пикселей 0, ошибок CSS в логе нет; Nautilus не задет.
+- **Незакоммичено:** `theme/gen.py`, `theme/tokens.toml` (там же незакоммиченные
+   QS-правки параллельной сессии), этот раздел `AGENTS.md`. Коммитить — по
+   команде пользователя.
+- **gcc пересобран 2026-12-10 вечером** до `+our2` — этап 2 (одна шапка),
+  см. ниже; этап 3 не начат.
+
+### Этап 1 (CSS) — сделано 2026-12-10, вечер
+
+- **Область правил найдена и проверена пробой.** Окно gcc — `AdwNavigationSplitView`,
+  его CSS-узел `navigation-split-view` (`gtk_widget_class_set_css_name` в
+  `adw-navigation-split-view.c`); Nautilus 48 использует `AdwOverlaySplitView`,
+  поэтому селектор `navigation-split-view …` его не задевает. Проба: временное
+  `navigation-split-view .sidebar-pane { background-color: #ff00ff }` красило ровно
+  колонку сайдбара (139 083 px). Важно: GTK4 не перечитывает `gtk.css` на лету —
+  после правки нужен перезапуск приложения (`pkill -f '^gnome-control-center'`;
+  шаблон без `^` бьёт и по оболочке, которая сама содержит это слово).
+- **В `~/.config/gtk-4.0/gtk.css` появилась секция 6** (вне `@theme:begin…end`):
+  сайдбар прозрачный (снята inset-линия libadwaita), `list.navigation-sidebar` —
+  карточка `alpha(#fff,.045)` 16 px / margin 6-10-10-8 / padding 4, строки
+  38 px / радиус 12 / margin 3-4 / padding 0-14, hover `.06`, выбор —
+  `alpha(#ffc799,.13)` + `accent-line.png` 3×22 (файл уже лежит в
+  `~/.config/gtk-4.0/nautilus/`); `preferencespage` прозрачные,
+  `preferencesgroup list/.boxed-list` — карточка 16 px, радиусы строк 16/0,
+  фокус `inset 0 0 0 2px #ffc799`; шапки панелей прозрачные без линии (высота
+  не тронута — решение №4 открыто).
+- **Проверено снимками** `import -window <id>`: янтарь `#ffc799` есть (56 px —
+  линия выбора), синих `#3281ea/#1a73e8` 0, CSS-ошибок в stderr gcc нет; окно
+  настроек Nautilus не изменилось (правила не пересекаются). Прокрутка в окне
+  720×480 не даёт контенту просвечивать под прозрачной шапкой.
+- **Незакоммичено:** секция 6 в `~/.config/gtk-4.0/gtk.css` (вне репозитория),
+  этот раздел. Бэкап — `~/.cache/x11-theme-backups/2026-12-10/gtk.css`.
+  Откат — удалить секцию 6 и перезапустить Настройки/Nautilus.
+- **Осталось по X-6:** этап 3 — заголовки секций в сайдбаре; решения 1 (размер
+  окна), 2 (поиск-пилюля), 4 (высота шапок) открыты.
+
+### Этап 2 (одна шапка) — сделано 2026-12-10, вечер, пакет `+our2`
+
+- Новый патч `gnome-control-center-custom/03-single-topbar.patch` (113 строк,
+  только `shell/cc-window.ui`): окно получает `AdwToolbarView` → одна шапка
+  `AdwHeaderBar` (`show-title=False`) с пилюлей «Настройки» (иконка
+  `preferences-system-symbolic` + `GtkLabel`, класс `cc-title-pill`), кнопкой
+  поиска и меню; кнопки окна справа добавляет сама libadwaita. Ниже — второй
+  `top` (`GtkSearchBar`), дальше `AdwNavigationSplitView`. У sidebar-страницы
+  шапка убрана (`GtkScrolledWindow` + `CcPanelList`). Id-ы `split_view`,
+  `panel_list`, `search_bar`, `search_entry`, `search_button` не менялись —
+  `cc-window.c` править не пришлось. CSS пилюли — `.cc-title-pill` в секции 6.
+- **Дубль кнопок окна:** шапка панели внутри сплита по логике libadwaita
+  (`update_start/end_title_buttons`) тоже считает себя краем окна и показывала
+  свою тройку `— □ ×` под шапкой окна. Лечится CSS (без патча):
+  `navigation-split-view headerbar windowcontrols { opacity: 0 }` — секция 6
+  `gtk.css`. Без `.content-pane`: в свёрнутом окне (<550sp) панели живут в
+  `navigation-view`, а не в `widget.content-pane`.
+- **Проверено:** `make check-control-center` — 7/7 (добавлена проверка
+  `cc-title-pill` в `/usr/bin/gnome-control-center`); снимки окна в обычном и
+  свёрнутом (520×640) виде — одна тройка кнопок, «назад» на подстранице
+  работает, поиск открывается; CSS-ошибок нет, 4 предупреждения GtkImage про
+  baseline — стоковые (столько же было до патча).
+- **BUILT:** `gnome-control-center 1:48.4-1~deb13u1+our2 2026-12-10`; `.deb` в
+  `~/.cache/gnome-control-center-custom/`, оба пакета на hold.
+
 ## Где что искать
 
 - Задачи проекта — `task project:x11-tools list` (Vikunja: `projects sync`);
@@ -546,7 +758,8 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
   `make theme-check`); конфиги kitty/GTK/Qt/Firefox только генерируются.
   В `~/.config/gtk-4.0/gtk.css` секция 4 (переходы) и блок
   `@theme:begin … @theme:end` — сгенерированы; руками правится только
-  геометрия вне блока. В shell-теме генерируется только хвостовой блок
+  геометрия вне блока (секция 6 — «Настройки» GNOME, X-6 — ручная).
+  В shell-теме генерируется только хвостовой блок
   `@theme:shell-begin … @theme:shell-end` (поповеры + плотность QS).
 - Рабочий исходник после сборки: `~/.cache/nautilus-custom/nautilus-<версия>`
   (другой каталог — `WORKDIR=… ./nautilus-custom/rebuild.sh`).
@@ -556,6 +769,12 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
   gsettings патч не добавляет.
 - `micmon`: исходник `micmon/micmon.c`, маркер `mic-monitor`, проверка —
   `micmon status; echo $?` и `pactl list short modules | grep loopback`.
+- X-6 («Настройки» GNOME как окно настроек Nautilus): эталон —
+  `nautilus-settings-window/{01-preferences-window.patch,settings.css,README.md}`;
+  цель — `~/.cache/gnome-control-center-custom/gnome-control-center-48.4/shell/`
+  (`cc-window.ui/.c`, `cc-panel-list.ui/.c`, `cc-panel.ui`); план и значения —
+  раздел «X-6» выше. Проверка — снимок окна `import -window <id>` и гистограмма:
+  синих `#3281ea/#1a73e8` быть не должно, янтарь `#ffc799` — быть.
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не
   правит ли Debian уже то же место.
 - gschema: `data/org.gnome.nautilus.gschema.xml`; после установки —
