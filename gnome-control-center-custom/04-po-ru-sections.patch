@@ -1,0 +1,16 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -12692,3 +12692,13 @@
+ 
+ #~ msgid "GNOME Settings Keyboard Panel"
+ #~ msgstr "Настройки Клавиатурной Панели GNOME"
++
++# Заголовки секций сайдбара (X-6, этап 3)
++msgid "Connectivity"
++msgstr "Связь"
++
++msgid "Personalization"
++msgstr "Персонализация"
++
++msgid "Accounts"
++msgstr "Учётные записи"

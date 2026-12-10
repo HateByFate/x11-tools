@@ -33,6 +33,19 @@ else
     bad "cc-title-pill не найдена — шапка окна стоковая"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'section-heading'; then
+    ok "заголовки секций сайдбара (X-6 этап 3)"
+else
+    bad "section-heading не найдена — в сайдбаре разделители"
+fi
+
+if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
+        | grep -q 'Связь'; then
+    ok "перевод заголовков секций («Связь» и др.)"
+else
+    bad "в ru .mo нет заголовков секций"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Прослушивать микрофон'; then
     ok "русский перевод новой строки на месте"

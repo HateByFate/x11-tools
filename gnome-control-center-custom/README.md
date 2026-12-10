@@ -23,6 +23,19 @@
 «назад». CSS пилюли — в `~/.config/gtk-4.0/gtk.css`, секция 6 (`.cc-title-pill`),
 в репозиторий не входит.
 
+Третья пара патчей — `04-panel-sections.patch` и `04-po-ru-sections.patch`
+(X-6, сайдбар):
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-panel-list.c` | `panel_order` переставлен по категориям GNOME; `header_func` вместо `GtkSeparator` ставит `GtkBox.section-heading` + `GtkLabel.heading`; секция считается по предыдущей видимой строке, поэтому скрытые панели (Wi-Fi, планшет) не ломают заголовки |
+| `po/ru.po` | «Связь», «Персонализация», «Учётные записи» («Устройства» и «Система» уже были) |
+
+Заголовки: Связь → Устройства → Персонализация → Учётные записи → Система.
+Карточка сайдбара в gcc красится не на `GtkListBox` (у списка внутри
+`GtkViewport` фон в этом окне не рисуется), а на `viewport` — правило в секции 6
+`gtk.css`.
+
 Патч применим к **48.4** (Debian 13 trixie, `1:48.4-1~deb13u1`). В 48.4 панель
 звука одна: `cc-input-panel`, о котором говорит план X-1, появился только в
 GNOME 49, поэтому правится `cc-sound-panel`.
@@ -46,7 +59,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 6 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 9 проверок, код 1 при провале
 ```
 
 Или напрямую:
@@ -58,7 +71,7 @@ make -C ~/x11-tools check-control-center        # 6 проверок, код 1 �
 
 `rebuild.sh` ищет исходник в `$WORK` (`~/.cache/gnome-control-center-custom`),
 сам делает `apt-get source`, если его нет, переписывает версию в
-`debian/changelog` на `+our2`, применяет патчи (идемпотентно), падает при
+`debian/changelog` на `+our3`, применяет патчи (идемпотентно), падает при
 `*.rej`, собирает `dpkg-buildpackage -b -uc -us`, пишет `BUILT` (версия и дата).
 `WORKDIR=…` задаёт другой каталог.
 
@@ -87,7 +100,7 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our2
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our3
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'

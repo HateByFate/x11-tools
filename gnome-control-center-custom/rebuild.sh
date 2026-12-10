@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our2
+OUR=+our3
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -55,6 +55,16 @@ fi
 # AdwNavigationSplitView, у сайдбара своей шапки нет. Маркер — класс пилюли.
 if ! grep -q 'cc-title-pill' shell/cc-window.ui; then
     patch -p1 --forward < "$HERE/03-single-topbar.patch"
+fi
+
+# Заголовки секций в сайдбаре (X-6 этап 3): порядок панелей по категориям
+# GNOME и заголовки вместо GtkSeparator. Маркер — section_heading_new.
+if ! grep -q 'section_heading_new' shell/cc-panel-list.c; then
+    patch -p1 --forward < "$HERE/04-panel-sections.patch"
+fi
+
+if ! grep -q '^msgid "Connectivity"$' po/ru.po; then
+    patch -p1 --forward < "$HERE/04-po-ru-sections.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

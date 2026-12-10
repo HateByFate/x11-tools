@@ -1,0 +1,164 @@
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -22,6 +22,8 @@
+ 
+ #include <string.h>
+ 
++#include <glib/gi18n.h>
++
+ #include "cc-log.h"
+ #include "cc-panel-list.h"
+ #include "cc-ui-util.h"
+@@ -369,7 +371,9 @@
+ }
+ 
+ static const gchar * const panel_order[] = {
+-  /* Main page */
++  /* Main page. Группы — как категории GNOME (X-GNOME-*Settings в .desktop):
++     между ними стоит "separator", header_func рисует по нему заголовок
++     секции («Связь», «Устройства», ...). */
+   "wifi",
+   "network",
+   "wwan",
+@@ -381,34 +385,43 @@
+   "display",
+   "sound",
+   "power",
+-  "multitasking",
+-  "background",
++  "mouse",
++  "keyboard",
++  "color",
++  "printers",
++  "wacom",
+ 
+   "separator",
+ 
+-  "applications",
++  "background",
++  "multitasking",
+   "notifications",
+   "search",
+-  "online-accounts",
+-  "sharing",
+   "wellbeing",
+ 
+   "separator",
+ 
+-  "mouse",
+-  "keyboard",
+-  "color",
+-  "printers",
+-  "wacom",
++  "applications",
++  "online-accounts",
++  "privacy",
++  "sharing",
+ 
+   "separator",
+ 
+   "universal-access",
+-  "privacy",
+   "system",
+   "reset-settings",
+ };
+ 
++/* Заголовки секций в том же порядке, что и "separator" в panel_order. */
++static const gchar * const section_titles[] = {
++  "Connectivity",
++  "Devices",
++  "Personalization",
++  "Accounts",
++  "System",
++};
++
+ static guint
+ get_panel_id_index (const gchar *panel_id)
+ {
+@@ -487,30 +500,72 @@
+   return a_distance - b_distance;
+ }
+ 
++static GtkWidget *
++section_heading_new (const gchar *title)
++{
++  GtkWidget *box, *label;
++
++  box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
++  gtk_widget_add_css_class (box, "section-heading");
++
++  label = gtk_label_new (title);
++  gtk_widget_add_css_class (label, "heading");
++  gtk_label_set_xalign (GTK_LABEL (label), 0);
++  gtk_widget_set_halign (label, GTK_ALIGN_START);
++
++  gtk_box_append (GTK_BOX (box), label);
++
++  return box;
++}
++
++static guint
++get_section_index (guint pid)
++{
++  guint i, section = 0;
++
++  for (i = 0; i < pid; i++)
++    {
++      if (g_str_equal (panel_order[i], "separator"))
++        section++;
++    }
++
++  return section;
++}
++
+ static void
+ header_func (GtkListBoxRow *row,
+              GtkListBoxRow *before,
+              gpointer       user_data)
+ {
+-  guint pid;
+-
+-  if (!before)
+-    return;
++  CcPanelList *self = CC_PANEL_LIST (user_data);
++  const gchar *id;
++  guint pid, section;
+ 
+-  pid = get_panel_id_index (get_panel_id_from_row (user_data, row));
+-  if (pid > 0 && g_str_equal (panel_order[pid-1], "separator"))
++  id = get_panel_id_from_row (self, row);
++  pid = get_panel_id_index (id);
++  section = get_section_index (pid);
++
++  /* Заголовок — первой строке секции. Сравниваем с предыдущей видимой
++     строкой, а не с panel_order: часть панелей может быть скрыта (нет
++     Wi-Fi адаптера, нет планшета), и тогда первая панель секции — не
++     первая в panel_order. */
++  if (before)
+     {
+-      GtkWidget *separator;
+-
+-      separator = gtk_separator_new (GTK_ORIENTATION_HORIZONTAL);
+-      gtk_widget_set_hexpand (separator, TRUE);
++      guint before_pid;
+ 
+-      gtk_list_box_row_set_header (row, separator);
++      before_pid = get_panel_id_index (get_panel_id_from_row (self, before));
++      if (get_section_index (before_pid) == section)
++        {
++          gtk_list_box_row_set_header (row, NULL);
++          return;
++        }
+     }
++
++  if (section < G_N_ELEMENTS (section_titles))
++    gtk_list_box_row_set_header (row,
++                                 section_heading_new (_(section_titles[section])));
+   else
+-    {
+-      gtk_list_box_row_set_header (row, NULL);
+-    }
++    gtk_list_box_row_set_header (row, NULL);
+ }
+ 
+ /*
