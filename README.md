@@ -20,10 +20,8 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`flameshot/`](flameshot/) | Готовый `flameshot.ini`: в панели только рисование, стрелка и копирование; без сохранения на диск, подсказок и уведомлений; серая рамка, красная кисть. |
 | [`nautilus-templates/`](nautilus-templates/) | Шаблоны для встроенного пункта Nautilus «Создать документ» (правый клик по фону папки). Ставятся в `~/Templates`: `make install-templates`. |
 | [`nautilus-scripts/`](nautilus-scripts/) | Скрипты для меню Nautilus «Скрипты»: копировать путь, сделать исполняемым, сжать в `.tar.gz`, открыть в редакторе. Ставятся в `~/.local/share/nautilus/scripts`: `make install-scripts`. |
-| [`nautilus-labels/`](nautilus-labels/) | Патч русского перевода Nautilus: пункт «Отправить в корзину» → «Удалить». Правится `/usr/share/locale/ru/LC_MESSAGES/nautilus.mo` (иначе подпись не изменить): `make patch-labels`. Для объединённой сборки не нужен — перевод уже в `nautilus-custom`. |
 | [`nautilus-custom/`](nautilus-custom/) | **Одна сборка Nautilus со всеми правками сразу**: места в сайдбаре, иконки меню, без «Отправить по эл. почте…»/«Видимые столбцы…», «Отправить в корзину» → «Удалить». Отдельные сборки затирали друг друга: `make nautilus-custom`, `make install-nautilus-custom`. |
 | [`nautilus-menu-icons/`](nautilus-menu-icons/) | Иконки в контекстном меню Nautilus: пересборка пакета с патчем, который вставляет иконки в штатные пункты GTK-меню. Заодно убирает «Отправить по эл. почте…» и «Видимые столбцы…» из разметки. Сборка теперь объединённая — `make menu-icons` ведёт в `nautilus-custom`. |
-| [`nautilus-menu/`](nautilus-menu/) | Убирает лишние пункты меню Nautilus: «Отправить по эл. почте…» и «Видимые столбцы». Правится имя действия в разметке внутри бинарника (`view.send-email`, `view.visible-columns` → несуществующие), Thunderbird и `mailto:` не трогаются: `make patch-menu`. Для объединённой сборки не нужен. |
 | [`nautilus-places-hide/`](nautilus-places-hide/) | Скрытие мест в сайдбаре Nautilus правым кликом: «Скрыть» и подменю «Показывать в сайдбаре» с галочками; ключ `hidden-places` в настройках. Сборка теперь объединённая — `make places-hide` ведёт в `nautilus-custom`. |
 
 ## Сборка
@@ -41,12 +39,6 @@ make test       # поднять midmove и прогнать автотесты
 make install    # поставить в ~/.local/bin, автозапуск GNOME, шаблоны и скрипты Nautilus
 make install-templates  # только шаблоны «Создать документ» (существующие не перезаписывает)
 make install-scripts    # только скрипты меню «Скрипты» Nautilus
-make patch-labels       # «Отправить в корзину» → «Удалить» в меню Nautilus (нужен sudo)
-make check-labels       # код 0, если патч на месте (для APT-hook)
-make revert-labels      # вернуть оригинальный перевод из /root/nautilus.mo.orig
-make patch-menu         # убрать лишние пункты из меню Nautilus (sudo)
-make check-menu         # код 0, если всё убрано
-make revert-menu        # вернуть пункты
 make places-hide        # пересобрать nautilus со скрываемыми местами в сайдбаре (~5 мин)
 make install-places-hide  # собрать, поставить и перезапустить Nautilus
 make check-nautilus     # код 0, если в системе стоит наша сборка
@@ -139,12 +131,6 @@ x11-tools/
 │   ├── Сжать в tar.gz        архив рядом с файлами одним пунктом меню
 │   ├── Открыть в редакторе   Sublime Text / GNOME Text Editor / по умолчанию
 │   └── README.md             переменные окружения, свои горячие клавиши
-├── nautilus-labels/          патч русского перевода Nautilus
-│   ├── patch.sh              «Отправить в корзину» → «Удалить», --check / --revert
-│   └── README.md             почему только подменой .mo и как пережить обновления
-├── nautilus-menu/            убрать лишние пункты меню Nautilus
-│   ├── patch.sh              «Отправить по эл. почте…» и «Видимые столбцы»: --check / --revert
-│   └── README.md             почему не отвязкой mailto и чем это безопасно
 └── bin/                      результаты сборки (в git не попадает)
 ```
 

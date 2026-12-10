@@ -43,10 +43,6 @@ make nautilus-custom / make install-nautilus-custom
 `gsettings set org.gnome.desktop.interface icon-theme 'Win11-Menus'`
 (откат: `icon-theme FluentFolders`, затем `nautilus -q`).
 
-Старые `nautilus-labels/` и `nautilus-menu/` (патч бинарника и `.mo` на стоковом
-Nautilus) для объединённой сборки **не нужны** — оставлены для случая, когда стоит
-чистый пакет Debian.
-
 ### Проверить, что стоит именно наша сборка
 
 ```sh
@@ -96,6 +92,7 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 | `dpkg -i` по маске мог поставить старый .deb | ставится ровно `nautilus_${ver}` и `nautilus-data_${ver}` |
 | не видно, против чего собрано | `nautilus-custom/BUILT` (версия + дата), пишется при сборке |
 | `apt upgrade` сносил сборку | `make hold-nautilus` — пакет зафиксирован |
+| мёртвый груз: `nautilus-labels/`, `nautilus-menu/` | удалены (2026-12-10) — их работу делает сборка |
 | `dpkg -i` сбрасывал `hold` (селект снова `install`) | `rebuild.sh install` возвращает hold сразу после установки |
 | на чистом дереве `05-po-ru-labels.patch` падал: тот же хунк уже был внутри `01-places-hide.patch` | дубликат убран из places-hide, 05 применяется отдельно (проверено на чистом дереве) |
 
@@ -106,12 +103,9 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
    Debian security tracker, снимать hold, пересобирать на новой версии и ставить снова.
    `hold` после `dpkg -i` сбрасывается — `rebuild.sh install` ставит его обратно сам,
    при ручной установке `.deb` не забыть `make hold-nautilus`.
-2. **Мёртвый груз:** `nautilus-labels/`, `nautilus-menu/` правили бинарник и `.mo`
-   на стоковом Nautilus; для объединённой сборки не нужны, но занимают место в
-   документации и Makefile. Удалять только по решению пользователя.
-3. **Нет автоматики на смену версии Nautilus**: патчи проверены на 48.3, при 48.4
+2. **Нет автоматики на смену версии Nautilus**: патчи проверены на 48.3, при 48.4
    их придётся перебазировать руками (скрипт упадёт на `*.rej` — это штатно).
-4. **`BUILT` делает дерево грязным** после каждой сборки — это осознанно: файл
+3. **`BUILT` делает дерево грязным** после каждой сборки — это осознанно: файл
    фиксирует, что именно собрано, и коммитится вместе с правками.
 
 ## Критика: почему так, а не иначе

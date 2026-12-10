@@ -109,31 +109,6 @@ install-scripts:
 	done
 	@echo "скрипты Nautilus: $(NAUTILUS_SCRIPTS) → $$(ls '$(NAUTILUS_SCRIPTS)' | tr '\n' ' ')"
 
-# Подпись «Отправить в корзину» → «Удалить» в меню Nautilus (патч перевода).
-# Nautilus берёт перевод из $(NAUTILUS_MO) — подменить его можно только файлом,
-# после обновления nautilus патч надо накатить снова (скрипт идемпотентен).
-patch-labels:
-	sudo ./nautilus-labels/patch.sh
-
-# 0 — пропатчено, 1 — нет (для APT-hook и проверок).
-check-labels:
-	@./nautilus-labels/patch.sh --check
-
-# Вернуть оригинальный перевод из /root/nautilus.mo.orig.
-revert-labels:
-	sudo ./nautilus-labels/patch.sh --revert
-
-# Убрать лишние пункты из меню Nautilus: «Отправить по эл. почте…» и
-# «Видимые столбцы» (патч имён действий в разметке внутри бинарника).
-patch-menu:
-	sudo ./nautilus-menu/patch.sh
-
-check-menu:
-	@./nautilus-menu/patch.sh --check
-
-revert-menu:
-	sudo ./nautilus-menu/patch.sh --revert
-
 # Объединённая сборка Nautilus: места в сайдбаре + иконки меню + перевод
 # (см. nautilus-custom/README.md). Долго: ~5 минут и ~150 сборочных пакетов.
 nautilus-custom:
@@ -209,7 +184,6 @@ clean:
 	rm -rf $(BIN) release
 
 .PHONY: all tests test install install-templates install-scripts uninstall clean release deb \
-        patch-labels check-labels revert-labels patch-menu check-menu revert-menu \
         menu-icons install-menu-icons \
         places-hide install-places-hide \
         nautilus-custom install-nautilus-custom check-nautilus \
