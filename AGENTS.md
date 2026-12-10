@@ -27,6 +27,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-menu-icons/*.patch` (4 шт.) | иконки в контекстном меню и меню пути; заодно убраны «Отправить по эл. почте…» и «Видимые столбцы…» | `meson.build`, `src/resources/ui/nautilus-files-view.ui`, `src/nautilus-pathbar.c` |
 | `../nautilus-menu-icons/nautilus-menu-icons.c/.h` | реализация вставки иконок | копируются в `src/` |
 | `05-po-ru-labels.patch` (11 строк) | «Отправить в корзину» → «Удалить» | `po/ru.po` |
+| `../nautilus-toolbar-layout/01-toolbar-left.patch` (125 строк) | раскладка шапки: путь и история слева, поиск справа; `show-title=false`, иначе AdwHeaderBar рисует заголовок окна | `src/resources/ui/nautilus-toolbar.ui` |
 
 Порядок и идемпотентность заданы в `rebuild.sh`: он проверяет `place_is_hidden` в
 `nautilusgtkplacessidebar.c`, наличие `src/nautilus-menu-icons.c` и строку `_Удалить`
@@ -79,6 +80,9 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   перезагрузкой). Там лежат исходник 48.3, патченный до `+our1`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
+- **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
+  слева, поиск справа). Версия пакета та же `48.3-2+our1` — по `dpkg -l` эту пересборку
+  от предыдущей не отличить, смотреть `nautilus-custom/BUILT` и дату файла `.deb`.
 
 ## Что уже закрыто (2026-12-10)
 
@@ -95,6 +99,9 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 | мёртвый груз: `nautilus-labels/`, `nautilus-menu/` | удалены (2026-12-10) — их работу делает сборка |
 | `dpkg -i` сбрасывал `hold` (селект снова `install`) | `rebuild.sh install` возвращает hold сразу после установки |
 | на чистом дереве `05-po-ru-labels.patch` падал: тот же хунк уже был внутри `01-places-hide.patch` | дубликат убран из places-hide, 05 применяется отдельно (проверено на чистом дереве) |
+| «плашка» ~58 px под списком: пустая нижняя панель окна | это наш gtk.css: правило `.nautilus-window windowhandle` било и по `windowhandle` нижней панели (`.bottom-bar`) — сужено до `toolbarview > .top-bar windowhandle` |
+| стрелки истории ‹ › в шапке не видны | два наших правила гасили их до ~0.1 (`color 0.30` × `opacity 0.32`); теперь 0.45 × 0.85 |
+| путь центрирован, поиск в середине шапки | `nautilus-toolbar-layout`: путь и история в группе `start`, поиск в `end` |
 
 ## Критика: что осталось
 

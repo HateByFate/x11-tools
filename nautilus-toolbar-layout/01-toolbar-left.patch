@@ -1,0 +1,125 @@
+--- a/src/resources/ui/nautilus-toolbar.ui
++++ b/src/resources/ui/nautilus-toolbar.ui
+@@ -4,7 +4,33 @@
+   <template class="NautilusToolbar" parent="AdwBin">
+     <child>
+       <object class="AdwHeaderBar">
+-        <child type="title">
++        <!-- Без title-виджета AdwHeaderBar сам рисует заголовок окна —
++             в шапке он не нужен, путь теперь в группе start. -->
++        <property name="show-title">false</property>
++        <child type="start">
++          <object class="GtkToggleButton" id="show_sidebar_button">
++            <property name="visible" bind-source="NautilusToolbar" bind-property="show-sidebar-button" bind-flags="bidirectional|sync-create"/>
++            <property name="active" bind-source="NautilusToolbar" bind-property="sidebar-button-active" bind-flags="bidirectional|sync-create"/>
++            <property name="tooltip-text" translatable="yes">Show Sidebar</property>
++            <property name="icon-name">sidebar-show-symbolic</property>
++          </object>
++        </child>
++        <child type="start">
++          <object class="GtkStack" id="history_controls_stack">
++            <property name="visible" bind-source="NautilusToolbar" bind-property="show-history-controls" bind-flags="sync-create"/>
++            <property name="hhomogeneous">true</property>
++            <property name="transition-type">crossfade</property>
++            <child>
++              <object class="NautilusHistoryControls" id="history_controls">
++                <property name="window-slot" bind-source="NautilusToolbar" bind-property="window-slot" bind-flags="sync-create"/>
++              </object>
++            </child>
++            <child>
++              <object class="AdwBin" id="history_controls_placeholder"/>
++            </child>
++          </object>
++        </child>
++        <child type="start">
+           <object class="GtkBox" id="header_toolbar">
+             <property name="spacing">6</property>
+             <child>
+@@ -18,6 +44,7 @@
+                     <property name="child">
+                       <object class="NautilusPathBar" id="path_bar">
+                         <property name="valign">center</property>
++                        <property name="hexpand">false</property>
+                         <property name="window-slot"
+                                   bind-source="NautilusToolbar" bind-property="window-slot" bind-flags="sync-create"/>
+                       </object>
+@@ -58,61 +85,38 @@
+                 </child>
+               </object>
+             </child>
+-            <child>
+-              <object class="GtkStack" id="search_button_stack">
+-                <property name="hhomogeneous">true</property>
+-                <property name="transition-type">crossfade</property>
+-                <child>
+-                  <object class="GtkToggleButton" id="search_button">
+-                    <property name="tooltip_text" translatable="yes">Search Current Folder</property>
+-                    <property name="halign">center</property>
+-                    <property name="valign">center</property>
+-                    <property name="action_name">slot.search-visible</property>
+-                    <property name="icon_name">nautilus-folder-search-symbolic</property>
+-                    <binding name="active">
+-                      <lookup name="search-visible">
+-                        <lookup name="window-slot">NautilusToolbar</lookup>
+-                      </lookup>
+-                    </binding>
+-                  </object>
+-                </child>
+-                <child>
+-                  <object class="AdwBin" id="search_button_placeholder"/>
+-                </child>
+-              </object>
+-            </child>
+           </object>
+         </child>
+-        <child type="start">
+-          <object class="GtkToggleButton" id="show_sidebar_button">
+-            <property name="visible" bind-source="NautilusToolbar" bind-property="show-sidebar-button" bind-flags="bidirectional|sync-create"/>
+-            <property name="active" bind-source="NautilusToolbar" bind-property="sidebar-button-active" bind-flags="bidirectional|sync-create"/>
+-            <property name="tooltip-text" translatable="yes">Show Sidebar</property>
+-            <property name="icon-name">sidebar-show-symbolic</property>
++        <child type="end">
++          <object class="NautilusViewControls">
++            <property name="visible" bind-source="NautilusToolbar" bind-property="show-view-controls" bind-flags="sync-create"/>
++            <property name="window-slot" bind-source="NautilusToolbar" bind-property="window-slot" bind-flags="sync-create"/>
+           </object>
+         </child>
+-        <child type="start">
+-          <object class="GtkStack" id="history_controls_stack">
+-            <property name="visible" bind-source="NautilusToolbar" bind-property="show-history-controls" bind-flags="sync-create"/>
++        <child type="end">
++          <object class="GtkStack" id="search_button_stack">
+             <property name="hhomogeneous">true</property>
+             <property name="transition-type">crossfade</property>
+             <child>
+-              <object class="NautilusHistoryControls" id="history_controls">
+-                <property name="window-slot" bind-source="NautilusToolbar" bind-property="window-slot" bind-flags="sync-create"/>
++              <object class="GtkToggleButton" id="search_button">
++                <property name="tooltip_text" translatable="yes">Search Current Folder</property>
++                <property name="halign">center</property>
++                <property name="valign">center</property>
++                <property name="action_name">slot.search-visible</property>
++                <property name="icon_name">nautilus-folder-search-symbolic</property>
++                <binding name="active">
++                  <lookup name="search-visible">
++                    <lookup name="window-slot">NautilusToolbar</lookup>
++                  </lookup>
++                </binding>
+               </object>
+             </child>
+             <child>
+-              <object class="AdwBin" id="history_controls_placeholder"/>
++              <object class="AdwBin" id="search_button_placeholder"/>
+             </child>
+           </object>
+         </child>
+         <child type="end">
+-          <object class="NautilusViewControls">
+-            <property name="visible" bind-source="NautilusToolbar" bind-property="show-view-controls" bind-flags="sync-create"/>
+-            <property name="window-slot" bind-source="NautilusToolbar" bind-property="window-slot" bind-flags="sync-create"/>
+-          </object>
+-        </child>
+-        <child type="end">
+           <object class="GtkButton" id="new_folder_button">
+             <property name="visible" bind-source="NautilusToolbar" bind-property="show-new-folder-button" bind-flags="sync-create"/>
+             <property name="icon-name">folder-new-symbolic</property>

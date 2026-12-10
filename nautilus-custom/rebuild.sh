@@ -3,7 +3,9 @@
 #   • скрываемые места в сайдбаре (nautilus-places-hide);
 #   • иконки в контекстном меню (nautilus-menu-icons);
 #   • без пунктов «Отправить по эл. почте…» и «Видимые столбцы…»;
-#   • «Отправить в корзину» → «Удалить» прямо в переводе.
+#   • «Отправить в корзину» → «Удалить» прямо в переводе;
+#   • шапка как в референсе: история и путь слева, поиск справа
+#     (nautilus-toolbar-layout).
 #
 # Раньше это были отдельные сборки, и установка одной затирала другую
 # (у всех один /usr/bin/nautilus и один nautilus.mo). Теперь пакет один.
@@ -20,6 +22,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 PLACES=$ROOT/nautilus-places-hide
 ICONS=$ROOT/nautilus-menu-icons
+TOOLBAR=$ROOT/nautilus-toolbar-layout
 WORK=${WORKDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nautilus-custom}
 # Версия Nautilus в trixie меняется — каталог ищем, а не зашиваем.
 SRC=$(find "$WORK" -maxdepth 1 -type d -name 'nautilus-[0-9]*' 2>/dev/null | sort -V | tail -n1)
@@ -70,6 +73,14 @@ fi
 
 if [ "$have_labels" = 0 ]; then
     patch -p1 --forward < "$HERE/05-po-ru-labels.patch"
+fi
+
+# Шапка: история и путь слева, поиск справа. В стоке путь объявлен как
+# child type="title" (GtkCenterBox центрирует его) — патч переносит его
+# в группу start. После патча этой строки в файле нет, поэтому проверка
+# по ней же и делает шаг идемпотентным.
+if grep -q 'child type="title"' src/resources/ui/nautilus-toolbar.ui; then
+    patch -p1 --forward < "$TOOLBAR/01-toolbar-left.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej и «полусобранный» Nautilus.

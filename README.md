@@ -23,6 +23,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-custom/`](nautilus-custom/) | **Одна сборка Nautilus со всеми правками сразу**: места в сайдбаре, иконки меню, без «Отправить по эл. почте…»/«Видимые столбцы…», «Отправить в корзину» → «Удалить». Отдельные сборки затирали друг друга: `make nautilus-custom`, `make install-nautilus-custom`. |
 | [`nautilus-menu-icons/`](nautilus-menu-icons/) | Иконки в контекстном меню Nautilus: пересборка пакета с патчем, который вставляет иконки в штатные пункты GTK-меню. Заодно убирает «Отправить по эл. почте…» и «Видимые столбцы…» из разметки. Сборка теперь объединённая — `make menu-icons` ведёт в `nautilus-custom`. |
 | [`nautilus-places-hide/`](nautilus-places-hide/) | Скрытие мест в сайдбаре Nautilus правым кликом: «Скрыть» и подменю «Показывать в сайдбаре» с галочками; ключ `hidden-places` в настройках. Сборка теперь объединённая — `make places-hide` ведёт в `nautilus-custom`. |
+| [`nautilus-toolbar-layout/`](nautilus-toolbar-layout/) | Раскладка шапки Nautilus: путь и история слева, поиск справа (в стоке путь центрируется `GtkCenterBox`). Один патч на `src/resources/ui/nautilus-toolbar.ui`; C-код не меняется. Сборка объединённая — `make nautilus-custom`. |
 
 ## Сборка
 
