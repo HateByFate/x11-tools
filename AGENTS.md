@@ -7,11 +7,12 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 
 ## Два разных типа артефактов
 
-1. **Свои C-бинарники:** `midmove/`, `headbat/`, `nautilus-refresh/` — собираются
-   `make`, ставятся в `~/.local/bin`. Ничего не патчат.
-2. **Патчи чужих пакетов:** всё, что с `nautilus-` в названии. Это не утилиты, а
-   **патч-пакетная сборка дистрибутива**: `apt source nautilus` → патчи → `.deb` →
-   `dpkg -i`. Требует `sudo` на сборку и установку.
+1. **Свои C-бинарники:** `midmove/`, `headbat/`, `nautilus-refresh/`, `micmon/` —
+   собираются `make`, ставятся в `~/.local/bin`. Ничего не патчат.
+2. **Патчи чужих пакетов:** всё, что с `nautilus-` в названии, плюс
+   `gnome-control-center-custom/`. Это не утилиты, а **патч-пакетная сборка
+   дистрибутива**: `apt source` → патчи → `.deb` → `dpkg -i`. Требует `sudo`
+   на сборку (`apt-get build-dep`) и установку.
 
 Плюс конфиги без кода: `flameshot/`, `nautilus-templates/`, `nautilus-scripts/`.
 
@@ -248,6 +249,40 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   Осталось: подпись «Режим производительности» обрезается самой оболочкой —
   лечится только QST или отказом от переключателя (кандидат в X-3).
 
+- **2026-12-10, X-1 (прослушивание микрофона) — сделано.** Факты, на которых
+  всё построено: стоит `gnome-control-center` **1:48.4-1~deb13u1**, но версия
+  `cc-input-panel` из плана существует только в **GNOME 49**; в 48.4 панель
+  звука одна — `panels/sound/cc-sound-panel.{ui,c}`, группа `input_group`.
+  Панели собраны в **один** бинарник `/usr/bin/gnome-control-center`.
+  `libpulse-dev` и `libpulse-mainloop-glib` уже стоят, PipeWire 1.4.2 +
+  `pipewire-pulse` понимает `module-loopback` (проверено `pactl`).
+  Сделано:
+  1. `micmon/` — своя C-утилита на libpulse (без GLib): `on/off/toggle/status`,
+     грузит `module-loopback` с маркером `source_output_name=mic-monitor
+     sink_input_name=mic-monitor latency_msec=50`, `off`/`status` ищут модуль по
+     маркеру, чужие loopback не трогают; `on` идемпотентен; `status` — код 0/1.
+  2. Патч `gnome-control-center-custom/01-mic-monitor.patch`: в `input_group`
+     после громкости — `AdwSwitchRow` (title/subtitle), в `.c` —
+     `mic_monitor_row` и `g_spawn_sync` к `micmon` (абсолютный
+     `~/.local/bin/micmon`, потом PATH; если утилиты нет — строка скрыта).
+     Состояние при открытии берётся из `micmon status` **до** подписки на
+     `notify::active`, иначе `set_active()` сам включил бы loopback.
+     `02-po-ru.patch` — перевод; домен переводов в 48.4 —
+     `gnome-control-center-2.0.mo`, не `gnome-control-center.mo`.
+  3. `rebuild.sh`/`check.sh`/`make control-center|install-control-center|
+     check-control-center|hold|unhold`; версия `1:48.4-1~deb13u1+our1`,
+     `gnome-control-center` и `-data` на hold. `make check-control-center` —
+     6/6. **Грабли:** `g_spawn_sync` нельзя звать с `G_SPAWN_STDOUT_TO_DEV_NULL`
+     и указателем на stdout одновременно (GLib CRITICAL, переключатель не
+     работает) — поймано по stderr панели. **Проверка GUI:** клик XTest-ом
+     (`XTestFakeButtonEvent`) срабатывает, только если окно Настроек сверху:
+     чужое окно в фокусе молча забирает клик (`xprop -root
+     _NET_ACTIVE_WINDOW`, поднять — повторный `gnome-control-center sound`).
+     Проверено кликом: включение → модуль `536870917` с маркером, выключение →
+     модуль исчез, переключатель вернулся; stderr без предупреждений micmon.
+     Снимки окна — `import -window <id>`; в 48.4 предупреждения GtkImage про
+     baseline — стоковые, не наши.
+
 **Важно про проверку окна настроек:** в gresource этот `.ui` объявлен
 `compressed="true"`, поэтому `strings /usr/bin/nautilus` его НЕ видит — ни
 `settings-card`, ни `transition-type`. Смотреть так:
@@ -418,7 +453,7 @@ projects edit x11-tools          # карточка проекта в ~/debian-a
 | X-5 | стеклянная тема: полупрозрачные поверхности (alpha + blur) | alpha из токенов; blur — только Blur my Shell (mutter без blur); детали — в карточке проекта | средний |
 | X-4 | вид быстрых настроек | сначала `just-perfection` + CSS shell-темы, затем QST (Shell 48/49) | низкий |
 | X-3 | питание как на десктопе | `powerprofilesctl set balanced`, `power-saver-profile-on-low-battery false`; battery-строки прятать патчем `cc-power-panel` | низкий–средний |
-| X-1 | прослушивание микрофона в Настройках | сначала `pactl load-module module-loopback`, потом switch в `cc-input-panel` (libpulse уже слинкован) | высокий |
+| X-1 | прослушивание микрофона в Настройках | ✅ `micmon` (loopback) + строка «Прослушивать микрофон» в `cc-sound-panel`; пакет `+our1`, hold | высокий |
 
 **X-2 (тема) — сделано 2026-12-10.** Каталог `theme/`: `tokens.toml` (единственный
 источник) + `gen.py` (stdlib, Python 3.11+) + README; цели `make theme`,
@@ -476,6 +511,12 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
   `@theme:shell-begin … @theme:shell-end` (поповеры + плотность QS).
 - Рабочий исходник после сборки: `~/.cache/nautilus-custom/nautilus-<версия>`
   (другой каталог — `WORKDIR=… ./nautilus-custom/rebuild.sh`).
+- Исходник Настроек: `~/.cache/gnome-control-center-custom/gnome-control-center-<версия>`
+  (патчи — `gnome-control-center-custom/*.patch`, сборка — `make control-center`).
+  Панель звука в 48.4: `panels/sound/cc-sound-panel.{ui,c}`; своих ключей
+  gsettings патч не добавляет.
+- `micmon`: исходник `micmon/micmon.c`, маркер `mic-monitor`, проверка —
+  `micmon status; echo $?` и `pactl list short modules | grep loopback`.
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не
   правит ли Debian уже то же место.
 - gschema: `data/org.gnome.nautilus.gschema.xml`; после установки —
