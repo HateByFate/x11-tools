@@ -44,6 +44,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
 | `../nautilus-toolbar-layout/05-search-pill.patch` | поиск — круглая лупа → разворачивается в пилюлю с полем ввода справа; клик мимо поля закрывает поиск; путь по ширине содержимого до 520 px | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` |
 | `../nautilus-toolbar-layout/06-search-icon.patch` | значок поиска — обычная лупа `system-search-symbolic` (кнопка и префикс поля) | `nautilus-toolbar.ui`, `src/nautilus-query-editor.c` |
+| `../nautilus-toolbar-layout/09-search-blank-click.patch` (132 строки) | клик по пустому месту шапки закрывает поиск: нажатие вне пилюли запоминается, отпускание (не перетаскивание окна) закрывает поиск; кнопки шапки по-прежнему закрывают его focus-leave | `src/nautilus-toolbar.c` |
 
 Порядок и идемпотентность заданы в `rebuild.sh`: он проверяет `place_is_hidden` в
 `nautilusgtkplacessidebar.c`, наличие `src/nautilus-menu-icons.c` и строку `_Удалить`
@@ -87,8 +88,9 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our8** — наша сборка (2026-12-10, окно настроек вместо поповера
-  «⋯», «Столбцы списка», переключение вкладок с анимацией). `make check-nautilus`
+  **48.3-2+our10** — наша сборка (2026-12-10, окно настроек вместо поповера
+  «⋯», «Столбцы списка», переключение вкладок с анимацией, клик по пустому
+  месту шапки закрывает поиск). `make check-nautilus`
   проходит 13/13, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
   `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
   остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
@@ -98,7 +100,7 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Там лежит исходник 48.3, патченный до `+our8`, и `.deb`;
+  перезагрузкой). Там лежит исходник 48.3, патченный до `+our10`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
@@ -154,6 +156,19 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   страницу не анимируем: окно в этот момент ещё не отрисовано, его открытие
   анимирует mutter. `style.css` не сжат, поэтому `strings` его видит —
   проверка в `check.sh` по `nautilus-tab-switch-a`.
+- **2026-12-10, версия `+our10`:** `09-search-blank-click.patch` — клик по
+  пустому месту шапки закрывает поиск. `GtkEventControllerFocus::leave` не
+  срабатывал: фон шапки (`windowhandle`) фокус не забирает, поле оставалось
+  в фокусе. Теперь `NautilusToolbar` держит `GtkGestureClick` (bubble-фаза):
+  нажатие вне `search_container` запоминается, отпускание закрывает поиск
+  через `nautilus_window_slot_set_search_visible(FALSE)`, но только если это
+  клик — `gtk_drag_check_threshold` отсекает перетаскивание окна за шапку.
+  Кнопки шапки жест не получает (они claim'ят нажатие и без того закрывают
+  поиск focus-leave'ом), пилюля поиска и её поповеры — тоже. Новых строк и
+  gresource-маркеров патч не добавляет, поэтому `check.sh` его не видит:
+  наличие кода проверяется по `search_blank_press` в исходнике и по
+  отладочным символам (`nautilus-dbgsym`: `on_toolbar_pressed`,
+  `on_toolbar_released`).
 - **2026-12-10, день:** скроллбары (секция 5 `gtk.css`). У overlay-скроллбара
   темы Fluent в состоянии `.hovering` была сплошная плашка `rgba(60,60,60,.9)`,
   а ползунок — 6 px / 16 % белого: как только курсор над списком (почти всегда),

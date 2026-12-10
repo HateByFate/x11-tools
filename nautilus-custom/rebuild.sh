@@ -11,7 +11,7 @@
 #   • «⋯» → шестерёнка, у кнопки режима убран «▾» с меню «Параметры
 #     отображения» (nautilus-toolbar-layout, патч 04);
 #   • поиск — лупа, которая разворачивается в пилюлю справа, путь по
-#     ширине содержимого; клик мимо поля закрывает поиск (патч 05);
+#     ширине содержимого; клик мимо поля закрывает поиск (патчи 05 и 09);
 #   • значок поиска — обычная лупа, а не «папка с лупой» (патч 06);
 #   • шестерёнка открывает полноценное окно настроек с сайдбаром вместо
 #     поповера «⋯»; в окно переехали сочетания клавиш, действия окна,
@@ -61,7 +61,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our9
+OUR=+our10
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -144,6 +144,12 @@ fi
 # в style.css приложения (его грузит GTK по resource base path).
 if ! grep -q 'nautilus-tab-switch-a' src/resources/style.css; then
     patch -p1 --forward < "$TOOLBAR/08-tab-switch-animation.patch"
+fi
+
+# Клик по пустому месту шапки закрывает поиск: фон (windowhandle) фокус не
+# забирает, поэтому focus-leave молчит и поиск оставался открытым.
+if ! grep -q 'search_blank_press' src/nautilus-toolbar.c; then
+    patch -p1 --forward < "$TOOLBAR/09-search-blank-click.patch"
 fi
 
 # Окно настроек вместо AdwPreferencesDialog: AdwApplicationWindow →

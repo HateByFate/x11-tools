@@ -1,6 +1,6 @@
 # nautilus-toolbar-layout
 
-Восемь патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
+Девять патчей для Nautilus 48.3. Вместе они делают одну общую шапку на всё
 окно, оставляют сайдбар плавающей карточкой под ней, шестерёнка открывает
 полноценное окно настроек (см. `../nautilus-settings-window`), а вкладки
 переключаются с мягким слайдом.
@@ -15,6 +15,7 @@
 | `06-search-icon.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-query-editor.c` | значок поиска — обычная лупа `system-search-symbolic` вместо «папки с лупой»: и на кнопке, и в префиксе открытого поля |
 | `07-settings-button.patch` | `src/resources/ui/nautilus-toolbar.ui`, `src/nautilus-toolbar.c` | шестерёнка перестаёт открывать поповер: `GtkMenuButton` → `GtkButton` с `action-name=app.preferences` и классом `settings-button`; `nautilus_toolbar_set_app_menu()` остаётся пустой, чтобы не менять `nautilus-window.c` |
 | `08-tab-switch-animation.patch` | `src/nautilus-window.c`, `src/resources/style.css` | переключение вкладок: новая страница въезжает справа — `opacity` 0.55→1 и `transform: translate(14px)` за 170 мс `ease-out`. Классы `tab-switch-a`/`tab-switch-b` ставит C-код (два класса — чтобы анимация перезапускалась), сама анимация — в `style.css` приложения: в API виджета GTK 4 трансформа нет, а CSS `transform` в 4.18 анимируется |
+| `09-search-blank-click.patch` | `src/nautilus-toolbar.c` | клик по пустому месту шапки закрывает поиск: нажатие вне пилюли запоминается, отпускание (если это не перетаскивание окна) вызывает `slot.search-visible = false` |
 
 ## Зачем
 
@@ -57,6 +58,10 @@ AdwToastOverlay
 `toolbar_switcher` осталась пустой (`AdwBin`) — C-код переключает её, чтобы
 скрыть путь. Клик мимо поля закрывает поиск (focus-leave на
 `search_container` → `slot.search-visible = false`), Esc работает как раньше.
+Клик по пустому месту шапки закрывает так же (патч 09): `windowhandle` фокус
+не забирает, поэтому focus-leave там не срабатывал; жест ловит нажатие вне
+пилюли и на отпускании закрывает поиск, перетаскивание окна за шапку кликом
+не считается.
 
 ## CSS
 
@@ -81,6 +86,7 @@ AdwToastOverlay
 - 05 — по `search_area_stack` в `nautilus-toolbar.ui`.
 - 06 — по `system-search-symbolic` в `nautilus-toolbar.ui`.
 - 08 — по `nautilus-tab-switch-a` в `src/resources/style.css`.
+- 09 — по `search_blank_press` в `src/nautilus-toolbar.c`.
 
 Проверить, что стоит сборка с патчами:
 

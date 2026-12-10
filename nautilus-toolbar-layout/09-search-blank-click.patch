@@ -1,0 +1,132 @@
+Клик по пустому месту шапки закрывает поиск.
+
+Клик мимо пилюли поиска закрывал поиск только когда фокус уходил в другой
+виджет (GtkEventControllerFocus::leave). Фон шапки (windowhandle) фокус не
+забирает, поэтому клик по пустому месту полосы ничего не делал и поиск
+оставался открытым.
+
+Патч вешает GtkGestureClick на сам NautilusToolbar: нажатие мимо пилюли
+запоминается, отпускание закрывает поиск — но только если это клик, а не
+перетаскивание окна за шапку (порог gtk_drag_check_threshold). Кнопки шапки
+по-прежнему закрывают поиск своим focus-leave: жест до них не доходит.
+
+Маркер в rebuild.sh — search_blank_press в src/nautilus-toolbar.c.
+
+diff -u -r a/src/nautilus-toolbar.c b/src/nautilus-toolbar.c
+--- a/src/nautilus-toolbar.c	2026-12-10 11:45:31.336558464 +0300
++++ b/src/nautilus-toolbar.c	2026-12-10 11:45:23.060746955 +0300
+@@ -52,6 +52,13 @@
+     GtkWidget *search_area_stack;
+     GtkWidget *app_menu_button;
+ 
++    /* Нажатие по пустому месту шапки при открытом поиске: запоминаем, что
++     * кнопку нажали вне пилюли поиска, чтобы закрыть поиск на отпускании
++     * (перетаскивание окна за шапку кликом не считается). */
++    gboolean search_blank_press;
++    double search_press_x;
++    double search_press_y;
++
+     gboolean show_location_entry;
+     GtkWidget *focus_before_location_entry;
+ 
+@@ -269,6 +276,82 @@
+     }
+ }
+ 
++/* Клик по пустому месту шапки закрывает поиск, как Esc. Одного
++ * GtkEventControllerFocus::leave мало: фон шапки (windowhandle) фокус не
++ * забирает, поэтому при клике мимо пилюли поле остаётся в фокусе. Ловим
++ * отпускание основной кнопки: нажатие — запоминаем, где оно было. */
++static gboolean
++click_is_inside (GtkWidget *widget,
++                 GtkWidget *ancestor,
++                 double     x,
++                 double     y)
++{
++    graphene_rect_t bounds;
++
++    if (!gtk_widget_compute_bounds (widget, ancestor, &bounds))
++    {
++        return FALSE;
++    }
++
++    return graphene_rect_contains_point (&bounds, &GRAPHENE_POINT_INIT (x, y));
++}
++
++static void
++on_toolbar_pressed (GtkGestureClick *gesture,
++                    int              n_press,
++                    double           x,
++                    double           y,
++                    NautilusToolbar *self)
++{
++    self->search_blank_press = FALSE;
++
++    if (self->window_slot == NULL ||
++        !nautilus_window_slot_get_search_visible (self->window_slot) ||
++        self->search_container == NULL)
++    {
++        return;
++    }
++
++    if (click_is_inside (self->search_container, GTK_WIDGET (self), x, y))
++    {
++        return;
++    }
++
++    self->search_blank_press = TRUE;
++    self->search_press_x = x;
++    self->search_press_y = y;
++}
++
++static void
++on_toolbar_released (GtkGestureClick *gesture,
++                     int              n_press,
++                     double           x,
++                     double           y,
++                     NautilusToolbar *self)
++{
++    gboolean blank_press = self->search_blank_press;
++
++    self->search_blank_press = FALSE;
++
++    if (!blank_press ||
++        self->window_slot == NULL ||
++        !nautilus_window_slot_get_search_visible (self->window_slot))
++    {
++        return;
++    }
++
++    /* Перетаскивание окна за шапку — не клик. */
++    if (gtk_drag_check_threshold (GTK_WIDGET (self),
++                                  (int) self->search_press_x,
++                                  (int) self->search_press_y,
++                                  (int) x, (int) y))
++    {
++        return;
++    }
++
++    nautilus_window_slot_set_search_visible (self->window_slot, FALSE);
++}
++
+ static void
+ nautilus_toolbar_init (NautilusToolbar *self)
+ {
+@@ -287,6 +370,17 @@
+                               G_CALLBACK (on_search_focus_leave), self);
+     gtk_widget_add_controller (self->search_container, search_focus);
+ 
++    /* Фон шапки фокус не забирает, поэтому leave выше при клике мимо поля
++     * не срабатывает. Клик по шапке закрывает поиск на отпускании кнопки:
++     * перетаскивание окна при этом остаётся перетаскиванием. */
++    GtkGesture *blank_click = gtk_gesture_click_new ();
++    gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (blank_click), GDK_BUTTON_PRIMARY);
++    g_signal_connect (blank_click, "pressed",
++                      G_CALLBACK (on_toolbar_pressed), self);
++    g_signal_connect (blank_click, "released",
++                      G_CALLBACK (on_toolbar_released), self);
++    gtk_widget_add_controller (GTK_WIDGET (self), GTK_EVENT_CONTROLLER (blank_click));
++
+     GtkShortcutController *shortcuts = GTK_SHORTCUT_CONTROLLER (gtk_shortcut_controller_new ());
+ 
+     gtk_shortcut_controller_set_scope (shortcuts, GTK_SHORTCUT_SCOPE_MANAGED);
