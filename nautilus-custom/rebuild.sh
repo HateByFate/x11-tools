@@ -8,8 +8,10 @@
 # Раньше это были отдельные сборки, и установка одной затирала другую
 # (у всех один /usr/bin/nautilus и один nautilus.mo). Теперь пакет один.
 #
-#   ./rebuild.sh            собрать .deb в /tmp/opencode/nautilus-custom
+#   ./rebuild.sh            собрать .deb в ~/.cache/nautilus-custom
 #   ./rebuild.sh install    собрать и поставить
+#
+# WORKDIR=… задаёт другой каталог (исходник там переживает перезагрузку).
 #
 # Требования: deb-src, `apt-get build-dep nautilus`, gtk-doc-tools.
 set -eu
@@ -18,17 +20,32 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 PLACES=$ROOT/nautilus-places-hide
 ICONS=$ROOT/nautilus-menu-icons
-WORK=${WORKDIR:-/tmp/opencode/nautilus-custom}
-SRC=$WORK/nautilus-48.3
+WORK=${WORKDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nautilus-custom}
+# Версия Nautilus в trixie меняется — каталог ищем, а не зашиваем.
+SRC=$(find "$WORK" -maxdepth 1 -type d -name 'nautilus-[0-9]*' 2>/dev/null | sort -V | tail -n1)
 
 mkdir -p "$WORK"
 cd "$WORK"
 
-if [ ! -d "$SRC" ]; then
+if [ -z "$SRC" ]; then
     apt-get source nautilus
+    SRC=$(find "$WORK" -maxdepth 1 -type d -name 'nautilus-[0-9]*' | sort -V | tail -n1)
+fi
+
+if [ -z "$SRC" ] || [ ! -d "$SRC" ]; then
+    echo "ошибка: исходник nautilus не найден в $WORK" >&2
+    exit 1
 fi
 
 cd "$SRC"
+
+# Версия пакета: 48.3-2 → 48.3-2+our1. Нужна, чтобы свою сборку было видно
+# в dpkg -l (иначе она не отличима от дистрибутивной) и чтобы apt считал её
+# новее оригинала — плюс-версия больше по правилам сравнения Debian.
+if ! head -n1 debian/changelog | grep -q '+our'; then
+    ver=$(dpkg-parsechangelog -SVersion)
+    sed -i "1s/($ver)/($ver+our1)/" debian/changelog
+fi
 
 have_places=0
 grep -q "place_is_hidden" src/gtk/nautilusgtkplacessidebar.c && have_places=1
@@ -55,10 +72,26 @@ if [ "$have_labels" = 0 ]; then
     patch -p1 --forward < "$HERE/05-po-ru-labels.patch"
 fi
 
+# Патч, применившийся частично, оставляет *.rej и «полусобранный» Nautilus.
+# Лучше упасть здесь, чем поставить такое.
+rej=$(find . -name '*.rej' -print -quit)
+if [ -n "$rej" ]; then
+    echo "ошибка: патчи применились не полностью — есть $rej" >&2
+    echo "рядом лежит испорченный файл; дерево $SRC лучше удалить и собрать заново" >&2
+    exit 1
+fi
+
 DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -uc -us -j"$(nproc)"
 
+# Запись о сборке: какая версия и когда. Коммитится вместе с правками —
+# по ней видно, что именно стоит в системе.
+ver=$(dpkg-parsechangelog -SVersion)
+printf 'nautilus %s %s\n' "$ver" "$(date +%F)" > "$HERE/BUILT"
+
 if [ "${1:-}" = "install" ]; then
+    # Ставим ровно собранную версию по имени: в $WORK могут лежать .deb
+    # прошлых сборок, и dpkg -i по маске поставил бы не тот.
     # переводы собираются в отдельный nautilus-data — без него .mo останется старым
-    sudo dpkg -i "$WORK"/nautilus_*_amd64.deb "$WORK"/nautilus-data_*_all.deb
+    sudo dpkg -i "$WORK/nautilus_${ver}_amd64.deb" "$WORK/nautilus-data_${ver}_all.deb"
     nautilus -q || true
 fi
