@@ -335,23 +335,55 @@ ls src/ | grep -E 'name-cell|list-view|grid-view|file\.c|rename'
 | 5 | ~~переключатель в «Параметрах»~~ ✅ раздел «Сайдбар» в новом окне | — | сделано |
 | 6 | README, проверки, регресс-тест на следующей версии Nautilus | — | по обновлению |
 
-## Карточки задач (2026-12-10)
+## Задачи, план и карточки (2026-12-10)
 
-Запросы по GNOME-окружению — звук, тема, питание, быстрые настройки — вынесены
-в `cards/` (план выше они не покрывают: это не Nautilus). Факты сняты 2026-12-10.
+**Задачи живут в Taskwarrior и Vikunja, а не в файлах проекта.** Новая идея сразу
+становится задачей; `.md`-карточек в репозитории нет и заводить их не надо
+(каталог `cards/` удалён 2026-12-10).
 
-| # | Карточка | Риск |
-| --- | --- | --- |
-| 01 | [Прослушивание микрофона](cards/01-mic-monitor.md) | высокий — патч `gnome-control-center` |
-| 02 | [Единая тема](cards/02-single-theme.md) | низкий — конфиги и генераторы |
-| 03 | [Питание как на десктопе](cards/03-power-mode.md) | низкий–средний — gsettings, патч панели |
-| 04 | [Быстрые настройки](cards/04-quick-settings.md) | низкий — расширение Shell/CSS |
+```sh
+task project:x11-tools list      # задачи проекта
+projects add x11-tools "…"       # добавить задачу (Taskwarrior)
+projects sync                    # Taskwarrior → Vikunja (или ждать таймер, 30 мин)
+projects edit x11-tools          # карточка проекта в ~/debian-assistant
+```
 
-Патчи 01 и 03 — один пакет `gnome-control-center`: делать одной сборкой и
-держать один `apt-mark hold`.
+- Проект в Taskwarrior/Vikunja — `x11-tools`, синхронизация двусторонняя
+  (`vikunja-sync.timer`).
+- Приоритет: `H` — мешает работе или сильно заметно, `M` — улучшение,
+  `L` — вкусовое.
+- Заголовок — короткая суть; аннотация — дата, раздел плана и ключевой факт.
+  Пример: `task 31 annotate "2026-12-10 AGENTS.md § GNOME-окружение: libpulse уже слинкован"`.
+- Сделал → `task <id> done`, Vikunja обновится синком. План/карточку вручную не
+  правим.
+- **План** — этот файл: раздел «Что хотим сделать» (Nautilus) и «GNOME-окружение»
+  ниже. **Единственная карточка проекта** — внешняя,
+  `~/debian-assistant/projects/cards/x11-tools.md` (`projects edit x11-tools`),
+  в git она не входит.
+
+### GNOME-окружение: задачи X-1…X-4 (2026-12-10)
+
+Четыре запроса вне Nautilus. Порядок работ: X-2 → X-4 → X-3 → X-1 — от конфигов
+к патчам системных пакетов.
+
+| # | Задача | Решение | Риск |
+| --- | --- | --- | --- |
+| X-2 | одна тема: kitty, GTK, Shell, Qt, Telegram | токены + генераторы; свести kitty `#101010` и GTK `#12151e`, закрыть `qt6ct`/Firefox | низкий |
+| X-4 | вид быстрых настроек | сначала `just-perfection` + CSS shell-темы, затем QST (Shell 48/49) | низкий |
+| X-3 | питание как на десктопе | `powerprofilesctl set balanced`, `power-saver-profile-on-low-battery false`; battery-строки прятать патчем `cc-power-panel` | низкий–средний |
+| X-1 | прослушивание микрофона в Настройках | сначала `pactl load-module module-loopback`, потом switch в `cc-input-panel` (libpulse уже слинкован) | высокий |
+
+X-1 и X-3 — один пакет `gnome-control-center`: одна сборка, один `apt-mark hold`.
+
+Факты 2026-12-10: `Chassis: desktop`, батареи нет; PPD активен, профиль
+`performance`; GNOME 48.7; QST поддерживает Shell 48/49; в
+`~/.config/gtk-4.0/gtk.css` 1010 строк Vesper-перекраски, shell-тема
+`kitty-glass-shell`.
 
 ## Где что искать
 
+- Задачи проекта — `task project:x11-tools list` (Vikunja: `projects sync`);
+  файлов-карточек в репозитории нет, план — раздел «GNOME-окружение» выше.
 - Рабочий исходник после сборки: `~/.cache/nautilus-custom/nautilus-<версия>`
   (другой каталог — `WORKDIR=… ./nautilus-custom/rebuild.sh`).
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не
