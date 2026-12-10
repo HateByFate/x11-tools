@@ -10,6 +10,7 @@
 | `02-po-ru-settings.patch` | `po/ru.po` | перевод новых строк окна |
 | `03-stack-transition.patch` | `.ui` | `crossfade` 180 мс между разделами |
 | `04-stack-non-homogeneous.patch` | `.ui` | `vhomogeneous=false`: прокрутка идёт по содержимому видимого раздела, а не по самому высокому |
+| `05-preferences-lifecycle.patch` | `.ui`, `src/nautilus-preferences-dialog.c` | `hide-on-close=True` + проверка `gtk_window_get_child()` перед `gtk_window_present()`: закрытое окно больше не превращается в пустой «зомби» |
 
 Шестерёнку в шапке переделывает `../nautilus-toolbar-layout/07-settings-button.patch`.
 
@@ -42,6 +43,29 @@ AdwApplicationWindow        ← класс nautilus-window (наш радиус/
 `date_format_detailed_row`/`_button`, `captions_0..2_comborow`) сохранены,
 поэтому `nautilus_preferences_dialog_setup()` не меняется. Группу «Столбцы
 списка» и её `id` (`column_*_row`) добавляет `../nautilus-list-columns/`.
+
+## Жизненный цикл окна (`hide-on-close`, `05-preferences-lifecycle.patch`)
+
+Окно кэшируется в статической переменной `settings_window` (weak pointer), но
+раньше закрытие шло штатным путём GTK: `gtk_window_destroy()` снимал всех
+детей, объект при этом оставался жив из-за внешних ссылок, а weak pointer
+обнуляется только на finalize. В результате следующий `app.preferences`
+попадал в ветку «окно уже есть» и делал `gtk_window_present()` над
+уничтоженным окном:
+
+- GTK отказывался его мапить (`A window is shown after it has been destroyed.
+  This will leave the window in an inconsistent state.` в журнале);
+- X-окно при этом оставалось на экране пустым белым прямоугольником, не
+  реагировало ни на мышь, ни на `WM_DELETE_WINDOW` (проверено: соседнее окно
+  файлов тем же сообщением закрывалось);
+- новое окно не создавалось уже никогда — лечилось только `nautilus -q`.
+
+Теперь в `.ui` у `preferences_window` стоит `hide-on-close=True`: закрытие
+(×, Esc, Ctrl+W) прячет окно, объект и поверхность остаются валидными, повторное
+открытие — один `gtk_window_present()` без пересборки восьми разделов и ~20
+иконок. Плюс страховка в C: перед `gtk_window_present()` проверяется
+`gtk_window_get_child() != NULL`; если окно всё-таки уничтожили снаружи
+(например, при выходе из приложения), кэш сбрасывается и окно строится заново.
 
 ## Почему окно не «прыгает» в размере
 

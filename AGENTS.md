@@ -39,6 +39,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-settings-window/02-po-ru-settings.patch` | перевод новых строк окна (Поведение, Действия, Дата и время, …) | `po/ru.po` |
 | `../nautilus-settings-window/03-stack-transition.patch` | разделы окна меняются плавно: `crossfade` 180 мс вместо мгновенной подмены страницы | `src/resources/ui/nautilus-preferences-dialog.ui` |
 | `../nautilus-settings-window/04-stack-non-homogeneous.patch` | `GtkStack` не однороден по высоте: прокрутка идёт по содержимому видимого раздела, а не по самому высокому | `src/resources/ui/nautilus-preferences-dialog.ui` |
+| `../nautilus-settings-window/05-preferences-lifecycle.patch` (33 строки) | закрытие окна настроек прячет его (`hide-on-close`), а не уничтожает; иначе `gtk_window_present()` по кэшу показывает пустой белый «зомби», который не реагирует ни на мышь, ни на закрытие. Плюс проверка `gtk_window_get_child()` перед `present` — кэш сбрасывается, если окно всё-таки уничтожили | `nautilus-preferences-dialog.ui/.c` |
 | `../nautilus-list-columns/01-list-columns.patch` | «Столбцы списка» в окне настроек: переключатели видимости столбцов (пишут `default-visible-columns`) и ключ `show-star-column` для «звезды» | `data/org.gnome.nautilus.gschema.xml`, `src/nautilus-global-preferences.h`, `src/nautilus-list-view.c`, `nautilus-preferences-dialog.ui/.c` |
 | `../nautilus-list-columns/02-po-ru-columns.patch` | перевод группы «Столбцы списка» | `po/ru.po` |
 | `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
@@ -89,10 +90,11 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our11** — наша сборка (2026-12-10, окно настроек вместо поповера
+  **48.3-2+our12** — наша сборка (2026-12-10, окно настроек вместо поповера
   «⋯», «Столбцы списка», переключение вкладок с анимацией, клик по пустому
-  месту шапки или сайдбара закрывает поиск). `make check-nautilus`
-  проходит 13/13, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
+  месту шапки или сайдбара закрывает поиск, закрытое окно настроек не
+  превращается в «зомби»). `make check-nautilus` проходит 13/13,
+  `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
   `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
   остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
@@ -101,7 +103,7 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Там лежит исходник 48.3, патченный до `+our11`, и `.deb`;
+  перезагрузкой). Там лежит исходник 48.3, патченный до `+our12`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
@@ -162,6 +164,22 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   `places_sidebar`; строки закрывали его и раньше, потому что забирают
   фокус, а фон карточки — нет. Перетаскивания в сайдбаре нет, поэтому
   проверка на drag не нужна. Версия `+our10` — только патч 09 (шапка).
+- **2026-12-10, версия `+our12`:** закрытое окно настроек больше не превращается
+  в пустой белый «зомби» (`nautilus-settings-window/05-preferences-lifecycle.patch`).
+  Причина: `gtk_window_destroy()` снимает детей, но объект остаётся жив из-за
+  внешних ссылок, а `g_object_add_weak_pointer` обнуляет указатель только на
+  finalize — поэтому `settings_window != NULL` и следующий `app.preferences`
+  делал `gtk_window_present()` над уничтоженным окном. GTK в журнал писал
+  `A window is shown after it has been destroyed. This will leave the window
+  in an inconsistent state.`, X-окно оставалось на экране белым и не отвечало
+  ни на мышь, ни на `WM_DELETE_WINDOW` (проверено: окно файлов тем же сообщением
+  закрывалось), новое окно не создавалось никогда — лечил только `nautilus -q`;
+  за сессию таких записей накопилось 5. Теперь `hide-on-close=True`: закрытие
+  прячет окно, кэш валиден, повторное открытие — один `present()` без пересборки
+  разделов. Плюс страховка `gtk_window_get_child() != NULL` перед `present`:
+  если окно уничтожили снаружи, weak pointer сбрасывается и окно строится
+  заново. Проверка: `xwininfo` → `IsViewable` → (×) → `IsUnMapped` → `present` →
+  `IsViewable`, счётчик `shown after it has been destroyed` не растёт.
 - **2026-12-10, версия `+our10`:** `09-search-blank-click.patch` — клик по
   пустому месту шапки закрывает поиск. `GtkEventControllerFocus::leave` не
   срабатывал: фон шапки (`windowhandle`) фокус не забирает, поле оставалось
@@ -217,6 +235,7 @@ gresource extract /tmp/n.gresource \
 | Nautilus в простое ест ~3% CPU с открытым окном | CSS-анимация фона (`.nautilus-window { animation: lava-drift … }`) держит frame clock GTK и перерисовывает окно ~60 раз/с при любом `steps()`: 600 шагов и 6 шагов — оба ~3%, без анимации — 0%. Фоновый градиент «лавы» оставлен статичным |
 | серая колонка вдоль правого края списка | это плашка overlay-скроллбара темы в `.hovering`; секция 5 `gtk.css`: плашка прозрачная, ползунок 5 px / 15 % → 8 px / 30 % на hover → янтарь при перетаскивании |
 | в окне настроек первая карточка обведена «прямоугольником» без скруглений | это не рамка карточки, а индикатор фокуса темы Fluent: `row.activatable:focus:not(:selected) { box-shadow: inset 0 0 0 2px alpha(currentColor, 0.08) }` (`fluent-dark.css`). Радиус строки в теме 4 px, у нашей карточки 16 px — обводка шла почти по прямой. Фикс в `nautilus-settings-window/settings.css`: строкам задан радиус карточки (`first-child`/`last-child` → 16 px), фокус перекрашен в янтарь `inset 0 0 0 2px #ffc799` (проверено на живом окне и на мини-репродьюсере) |
+| окно настроек после закрытия висит пустым белым прямоугольником, не реагирует ни на мышь, ни на ×, `app.preferences` новое не создаёт — помогает только `nautilus -q` | `05-preferences-lifecycle.patch`: `hide-on-close=True` (закрытие прячет окно, кэш остаётся валидным) + проверка `gtk_window_get_child()` перед `gtk_window_present()` — указатель на уничтоженное окно сбрасывается, окно строится заново |
 
 ## Критика: что осталось
 

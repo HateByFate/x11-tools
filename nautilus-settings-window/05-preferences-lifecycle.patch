@@ -1,0 +1,33 @@
+--- a/src/resources/ui/nautilus-preferences-dialog.ui
++++ b/src/resources/ui/nautilus-preferences-dialog.ui
+@@ -16,6 +16,7 @@
+     <property name="default-width">820</property>
+     <property name="default-height">600</property>
+     <property name="width-request">680</property>
++    <property name="hide-on-close">True</property>
+     <style>
+       <class name="nautilus-window"/>
+     </style>
+--- a/src/nautilus-preferences-dialog.c
++++ b/src/nautilus-preferences-dialog.c
+@@ -990,10 +990,18 @@
+     AdwApplicationWindow *window;
+     GtkApplication *application;
+ 
++    /* окно могло быть уничтожено (destroy), оставшись при этом в памяти:
++     * дети сняты, события не приходят, а на экране висит пустой прямоугольник.
++     * Кэш тогда невалиден — строим окно заново. */
+     if (settings_window != NULL)
+     {
+-        gtk_window_present (GTK_WINDOW (settings_window));
+-        return;
++        if (gtk_window_get_child (GTK_WINDOW (settings_window)) != NULL)
++        {
++            gtk_window_present (GTK_WINDOW (settings_window));
++            return;
++        }
++
++        g_clear_weak_pointer (&settings_window);
+     }
+ 
+     builder = gtk_builder_new ();

@@ -61,7 +61,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our11
+OUR=+our12
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -183,6 +183,14 @@ fi
 # чего на коротких разделах скроллер прокручивался в пустоту.
 if ! grep -q 'vhomogeneous' src/resources/ui/nautilus-preferences-dialog.ui; then
     patch -p1 --forward < "$SETTINGS/04-stack-non-homogeneous.patch"
+fi
+
+# Жизненный цикл окна настроек: закрытие прячет окно (hide-on-close), а не
+# уничтожает — иначе gtk_window_present() по кэшу показывает пустой белый
+# прямоугольник, который не реагирует ни на мышь, ни на закрытие. Плюс
+# страховка от уничтоженного окна в кэше (gtk_window_get_child() == NULL).
+if ! grep -q 'hide-on-close' src/resources/ui/nautilus-preferences-dialog.ui; then
+    patch -p1 --forward < "$SETTINGS/05-preferences-lifecycle.patch"
 fi
 
 # Видимые столбцы списка в окне настроек («Видимые столбцы…» из меню мы
