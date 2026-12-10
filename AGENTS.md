@@ -579,7 +579,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our1`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our3`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -606,7 +606,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
   (`rebuild.sh install`), при ручной установке — `make hold`.
 - откат: `make unhold` + `sudo apt install --reinstall gnome-control-center`.
 
-### Этап 1 — CSS, без пересборки (делать первым)
+### Этап 1 — CSS, без пересборки (план; сделано — см. ниже)
 
 Файл `~/.config/gtk-4.0/gtk.css`, **вне** `@theme:begin…end` (генератор его
 перезапишет) — либо, если правило общее, в `[theme_region]` через `gen.py`.
@@ -637,7 +637,7 @@ preferencesgroup row.activatable:focus:not(:selected) { box-shadow: inset 0 0 0 
   глобальность осознанно;
 - шапку панели не убирать: на подстраницах в ней кнопка «назад».
 
-### Этап 2 — патч «одна шапка» (пересборка ~10 мин)
+### Этап 2 — патч «одна шапка» (план; сделано — см. ниже)
 
 Новый патч `gnome-control-center-custom/03-single-topbar.patch`:
 
@@ -650,14 +650,6 @@ preferencesgroup row.activatable:focus:not(:selected) { box-shadow: inset 0 0 0 
 Риск средний: трогаем шапку окна, но не 51 панель. Проверки:
 скриншот окна (одна полоса, ширина 820), `make check-control-center`,
 subpage-навигация (например, «Система» → подстраница, кнопка «назад»).
-
-### Этап 3 — заголовки секций в сайдбаре (опционально)
-
-`cc-panel-list.c`, `header_func`: вместо `GtkSeparator` ставить
-`GtkListBoxRow` с `GtkLabel` (классы `heading-row` / `heading`) по
-`RowData.category` (`CC_CATEGORY_*`; сейчас различаются только SYSTEM/PRIVACY,
-иначе — остальные). Названия — новые строки → `po/ru.po` (патч в стиле `02-po-ru`)
-или взять существующие переводы, если есть. Риск низкий, но нужна пересборка.
 
 ### Как проверять (для следующей сессии)
 
@@ -675,14 +667,15 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -cE '3281EA|1
 convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'           # >0
 ```
 
-### Открытые решения (решить до этапа 2)
+### Открытые решения (осталось)
 
 1. Размер окна: 820×600 как в эталоне или оставить 980×640.
 2. Поиск: пилюля в шапке (как `05-search-pill` у Nautilus) или оставить
    `GtkSearchBar` под шапкой.
-3. Заголовки секций в сайдбаре — делать (этап 3) или нет.
-4. Шапки панелей: только перекраска в «заголовок» (этап 1) или ещё уменьшить
+3. Шапки панелей: только перекраска в «заголовок» (сделано) или ещё уменьшить
    высоту до 54 px.
+
+Заголовки секций в сайдбаре — сделаны (этап 3).
 
 ### Состояние на 2026-12-10 18:00
 
@@ -693,8 +686,8 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
 - **Незакоммичено:** `theme/gen.py`, `theme/tokens.toml` (там же незакоммиченные
    QS-правки параллельной сессии), этот раздел `AGENTS.md`. Коммитить — по
    команде пользователя.
-- **gcc пересобран 2026-12-10 вечером** до `+our2` — этап 2 (одна шапка),
-  см. ниже; этап 3 не начат.
+- **gcc пересобран 2026-12-10 вечером** до `+our3` — этапы 2 (одна шапка)
+  и 3 (заголовки секций) сделаны, см. ниже.
 
 ### Этап 1 (CSS) — сделано 2026-12-10, вечер
 
@@ -749,6 +742,36 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
   baseline — стоковые (столько же было до патча).
 - **BUILT:** `gnome-control-center 1:48.4-1~deb13u1+our2 2026-12-10`; `.deb` в
   `~/.cache/gnome-control-center-custom/`, оба пакета на hold.
+
+### Этап 3 (заголовки секций) — сделано 2026-12-10, вечер, пакет `+our3`
+
+- Патчи `04-panel-sections.patch` (126 строк, `shell/cc-panel-list.c`) и
+  `04-po-ru-sections.patch` (16 строк, `po/ru.po`). `panel_order` переставлен
+  по категориям GNOME (`X-GNOME-*Settings` из .desktop): Связь (wifi, network,
+  wwan, bluetooth) → Устройства (display, sound, power, mouse, keyboard, color,
+  printers, wacom) → Персонализация (background, multitasking, notifications,
+  search, wellbeing) → Учётные записи (applications, online-accounts, privacy,
+  sharing) → Система (universal-access, system, reset-settings).
+  `header_func` вместо `GtkSeparator` ставит `GtkBox.section-heading` с
+  `GtkLabel.heading`; секция считается сравнением с предыдущей *видимой*
+  строкой (`get_section_index`), а не по `panel_order`: часть панелей бывает
+  скрыта (Wi-Fi, планшет), и первая панель секции — не первая в списке.
+  В `cc-panel-list.c` добавлен `#include <glib/gi18n.h>` (в файле не было `_()`,
+  `N_` в проекте не используется). Новые строки: Connectivity → «Связь»,
+  Personalization → «Персонализация», Accounts → «Учётные записи» («Devices» и
+  «System» уже были в po).
+- **Грабли (важно):** карточка сайдбара (`list.navigation-sidebar`) перестала
+  рисоваться после этапа 2. `gtk_widget_get_css_name` показывает
+  `list.navigation-sidebar`, отступы из правила применяются, а заливка, рамка,
+  inset-shadow и `!important` — нет: у GtkListBox внутри GtkViewport фон в этом
+  окне не рисуется. Карточка перенесена на `viewport` (он красится): заливка
+  `alpha(#fff,.045)`, radius 16, margin 6-10-10-8; список — прозрачный,
+  padding 4. Проверялось пробой `viewport { background-color: #00ff00 }` —
+  126 368 px, поле карточки 20 px видно.
+- **Проверено:** `make check-control-center` — 9/9 (секции + перевод);
+  снимок окна: 5 заголовков, панели в новых группах, карточка на месте,
+  выбранная строка янтарная с линией.
+- **BUILT:** `gnome-control-center 1:48.4-1~deb13u1+our3 2026-12-10`.
 
 ## Где что искать
 
