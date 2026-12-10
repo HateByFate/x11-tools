@@ -36,6 +36,7 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-toolbar-layout/07-settings-button.patch` | шестерёнка не открывает поповер: `GtkButton` с `app.preferences`, класс `settings-button` | `nautilus-toolbar.ui/.c` |
 | `../nautilus-settings-window/01-preferences-window.patch` | окно настроек вместо `AdwPreferencesDialog`: сайдбар-карточка, 8 разделов, компактный размер | `src/resources/ui/nautilus-preferences-dialog.ui`, `src/nautilus-preferences-dialog.c` |
 | `../nautilus-settings-window/02-po-ru-settings.patch` | перевод новых строк окна (Поведение, Действия, Дата и время, …) | `po/ru.po` |
+| `../nautilus-settings-window/03-stack-transition.patch` | разделы окна меняются плавно: `crossfade` 180 мс вместо мгновенной подмены страницы | `src/resources/ui/nautilus-preferences-dialog.ui` |
 | `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
 | `../nautilus-toolbar-layout/05-search-pill.patch` | поиск — круглая лупа → разворачивается в пилюлю с полем ввода справа; клик мимо поля закрывает поиск; путь по ширине содержимого до 520 px | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` |
 | `../nautilus-toolbar-layout/06-search-icon.patch` | значок поиска — обычная лупа `system-search-symbolic` (кнопка и префикс поля) | `nautilus-toolbar.ui`, `src/nautilus-query-editor.c` |
@@ -118,6 +119,24 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
   поля), вместо `nautilus-folder-search-symbolic` («папка с лупой»). Иконка
   большого статуса «ничего не найдено» (`nautilus-files-view.c`) намеренно
   оставлена прежней.
+- **2026-12-10, версия `+our6`:** анимации переходов. В окне настроек —
+  `crossfade` 180 мс между разделами (`03-stack-transition.patch`); в
+  `~/.config/gtk-4.0/gtk.css` — раздел 4: `transition` на цвет/тень/opacity
+  у сайдбара, строк файлов (только hover), крошек, кнопок шапки, рамки поиска.
+  Правило: `transition` по событию — можно (в простое 0 %), бесконечные
+  `@keyframes` — нельзя (см. «лава» ниже). Выделение строк файлов не
+  анимируется: Ctrl+A на 5 000 файлов = 5 000 переходов разом.
+
+**Важно про проверку окна настроек:** в gresource этот `.ui` объявлен
+`compressed="true"`, поэтому `strings /usr/bin/nautilus` его НЕ видит — ни
+`settings-card`, ни `transition-type`. Смотреть так:
+
+```sh
+cp /usr/bin/nautilus /tmp/n
+objcopy --dump-section .gresource.nautilus=/tmp/n.gresource /tmp/n
+gresource extract /tmp/n.gresource \
+    /org/gnome/nautilus/ui/nautilus-preferences-dialog.ui | grep -n 'transition-type'
+```
 
 ## Что уже закрыто (2026-12-10)
 
