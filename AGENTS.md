@@ -249,28 +249,39 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   Осталось: подпись «Режим производительности» обрезается самой оболочкой —
   лечится только QST или отказом от переключателя (кандидат в X-3).
 
-- **2026-12-10, X-4b (вид QS, задача 31):** быстрые настройки перерисованы
-  токенами: `[alpha].qs_tile 0.06`, `qs_tile_hover 0.10`, `qs_active 0.18`,
-  `qs_active_hover 0.24`; `[metrics].qs_toggle_width 13.5em`,
-  `qs_toggle_height 3.7em`, `qs_icon_size 1.3em`, `qs_slider_height 12px`,
-  `qs_handle_radius 9px`, `qs_toggle_radius 20px`, `qs_padding 12px`.
-  `gen.py` пишет в `@theme:shell-*`: выключенная плитка — белое стекло,
-  включённая — полупрозрачный янтарь с янтарным текстом, слайдер-пилюля
-  с янтарным заполнением, янтарный фокус, те же радиусы у сплит-кнопок
-  и раскрытого меню. Ширина 13.5em заодно лечит задачу 30 (подпись
-  «Режим питания» больше не обрезается).
-  **Грабли (важно):** Blur my Shell перекрашивает элементы QS своим CSS
-  (`bms-popup-background-transparent .quick-toggle:checked
-  { background-color: -st-accent-color !important }`), его stylesheet
-  грузится после темы — поэтому плитки были системного жёлтого акцента
-  `#c88800`, а не янтарные, и `!important` в теме не помогал.
+- **2026-12-10, X-4b (вид QS, задача 31):** два коммита — `ccb81e5`
+  (плитки/слайдер из токенов) и `becbd26` (форма под Control Center).
+  Токены: `[alpha].qs_tile 0.07`, `qs_tile_hover 0.12`, `qs_active 1.0`,
+  `qs_active_hover 1.0`, `qs_icon 0.12`, `qs_icon_active 0.9`;
+  `[metrics].qs_toggle_width 15em`, `qs_toggle_height 6.2em` (плитка ~2:1,
+  как в CC), `qs_icon_size 1.35em`, `qs_icon_pad 13px`,
+  `qs_slider_height 10px`, `qs_handle_radius 8px`, `qs_toggle_radius 20px`,
+  `qs_padding 12px`, `qs_spacing 12px`, `qs_radius 28px`.
+  `gen.py` → `shell_region()`: включённая плитка — **сплошной янтарь**
+  `#ffc799` с тёмным текстом `#1a1a1a`; выключенная — белое стекло 7 %;
+  значок — **в белом кружке** (`padding` + `border-radius: 999px` на
+  `.quick-toggle-icon`); сплит-кнопка (`quick-toggle-has-menu`) ограничена
+  той же шириной, иначе вылезала за экран; слайдер — высокая пилюля
+  с янтарным заполнением; фокус янтарный.
+  **Грабли (важно):** Blur my Shell перекрашивал элементы QS своим CSS
+  (`bms-popup-background-transparent .quick-toggle:checked { ... !important }`),
+  плитки были системного жёлтого `#c88800`, и `!important` в теме не помогал.
   Лечится ключом расширения `popup preserve-shell-theme=true` (blur
   остаётся, стили элементов не трогаются):
   `gsettings --schemadir ~/.local/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas
   set org.gnome.shell.extensions.blur-my-shell.popup preserve-shell-theme true`.
-  Проверка: временно `qs_toggle_radius=4px` — углы плиток стали прямыми,
-  значит блок применяется; после включения ключа цвета должны стать
-  янтарными.
+  **Состояние:** проверено скриншотом до `becbd26`: высокие плитки и кружки
+  работают, но правая сплит-плитка обрезалась, а «Тёмный стиль» уходил
+  в «Тёмный ст…». В `becbd26` ширина 15em и ограничение сплита — **глазами
+  ещё не проверено**: после серии перезагрузок темы QS перестал открываться
+  по `Super+S` (нужен перезапуск сессии).
+  **Не сделано:** мозаика, медиаплеер и круглые кнопки, как в референсе, —
+  CSS этого не умеет, нужен QST или своё расширение (см. карточку проекта
+  `~/debian-assistant/projects/cards/x11-tools.md` → «X-4b»). Третья плитка
+  («Тёмный стиль») оставляет пустую ячейку — вариант вернуть «Ночной свет».
+  **В дереве:** незакоммиченные правки второй сессии (X-6 в `AGENTS.md`,
+  `[gtk4.assets]` в `tokens.toml` и `accent_assets_rules` в `gen.py`) —
+  не коммитить их вместе с QS.
 - **2026-12-10, X-1 (прослушивание микрофона) — сделано.** Факты, на которых
   всё построено: стоит `gnome-control-center` **1:48.4-1~deb13u1**, но версия
   `cc-input-panel` из плана существует только в **GNOME 49**; в 48.4 панель
