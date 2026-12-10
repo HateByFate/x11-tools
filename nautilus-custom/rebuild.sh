@@ -91,7 +91,11 @@ printf 'nautilus %s %s\n' "$ver" "$(date +%F)" > "$HERE/BUILT"
 if [ "${1:-}" = "install" ]; then
     # Ставим ровно собранную версию по имени: в $WORK могут лежать .deb
     # прошлых сборок, и dpkg -i по маске поставил бы не тот.
-    # переводы собираются в отдельный nautilus-data — без него .mo останется старым
-    sudo dpkg -i "$WORK/nautilus_${ver}_amd64.deb" "$WORK/nautilus-data_${ver}_all.deb"
+    # libnautilus-extension4 обязателен: nautilus зависит от него точной
+    # версией (= ${binary:Version}), одной пары nautilus+nautilus-data мало.
+    sudo dpkg -i \
+        "$WORK/nautilus_${ver}_amd64.deb" \
+        "$WORK/nautilus-data_${ver}_all.deb" \
+        "$WORK/libnautilus-extension4_${ver}_amd64.deb"
     nautilus -q || true
 fi
