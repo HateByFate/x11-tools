@@ -221,6 +221,159 @@ value = "surface"
 name  = "--sidebar-text-color"
 value = "text"
 
+# Тема Monterey красит панели своими переменными --gnome-*,
+# встроенные --toolbar-* на неё не действуют.
+[[firefox.vars]]
+name  = "--gnome-browser-before-load-background"
+value = "bg"
+[[firefox.vars]]
+name  = "--gnome-content-page-background"
+value = "bg"
+[[firefox.vars]]
+name  = "--gnome-content-box-background"
+value = "card"
+[[firefox.vars]]
+name  = "--gnome-content-page-color"
+value = "text"
+[[firefox.vars]]
+name  = "--gnome-toolbar-background"
+value = "surface"
+[[firefox.vars]]
+name  = "--gnome-tabstoolbar-background"
+value = "surface"
+[[firefox.vars]]
+name  = "--gnome-findbar-background"
+value = "card"
+[[firefox.vars]]
+name  = "--gnome-toolbar-color"
+value = "text"
+[[firefox.vars]]
+name  = "--gnome-toolbar-icon-fill"
+value = "text"
+[[firefox.vars]]
+name  = "--gnome-toolbar-border-color"
+value = "bg_deep"
+[[firefox.vars]]
+name  = "--gnome-inactive-toolbar-color"
+value = "text_muted"
+[[firefox.vars]]
+name  = "--gnome-inactive-toolbar-background"
+value = "surface"
+[[firefox.vars]]
+name  = "--gnome-inactive-toolbar-border-color"
+value = "bg_deep"
+[[firefox.vars]]
+name  = "--gnome-sidebar-background"
+value = "surface"
+[[firefox.vars]]
+name  = "--gnome-inactive-sidebar-background"
+value = "hover"
+[[firefox.vars]]
+name  = "--gnome-sidebar-border-color"
+value = "border"
+[[firefox.vars]]
+name  = "--gnome-menu-background"
+value = "rgba(31, 31, 31, 0.95)"
+[[firefox.vars]]
+name  = "--gnome-popover-background"
+value = "rgba(31, 31, 31, 0.95)"
+[[firefox.vars]]
+name  = "--gnome-popover-border-color"
+value = "bg_deep"
+[[firefox.vars]]
+name  = "--gnome-headerbar-background"
+value = "surface"
+[[firefox.vars]]
+name  = "--gnome-headerbar-border-color"
+value = "bg_deep"
+[[firefox.vars]]
+name  = "--gnome-inactive-headerbar-background"
+value = "surface"
+[[firefox.vars]]
+name  = "--gnome-inactive-headerbar-border-color"
+value = "border"
+[[firefox.vars]]
+name  = "--gnome-button-background"
+value = "linear-gradient(#1b1b1b, #1b1b1b)"
+[[firefox.vars]]
+name  = "--gnome-button-border-color"
+value = "border"
+[[firefox.vars]]
+name  = "--gnome-button-border-bottom-color"
+value = "border"
+[[firefox.vars]]
+name  = "--gnome-button-hover-background"
+value = "linear-gradient(#212121, #212121)"
+[[firefox.vars]]
+name  = "--gnome-button-active-background"
+value = "linear-gradient(#212121, #212121)"
+[[firefox.vars]]
+name  = "--gnome-button-active-border-color"
+value = "border"
+[[firefox.vars]]
+name  = "--gnome-urlbar-background"
+value = "view"
+[[firefox.vars]]
+name  = "--gnome-urlbar-border-color"
+value = "border"
+[[firefox.vars]]
+name  = "--gnome-urlbar-color"
+value = "text"
+[[firefox.vars]]
+name  = "--gnome-inactive-urlbar-background"
+value = "view"
+[[firefox.vars]]
+name  = "--gnome-inactive-urlbar-border-color"
+value = "border"
+[[firefox.vars]]
+name  = "--gnome-inactive-urlbar-color"
+value = "text_dim"
+[[firefox.vars]]
+name  = "--gnome-focused-urlbar-border-color"
+value = "accent"
+[[firefox.vars]]
+name  = "--gnome-focused-urlbar-highlight-color"
+value = "accent"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-background"
+value = "bg"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-color"
+value = "text_muted"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-hover-background"
+value = "hover"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-hover-color"
+value = "text"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-active-background"
+value = "view"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-active-color"
+value = "text"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-active-border-bottom-color"
+value = "accent"
+[[firefox.vars]]
+name  = "--gnome-tabbar-tab-active-hover-background"
+value = "hover"
+[[firefox.vars]]
+name  = "--gnome-inactive-tabbar-tab-color"
+value = "text_muted"
+[[firefox.vars]]
+name  = "--gnome-inactive-tabbar-tab-active-background"
+value = "view"
+[[firefox.vars]]
+name  = "--theme-primary-color"
+value = "accent"
+[[firefox.vars]]
+name  = "--theme-primary-hover-color"
+value = "accent_hover"
+[[firefox.vars]]
+name  = "--theme-primary-active-color"
+value = "accent_pressed"
+
 # ── GNOME Shell ──────────────────────────────────────────────────────
 # Shell-тема kitty-glass-shell уже в палитре #101010 с янтарём;
 # генератор только проверяет, что она не разъехалась с токенами.

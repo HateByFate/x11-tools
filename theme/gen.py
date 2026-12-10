@@ -218,8 +218,10 @@ class Theme:
         ]
         for item in self.tokens["firefox"]["vars"]:
             value = item["value"].strip()
-            if not value.startswith(("rgba(", "rgb(")):
-                value = self.resolve(value)
+            if value in self.flat:
+                value = self.flat[value]
+            elif "(" not in value and not value.startswith("#"):
+                raise KeyError("неизвестный токен или значение: %s" % value)
             lines.append("  %s: %s !important;" % (item["name"], value))
         lines.append("}")
         return "\n".join(lines) + "\n"

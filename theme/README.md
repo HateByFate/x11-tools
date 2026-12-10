@@ -31,7 +31,7 @@ Firefox и Qt-приложений. GNOME Shell перезапускать не 
 | `~/.config/gtk-3.0/gtk.css` | те же замены (шапка `#17171B` → `#101010`) |
 | `~/.config/qt5ct/colors/Vesper.conf` | схема из 22 ролей `QPalette`; в `qt5ct.conf` — `color_scheme_path` и `custom_palette=true` |
 | `~/.config/qt6ct/colors/Vesper.conf` | то же для Qt6 (`qt6ct` в системе не стоит; файл на будущее) |
-| `<профиль Firefox>/chrome/vesper-palette.css` | переменные chrome (`--toolbar-bgcolor`, `--tab-*`, `--urlbar-*`), подключается `@import` из `customChrome.css` |
+| `<профиль Firefox>/chrome/vesper-palette.css` | переменные chrome (`--toolbar-*`, `--tab-*`, `--urlbar-*`) и переменные темы Monterey (`--gnome-toolbar-background`, `--gnome-tabstoolbar-background`, `--gnome-urlbar-*`, `--gnome-tabbar-tab-*`, `--theme-primary-*`); подключается `@import` из `customChrome.css` |
 
 GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генератор **не
 пишет**: она уже в палитре `#101010` с янтарём. Он только проверяет панель
