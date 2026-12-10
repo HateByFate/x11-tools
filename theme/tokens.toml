@@ -69,7 +69,7 @@ window   = 0.92    # фон окна GTK4 (1.0 — плотно)
 chrome   = 0.92    # шапка, диалоги
 sidebar  = 1.0     # сайдбар
 card     = 1.0     # карточки, кнопки
-menu     = 0.95    # поповеры и меню (ниже 0.92 текст теряет контраст)
+menu     = 0.88    # поповеры и меню (ниже 0.85 текст теряет контраст)
 panel    = 0.72    # панель GNOME Shell
 terminal = 0.94    # kitty background_opacity
 
@@ -96,6 +96,10 @@ slow_ms = 140    # рамки фокуса, звезда, скроллбар
 window_radius = "12px"
 card_radius   = "16px"
 row_radius    = "12px"
+qs_radius       = "20px"   # меню быстрых настроек (Shell)
+qs_padding      = "10px"
+qs_spacing      = "10px"
+qs_toggle_radius = "12px"  # переключатели QS
 
 # ── kitty ────────────────────────────────────────────────────────────
 # Значения — имя токена из [base]/[ansi] или готовый #hex.

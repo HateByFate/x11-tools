@@ -228,6 +228,21 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   к токенам: `rgba(31, 31, 31, 0.95)` и кромка `rgba(255, 199, 153, 0.16)`
   (панель уже была `rgba(bg, 0.72)`); `check_shell` теперь сверяет и их.
   CPU в простое: nautilus 0 %, gnome-shell 0 %.
+- **2026-12-10, X-4 (быстрые настройки):** `just-perfection` — скрыты «Ночной
+  свет», «Режим полёта» и подсветка (`quick-settings-night-light`,
+  `quick-settings-airplane-mode`, `quick-settings-backlight` = false), в QS
+  остались «Проводное», «Режим производительности», «Тёмный стиль».
+  `[alpha].menu` опущен до `0.88`: сквозь поповер видно только размытый фон
+  (`blur-menus` у Blur my Shell работает). Плотность QS переехала в токены —
+  `[metrics].qs_radius 20px`, `qs_padding 10px`, `qs_spacing 10px`,
+  `qs_toggle_radius 12px`; генератор пишет их вместе с фоном поповеров и
+  кромкой в блок `@theme:shell-begin … @theme:shell-end` в конце
+  `gnome-shell.css`, тема перечитывается переключением
+  `org.gnome.shell.extensions.user-theme name` (туда-обратно).
+  **Не работает:** `Alt+F2` → `r` в GNOME 48 — «Команда не найдена»;
+  `systemctl --user restart org.gnome.Shell@x11.service` — «dependency only».
+  Осталось: подпись «Режим производительности» обрезается самой оболочкой —
+  лечится только QST или отказом от переключателя (кандидат в X-3).
 
 **Важно про проверку окна настроек:** в gresource этот `.ui` объявлен
 `compressed="true"`, поэтому `strings /usr/bin/nautilus` его НЕ видит — ни
@@ -453,7 +468,8 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
   `make theme-check`); конфиги kitty/GTK/Qt/Firefox только генерируются.
   В `~/.config/gtk-4.0/gtk.css` секция 4 (переходы) и блок
   `@theme:begin … @theme:end` — сгенерированы; руками правится только
-  геометрия вне блока.
+  геометрия вне блока. В shell-теме генерируется только хвостовой блок
+  `@theme:shell-begin … @theme:shell-end` (поповеры + плотность QS).
 - Рабочий исходник после сборки: `~/.cache/nautilus-custom/nautilus-<версия>`
   (другой каталог — `WORKDIR=… ./nautilus-custom/rebuild.sh`).
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не

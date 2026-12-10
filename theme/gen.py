@@ -70,6 +70,10 @@ CALL_RE = re.compile(r"^([a-zA-Z-]+)\((.*)\)$")
 REGION_BEGIN = "/* @theme:begin"
 REGION_END = "/* @theme:end */"
 
+# Маркеры блока в shell-теме (правится в конце файла, перекрывает тему).
+SHELL_BEGIN = "/* @theme:shell-begin"
+SHELL_END = "/* @theme:shell-end */"
+
 # Производные цвета: прозрачность и кромка. Имена начинаются с theme_,
 # чтобы не пересекаться с палитрой libadwaita из [gtk4.named].
 DERIVED_COLORS = [
@@ -379,6 +383,76 @@ class Theme:
             end += 1
         return text[:start] + self.theme_region() + text[end:]
 
+    def shell_region(self):
+        """Блок в shell-теме: поповеры и плотность QS из токенов.
+
+        Тема Shell не генерируется целиком — это чужой файл. Блок стоит в
+        конце и перекрывает значения темы (одна специфичность, позже = сильнее).
+        """
+        m = self.tokens.get("metrics", {})
+        qs_radius = m.get("qs_radius", "20px")
+        qs_padding = m.get("qs_padding", "10px")
+        qs_spacing = m.get("qs_spacing", "10px")
+        toggle_radius = m.get("qs_toggle_radius", "12px")
+        popup = self.resolve("rgba(popover, alpha.menu)")
+        rim = self.resolve("rgba(rim.color, rim.alpha)")
+        return "\n".join([
+            SHELL_BEGIN + " ──────────────────────────────────────────────",
+            "   Сгенерировано theme/gen.py из theme/tokens.toml — секции [alpha],",
+            "   [rim], [metrics]. Блок стоит в конце файла и перекрывает тему:",
+            "   меняйте токены и делайте `make theme`, здесь не править.",
+            "   ──────────────────────────────────────────────────────────────── */",
+            "",
+            "/* поповеры: фон из [alpha].menu, кромка из [rim] */",
+            ".popup-menu-content {",
+            "\tbackground: %s;" % popup,
+            "\tborder: 1px solid %s;" % rim,
+            "}",
+            "",
+            "/* меню быстрых настроек: плотность из [metrics] */",
+            ".quick-settings {",
+            "\tpadding: %s !important;" % qs_padding,
+            "\tborder-radius: %s !important;" % qs_radius,
+            "}",
+            "",
+            ".quick-settings-grid {",
+            "\tspacing-rows: %s;" % qs_spacing,
+            "\tspacing-columns: %s;" % qs_spacing,
+            "}",
+            "",
+            ".quick-toggle,",
+            ".quick-menu-toggle .quick-toggle,",
+            ".quick-toggle-has-menu .quick-toggle {",
+            "\tborder-radius: %s;" % toggle_radius,
+            "}",
+            "",
+            ".quick-menu-toggle .quick-toggle:ltr,",
+            ".quick-toggle-has-menu .quick-toggle:ltr {",
+            "\tborder-radius: %s 0 0 %s;" % (toggle_radius, toggle_radius),
+            "}",
+            "",
+            ".quick-menu-toggle .quick-toggle:rtl,",
+            ".quick-toggle-has-menu .quick-toggle:rtl {",
+            "\tborder-radius: 0 %s %s 0;" % (toggle_radius, toggle_radius),
+            "}",
+            SHELL_END,
+        ]) + "\n"
+
+    def apply_shell_region(self, text):
+        """Заменить/дописать блок @theme:shell-* в shell-теме."""
+        start = text.find(SHELL_BEGIN)
+        if start < 0:
+            if text and not text.endswith("\n"):
+                text += "\n"
+            return text + "\n" + self.shell_region()
+        end = text.find(SHELL_END, start)
+        if end < 0:
+            raise SystemExit("shell-тема: есть %s без %s" % (SHELL_BEGIN, SHELL_END))
+        end += len(SHELL_END)
+        if text[end:end + 1] == "\n":
+            end += 1
+        return text[:start] + self.shell_region() + text[end:]
+
     def recolor(self, text):
         """Меняет старую сине-серую рампу на нейтральную. Возвращает (текст, замены)."""
         count = 0
@@ -569,6 +643,11 @@ def plan(theme):
     content_old = read(ff_content) if ff_content.exists() else ""
     add(ff_content, theme.firefox_content(content_old),
         "@import vesper-palette.css (new tab и about:*)")
+
+    shell_path = HOME / theme.tokens["shell"]["theme_file"]
+    if shell_path.exists():
+        add(shell_path, theme.apply_shell_region(read(shell_path)),
+            "поповеры и QS из [alpha], [rim], [metrics]")
 
     return changes
 

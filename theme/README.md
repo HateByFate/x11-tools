@@ -18,8 +18,9 @@ make theme-check   # код 0/1: сходятся ли файлы с токен�
 ```
 
 После записи: `nautilus -q`, новые окна kitty (`Ctrl+Shift+T`), перезапуск
-Firefox и Qt-приложений. GNOME Shell перезапускать не нужно — его тема не
-меняется.
+Firefox и Qt-приложений. GNOME Shell перезапускать не нужно — достаточно
+перечитать тему: `gsettings set org.gnome.shell.extensions.user-theme name ''`,
+затем обратно `kitty-glass-shell`.
 
 ## Что генерируется
 
@@ -35,9 +36,13 @@ Firefox и Qt-приложений. GNOME Shell перезапускать не 
 | `<профиль Firefox>/chrome/vesper-palette.css` | переменные chrome (`--toolbar-*`, `--tab-*`, `--urlbar-*`) и переменные темы Monterey (`--gnome-toolbar-background`, `--gnome-tabstoolbar-background`, `--gnome-urlbar-*`, `--gnome-tabbar-tab-*`, `--theme-primary-*`) + цвет холста `about:blank` |
 
 GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генератор **не
-пишет**: она уже в палитре `#101010` с янтарём. Он только проверяет панель
-`rgba(16, 16, 16, 0.72)` и акцент `255, 199, 153`; расхождение печатается
-предупреждением.
+переписывает**, а дописывает в конец `gnome-shell.css` блок
+`@theme:shell-begin … @theme:shell-end`: фон поповеров из `[alpha].menu`,
+кромка из `[rim]`, плотность быстрых настроек из `[metrics]` (`qs_*`).
+Остальную тему он только сверяет — панель с `rgba(bg, alpha.panel)` и акцент
+с `[base].accent`; расхождение печатается предупреждением. После `make theme`
+тему Shell нужно перечитать: переключить
+`org.gnome.shell.extensions.user-theme name` на пустое и обратно.
 
 ## Параметры вида: `[alpha]`, `[rim]`, `[motion]`, `[metrics]`
 
@@ -88,9 +93,12 @@ gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.applicatio
 - **Геометрия Nautilus** (отступы, высоты строк, пилюли) вне блока `@theme:begin`
   остаётся ручной правкой `gtk.css`: генератор её не пересобирает. В блоке
   `@theme:begin` — только прозрачность, кромка и переходы.
-- **GNOME Shell** генератор не пишет: панель и акцент только сверяются с
-  `[alpha].panel` и `accent`. Меню/поповеры Shell правятся в самой теме
-  `kitty-glass-shell`.
+- **GNOME Shell** — только блок `@theme:shell-begin` в конце
+  `gnome-shell.css` (поповеры и плотность QS); остальная тема
+  `kitty-glass-shell` правится руками. Панель и акцент только сверяются.
+- **Подписи переключателей QS** — длинная («Режим производительности»)
+  обрезается самой оболочкой; убрать или укоротить её можно только
+  расширением (QST), а не CSS.
 
 - **Telegram Desktop** (`/mnt/Disk/Telegram`) рисует своей палитрой и не
   читает ни GTK, ни qt5ct. Для него нужен полный `.tdesktop-palette` (в бинаре
