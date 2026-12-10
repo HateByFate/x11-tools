@@ -14,6 +14,15 @@
    <schema path="/org/gnome/nautilus/compression/" id="org.gnome.nautilus.compression" gettext-domain="nautilus">
 --- a/po/ru.po
 +++ b/po/ru.po
+@@ -3552,7 +3552,7 @@
+ #: src/nautilus-mime-actions.c:611
+ #: src/resources/ui/nautilus-files-view-context-menus.ui:226
+ msgid "Mo_ve to Trash"
+-msgstr "_Отправить в корзину"
++msgstr "_Удалить"
+ 
+ #: src/nautilus-mime-actions.c:618
+ #, c-format
 @@ -6703,3 +6703,9 @@
  
  #~ msgid "Reset zoom"
@@ -26,7 +35,7 @@
 +msgstr "Показывать в сайдбаре"
 --- a/src/gtk/nautilusgtkplacessidebar.c
 +++ b/src/gtk/nautilusgtkplacessidebar.c
-@@ -119,6 +119,11 @@
+@@ -119,6 +119,15 @@
  
    GActionGroup *row_actions;
  
@@ -35,10 +44,14 @@
 +     что состав мест (закладки, тома) может меняться. */
 +  GHashTable *place_actions;
 +
++  /* подпись пункта → URI: GtkModelButton не выставляет action-name,
++     поэтому клик по галочке сопоставляем по тексту */
++  GHashTable *place_labels;
++
  #ifdef HAVE_CLOUDPROVIDERS
    CloudProvidersCollector *cloud_manager;
    GList *unready_accounts;
-@@ -355,6 +360,65 @@
+@@ -355,6 +364,65 @@
      }
  }
  
@@ -104,7 +117,7 @@
  static GtkWidget*
  add_place (NautilusGtkPlacesSidebar            *sidebar,
             NautilusGtkPlacesPlaceType           place_type,
-@@ -381,6 +445,9 @@
+@@ -381,6 +449,9 @@
    GtkGesture *gesture;
    char *eject_tooltip;
  
@@ -114,7 +127,7 @@
    check_unmount_and_eject (mount, volume, drive,
                             &show_unmount, &show_eject);
  
-@@ -502,6 +569,25 @@
+@@ -502,6 +573,25 @@
    return g_filename_to_uri (home, NULL, NULL);
  }
  
@@ -140,7 +153,7 @@
  static char *
  get_desktop_directory_uri (void)
  {
-@@ -727,8 +813,9 @@
+@@ -727,8 +817,9 @@
                                        _("Trash"), start_icon, NULL, SCHEME_TRASH ":///",
                                        NULL, NULL, NULL, NULL, 0,
                                        _("Open Trash"));
@@ -152,7 +165,7 @@
        g_object_unref (start_icon);
      }
  
-@@ -1005,7 +1092,9 @@
+@@ -1005,7 +1096,9 @@
                         nautilus_bookmark_get_name (l->data),
                         NULL,
                         NULL, mount_uri, NULL, NULL, NULL, NULL, index, tooltip);
@@ -163,7 +176,7 @@
        index++;
  
        g_free (tooltip);
-@@ -2685,6 +2774,22 @@
+@@ -2685,6 +2778,22 @@
  
  }
  
@@ -186,7 +199,7 @@
  static GActionEntry entries[] = {
    { .name = "open", .activate = open_shortcut_cb, .parameter_type = "i"},
    { .name = "open-other", .activate = open_shortcut_cb, .parameter_type = "i"},
-@@ -2698,6 +2803,7 @@
+@@ -2698,6 +2807,7 @@
    { .name = "stop", .activate = stop_shortcut_cb},
    { .name = "properties", .activate = properties_cb},
    { .name = "empty-trash", .activate = empty_trash_cb},
@@ -194,7 +207,7 @@
    { .name = "format", .activate = format_cb},
  };
  
-@@ -2799,13 +2905,164 @@
+@@ -2799,18 +2909,280 @@
  }
  #endif
  
@@ -238,6 +251,9 @@
 +  g_list_free (names);
 +
 +  g_hash_table_remove_all (sidebar->place_actions);
++
++  if (sidebar->place_labels != NULL)
++    g_hash_table_remove_all (sidebar->place_labels);
 +}
 +
 +static void
@@ -268,6 +284,8 @@
 +
 +  g_hash_table_insert (sidebar->place_actions,
 +                       g_strdup (action_name), g_strdup (uri));
++  g_hash_table_insert (sidebar->place_labels,
++                       g_strdup (label), g_strdup (uri));
 +  g_hash_table_add (listed, g_strdup (uri));
 +
 +  item = g_menu_item_new (label, full_name);
@@ -349,6 +367,111 @@
 +  return menu;
 +}
 +
++/* GtkModelButton на любой клик делает gtk_popover_popdown(), поэтому галочка
++   закрывала бы меню. Перехватываем нажатие на пункт row.show-place-* в
++   capture-фазе (раньше GtkModelButton), сами меняем состояние действия и не
++   пропускаем событие к кнопке: меню остаётся открытым, галочек можно
++   наставить подряд. */
++static gboolean
++place_uri_from_button (NautilusGtkPlacesSidebar *sidebar,
++                       GtkWidget                *w,
++                       char                    **uri_out)
++{
++  const char *name;
++  const char *uri = NULL;
++  g_autofree char *text = NULL;
++
++  name = gtk_actionable_get_action_name (GTK_ACTIONABLE (w));
++  if (name != NULL && g_str_has_prefix (name, "row."))
++    uri = g_hash_table_lookup (sidebar->place_actions, name + strlen ("row."));
++
++  if (uri == NULL)
++    {
++      g_object_get (w, "text", &text, NULL);
++      uri = text != NULL
++            ? g_hash_table_lookup (sidebar->place_labels, text)
++            : NULL;
++    }
++
++  *uri_out = g_strdup (uri);
++  return uri != NULL;
++}
++
++static GtkWidget *
++find_place_button (NautilusGtkPlacesSidebar *sidebar,
++                   GtkWidget                *popover,
++                   double                    x,
++                   double                    y,
++                   char                    **uri_out)
++{
++  GtkWidget *picked;
++  GtkRoot *root;
++  GtkWidget *focus;
++  GtkWidget *candidates[2];
++  int i;
++
++  *uri_out = NULL;
++
++  picked = gtk_widget_pick (popover, x, y, GTK_PICK_DEFAULT);
++  root = gtk_widget_get_root (popover);
++  focus = root != NULL ? gtk_root_get_focus (root) : NULL;
++  candidates[0] = picked;
++  candidates[1] = focus;
++
++  for (i = 0; i < 2; i++)
++    {
++      for (GtkWidget *w = candidates[i]; w != NULL; w = gtk_widget_get_parent (w))
++        {
++          if (g_strcmp0 (g_type_name (G_OBJECT_TYPE (w)), "GtkModelButton") != 0)
++            continue;
++
++          if (place_uri_from_button (sidebar, w, uri_out))
++            return w;
++          break;
++        }
++    }
++
++  return NULL;
++}
++
++static void
++popover_place_press_cb (GtkGestureClick          *gesture,
++                        int                       n_press,
++                        double                    x,
++                        double                    y,
++                        NautilusGtkPlacesSidebar *sidebar)
++{
++  GtkWidget *popover = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
++  g_autofree char *uri = NULL;
++  GtkWidget *button = find_place_button (sidebar, popover, x, y, &uri);
++
++  if (button != NULL)
++    gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
++}
++
++static void
++popover_place_click_cb (GtkGestureClick          *gesture,
++                        int                       n_press,
++                        double                    x,
++                        double                    y,
++                        NautilusGtkPlacesSidebar *sidebar)
++{
++  GtkWidget *popover = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
++  g_autofree char *uri = NULL;
++  GtkWidget *button = find_place_button (sidebar, popover, x, y, &uri);
++  gboolean was_hidden;
++
++  if (button == NULL || uri == NULL)
++    return;
++
++  gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
++
++  was_hidden = place_is_hidden (uri);
++  set_place_hidden (uri, !was_hidden);
++  g_object_set (button, "active", was_hidden, NULL);
++  update_places (sidebar);
++}
++
  /* Constructs the popover for the sidebar row if needed */
  static void
  create_row_popover (NautilusGtkPlacesSidebar *sidebar,
@@ -360,7 +483,13 @@
    GMenuItem *item;
    GMount *mount;
    GVolume *volume;
-@@ -2907,6 +3164,27 @@
+   GDrive *drive;
+   GAction *action;
++  GtkGesture *gesture;
+   gboolean show_unmount, show_eject;
+   gboolean show_stop;
+   g_autofree gchar *uri = NULL;
+@@ -2907,6 +3279,27 @@
    g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
    g_object_unref (section);
  
@@ -388,17 +517,76 @@
    if (is_trash) {
      section = g_menu_new ();
      item = g_menu_item_new (_("_Empty Trash…"), "row.empty-trash");
-@@ -3446,6 +3724,9 @@
+@@ -3006,6 +3399,18 @@
+ 
+   sidebar->popover = gtk_popover_menu_new_from_model (G_MENU_MODEL (menu));
+   g_object_unref (menu);
++
++  /* клик по галочке не закрывает меню (см. popover_place_click_cb) */
++  gesture = gtk_gesture_click_new ();
++  gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (gesture), GDK_BUTTON_PRIMARY);
++  g_signal_connect (gesture, "pressed",
++                    G_CALLBACK (popover_place_press_cb), sidebar);
++  g_signal_connect (gesture, "released",
++                    G_CALLBACK (popover_place_click_cb), sidebar);
++  gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (gesture),
++                                              GTK_PHASE_CAPTURE);
++  gtk_widget_add_controller (sidebar->popover, GTK_EVENT_CONTROLLER (gesture));
++
+   gtk_widget_set_parent (sidebar->popover, GTK_WIDGET (sidebar));
+   gtk_widget_set_halign (sidebar->popover, GTK_ALIGN_START);
+   gtk_popover_set_has_arrow (GTK_POPOVER (sidebar->popover), FALSE);
+@@ -3015,6 +3420,28 @@
+ }
+ 
+ static void
++set_context_row (NautilusGtkPlacesSidebar *sidebar,
++                 NautilusGtkSidebarRow    *row)
++{
++  if (sidebar->context_row == row)
++    return;
++
++  if (sidebar->context_row != NULL)
++    {
++      g_object_remove_weak_pointer (G_OBJECT (sidebar->context_row),
++                                    (gpointer *) &sidebar->context_row);
++      sidebar->context_row = NULL;
++    }
++
++  if (row != NULL)
++    {
++      sidebar->context_row = row;
++      g_object_add_weak_pointer (G_OBJECT (row),
++                                 (gpointer *) &sidebar->context_row);
++    }
++}
++
++static void
+ show_row_popover (NautilusGtkSidebarRow *row,
+                   double x,
+                   double y)
+@@ -3026,7 +3453,7 @@
+ 
+   g_clear_pointer (&sidebar->popover, gtk_widget_unparent);
+ 
+-  sidebar->context_row = row;
++  set_context_row (sidebar, row);
+   create_row_popover (sidebar, row);
+ 
+   if ((x == -1 && y == -1) ||
+@@ -3446,6 +3873,11 @@
  
    sidebar->open_flags = NAUTILUS_OPEN_FLAG_NORMAL;
  
 +  sidebar->place_actions = g_hash_table_new_full (g_str_hash, g_str_equal,
 +                                                  g_free, g_free);
++  sidebar->place_labels = g_hash_table_new_full (g_str_hash, g_str_equal,
++                                                 g_free, g_free);
 +
    NautilusApplication *app = NAUTILUS_APPLICATION (g_application_get_default ());
    sidebar->bookmark_list = nautilus_application_get_bookmarks (app);
    g_signal_connect_object (sidebar->bookmark_list, "changed",
-@@ -3537,6 +3818,10 @@
+@@ -3537,6 +3969,10 @@
  
    sidebar->show_trash = TRUE;
  
@@ -409,7 +597,21 @@
    /* populate the sidebar */
    update_places (sidebar);
  
-@@ -3639,6 +3924,10 @@
+@@ -3621,6 +4057,13 @@
+   g_clear_object (&sidebar->window_slot);
+   g_clear_object (&sidebar->slot_signal_group);
+ 
++  if (sidebar->context_row != NULL)
++    {
++      g_object_remove_weak_pointer (G_OBJECT (sidebar->context_row),
++                                    (gpointer *) &sidebar->context_row);
++      sidebar->context_row = NULL;
++    }
++
+   g_clear_pointer (&sidebar->popover, gtk_widget_unparent);
+ 
+   if (sidebar->rename_popover)
+@@ -3639,6 +4082,10 @@
        sidebar->trash_row = NULL;
      }
  
@@ -420,10 +622,11 @@
    if (sidebar->volume_monitor != NULL)
      {
        g_signal_handlers_disconnect_by_func (sidebar->volume_monitor,
-@@ -3695,6 +3984,7 @@
+@@ -3695,6 +4142,8 @@
  {
    NautilusGtkPlacesSidebar *sidebar = NAUTILUS_GTK_PLACES_SIDEBAR (object);
  
++  g_clear_pointer (&sidebar->place_labels, g_hash_table_unref);
 +  g_clear_pointer (&sidebar->place_actions, g_hash_table_unref);
    g_clear_object (&sidebar->row_actions);
  
