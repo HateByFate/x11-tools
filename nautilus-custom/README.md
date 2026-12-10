@@ -54,6 +54,10 @@ make hold-nautilus         # apt-mark hold — иначе apt upgrade вернё
 make unhold-nautilus       # снять hold (например, перед обновлением)
 ```
 
+`dpkg -i` сбрасывает у пакетов признак `hold`, поэтому `rebuild.sh install`
+сразу выставляет его заново. Если `.deb` ставится вручную — не забыть
+`make hold-nautilus`.
+
 `check.sh` проверяет бинарник (`show-place-`, `nautilus_menu_icons_install`,
 отсутствие `view.send-email`), перевод в `nautilus.mo` и совпадение версии
 установленного пакета с `BUILT` — файлом, который `rebuild.sh` обновляет при

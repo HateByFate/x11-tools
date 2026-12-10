@@ -69,18 +69,19 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 
 ## Состояние на 2026-12-10 (проверено)
 
-- `nautilus 48.3-2` и `nautilus-data 48.3-2` — **наша сборка уже установлена**:
-  `make check-nautilus` проходит (5/5), `hidden-places` содержит 7 URI
-  (`starred`, `Videos`, `Music`, `Pictures`, `x-network-view`, `Documents`, `recent`).
+- Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
+  **48.3-2+our1** — наша сборка (2026-12-10). `make check-nautilus` проходит 6/6,
+  `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`, `Pictures`,
+  `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0` остаётся
+  `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
   `libadwaita-1-dev` стоят — сборка возможна без доустановки.
 - `apt-mark showhold` — **выставлен**: `nautilus`, `nautilus-data`,
   `libnautilus-extension4`. `apt upgrade` больше не вернёт стоковый Nautilus;
   обновления безопасности ставить вручную (`make unhold-nautilus` → сборка → `hold`).
-- Версия установленного пакета пока `48.3-2`: хвост `+our1` появится только после
-  следующей сборки. `rebuild.sh` дописывает его сам.
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
-  перезагрузкой). Сейчас он пуст — первая сборка потянет `apt source` и ~10–20 мин.
+  перезагрузкой). Там лежат исходник 48.3, патченный до `+our1`, и `.deb`;
+  пересборка занимает ~10 мин без `apt source`.
 - Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
 
 ## Что уже закрыто (2026-12-10)
@@ -95,6 +96,7 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 | `dpkg -i` по маске мог поставить старый .deb | ставится ровно `nautilus_${ver}` и `nautilus-data_${ver}` |
 | не видно, против чего собрано | `nautilus-custom/BUILT` (версия + дата), пишется при сборке |
 | `apt upgrade` сносил сборку | `make hold-nautilus` — пакет зафиксирован |
+| `dpkg -i` сбрасывал `hold` (селект снова `install`) | `rebuild.sh install` возвращает hold сразу после установки |
 | на чистом дереве `05-po-ru-labels.patch` падал: тот же хунк уже был внутри `01-places-hide.patch` | дубликат убран из places-hide, 05 применяется отдельно (проверено на чистом дереве) |
 
 ## Критика: что осталось
@@ -102,6 +104,8 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 1. **Обновления безопасности — вручную.** Пакет зафиксирован, значит security-обновление
    Nautilus само не придёт: надо периодически смотреть `apt list --upgradable` и
    Debian security tracker, снимать hold, пересобирать на новой версии и ставить снова.
+   `hold` после `dpkg -i` сбрасывается — `rebuild.sh install` ставит его обратно сам,
+   при ручной установке `.deb` не забыть `make hold-nautilus`.
 2. **Мёртвый груз:** `nautilus-labels/`, `nautilus-menu/` правили бинарник и `.mo`
    на стоковом Nautilus; для объединённой сборки не нужны, но занимают место в
    документации и Makefile. Удалять только по решению пользователя.

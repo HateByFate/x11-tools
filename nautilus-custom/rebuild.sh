@@ -97,5 +97,8 @@ if [ "${1:-}" = "install" ]; then
         "$WORK/nautilus_${ver}_amd64.deb" \
         "$WORK/nautilus-data_${ver}_all.deb" \
         "$WORK/libnautilus-extension4_${ver}_amd64.deb"
+    # dpkg -i сбрасывает «hold» у устанавливаемых пакетов — возвращаем сразу,
+    # иначе следующий apt upgrade тихо поставит стоковый Nautilus.
+    sudo apt-mark hold nautilus nautilus-data libnautilus-extension4
     nautilus -q || true
 fi
