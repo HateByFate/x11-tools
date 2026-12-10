@@ -20,18 +20,29 @@
 
 ```sh
 make install-qs     # копирует каталог в ~/.local/share/gnome-shell/extensions
-make check-qs       # 6 проверок: файлы, enabled, shell-version, журнал
+make check-qs       # проверки: файлы, enabled, shell-version, журнал
 make uninstall-qs   # откат
 ```
 
 Каталог расширения: `~/.local/share/gnome-shell/extensions/qs-control-center@hatebyfate`.
 
-После правки `extension.js`:
+**Первая установка** (новый uuid) требует перезахода в сессию: GNOME 48
+сканирует каталог расширений только при старте Shell, `Alt+F2 r` в 48 нет, а
+`gnome-shell --replace` в systemd-сессии роняет юнит Shell — срабатывает
+`org.gnome.Shell-disable-extensions.service`, который выключает **все**
+пользовательские расширения (`disable-user-extensions=true`) и показывает
+аварийный экран. Не пользоваться.
+
+Дальше правки `app.js` / `layout.js` применяются без перезахода:
 
 ```sh
 gnome-extensions disable qs-control-center@hatebyfate
 gnome-extensions enable  qs-control-center@hatebyfate
 ```
+
+`extension.js` — тонкий загрузчик: он импортирует `app.js?v=<время>`, потому
+что GJS кэширует ESM-модули на процесс и обычный disable/enable запускал бы
+старый код. Меняется только загрузчик (редко) — тогда нужен перезаход.
 
 `stylesheet.css` перечитывается вместе с расширением; стили общей темы
 (янтарь, стекло, кружки значков) приходят из `kitty-glass-shell` и здесь
@@ -42,7 +53,7 @@ gnome-extensions enable  qs-control-center@hatebyfate
 | Этап | Что | Состояние |
 | --- | --- | --- |
 | A | скелет: `metadata.json`, `extension.js`, `stylesheet.css`, цели `make install-qs/check-qs/uninstall-qs` | сделано |
-| B | свой layout manager с `row-span`, раскладка плиток, круглые icon-only кнопки | дальше |
+| B | свой layout manager с `row-span` (`layout.js`), раскладка по видам плиток (`app.js`), загрузчик с cache-busting | сделано, ждёт визуальной проверки |
 | C | медиа-тайл (MPRIS), «Не беспокоить», пилюля «Настройки» | — |
 
 ## Проверка вручную

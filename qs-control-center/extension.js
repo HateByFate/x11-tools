@@ -1,40 +1,31 @@
 // Quick Settings Control Center — быстрые настройки GNOME Shell 48 в духе
-// Control Center: собственный layout с row-span (высокий медиа-тайл),
-// круглые icon-only кнопки, плитки-карточки.
+// Control Center: свой layout с row-span (высокий медиа-тайл), круглые
+// icon-only кнопки, плитки-карточки.
 //
-// Этап A: скелет. Расширение только помечает сетку QS классом, чтобы было
-// видно, что стили и код поднялись. Раскладка и медиа-тайл — следующие этапы.
+// Этот файл — только загрузчик. Вся логика в app.js (и layout.js); они
+// импортируются с меткой времени в URL: GJS кэширует ESM-модули на процесс,
+// и без этого `gnome-extensions disable/enable` запускал бы старый код
+// (проверено). Правка app.js/layout.js подхватывается переключением
+// расширения, без перезапуска Shell; загрузчик меняется только при
+// перезаходе в сессию.
 //
-// Файлы Shell (GPL) не копируются: используется публичный API
-// St/Clutter/Gio и `resource:///org/gnome/shell/ui/…`.
-
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+// Код GNOME Shell (GPL) не копируется: только публичный API St/Clutter/Gio
+// и экспортируемые классы resource:///org/gnome/shell/ui/quickSettings.js.
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const LOG_PREFIX = 'qs-control-center';
-
 export default class QsControlCenterExtension extends Extension {
-    enable() {
-        // Меню быстрых настроек создаётся вместе с панелью, так что к моменту
-        // enable() оно уже есть. Если нет — расширение тихо ждёт следующей
-        // активации: ломать панель нечем.
-        this._menu = Main.panel.statusArea.quickSettings?.menu ?? null;
-        this._grid = this._menu?._grid ?? null;
+    async enable() {
+        const stamp = String(Date.now());
+        globalThis.__qsCcStamp = stamp;
 
-        if (!this._grid) {
-            console.warn(`${LOG_PREFIX}: сетка QS не найдена, ничего не делаю`);
-            return;
-        }
-
-        this._grid.add_style_class_name('cc-grid');
-        console.log(`${LOG_PREFIX}: enabled`);
+        const {App} = await import(`./app.js?v=${stamp}`);
+        this._app = new App(this);
+        await this._app.enable();
     }
 
     disable() {
-        this._grid?.remove_style_class_name('cc-grid');
-        this._grid = null;
-        this._menu = null;
-        console.log(`${LOG_PREFIX}: disabled`);
+        this._app?.disable();
+        this._app = null;
     }
 }

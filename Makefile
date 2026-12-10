@@ -190,8 +190,8 @@ QS_EXT := $(HOME)/.local/share/gnome-shell/extensions/qs-control-center@hatebyfa
 
 install-qs:
 	@mkdir -p $(QS_EXT)
-	cp qs-control-center/metadata.json qs-control-center/extension.js \
-	   qs-control-center/stylesheet.css $(QS_EXT)/
+	cp qs-control-center/metadata.json qs-control-center/*.js \
+	   qs-control-center/*.css $(QS_EXT)/
 	-gnome-extensions enable qs-control-center@hatebyfate
 	@echo "расширение: $(QS_EXT)"
 	@echo "откат: gnome-extensions disable qs-control-center@hatebyfate"
