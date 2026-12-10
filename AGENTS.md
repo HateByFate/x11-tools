@@ -202,6 +202,23 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   Правило глобальное для GTK4 (тема общая), GTK3/Firefox не трогает. В покое
   скроллбар скрыт — это штатный overlay-режим GTK, CSS его не удерживает.
 
+- **2026-12-10, X-5 шаг 1 (управляемая тема):** в `theme/tokens.toml` появились
+  секции `[alpha]` (window/chrome/sidebar/card/menu/panel/terminal), `[rim]`
+  (контурный свет), `[motion]` (fast/base/slow, ease, enabled) и `[metrics]`.
+  `gen.py` понимает выражения `rgba(bg, alpha.window)`, `rgba(accent, 0.14)` и
+  `gradient:card`; при alpha = 1.0 `rgba` сводится к `#hex`, поэтому плотный вид
+  не изменился. В `~/.config/gtk-4.0/gtk.css` есть генерируемый блок
+  `@theme:begin … @theme:end`: производные `@define-color theme_*`, фон окна
+  из `[alpha].window`, 1px-кромка `popover > contents` из `[rim]`, и **вся
+  секция 4 (переходы) теперь генерируется из `[motion]`** — ручная секция
+  удалена, правки переходов только через токены. kitty `background_opacity`
+  переехал из `kitty.conf` в `theme.conf` (`[alpha].terminal`); панель и акцент
+  Shell больше не строки в токенах, а вычисляются из `[alpha].panel` и `accent`.
+  Стекло включается одним числом: `[alpha].window = 0.92` (blur в Blur my Shell
+  → Applications уже включён). Проверено: `make theme-check` = 0, генератор
+  идемпотентен, Nautilus стартует без ошибок CSS (только давнее
+  `AdwTabBar … min height -3`).
+
 **Важно про проверку окна настроек:** в gresource этот `.ui` объявлен
 `compressed="true"`, поэтому `strings /usr/bin/nautilus` его НЕ видит — ни
 `settings-card`, ни `transition-type`. Смотреть так:
@@ -424,6 +441,9 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
   файлов-карточек в репозитории нет, план — раздел «GNOME-окружение» выше.
 - Тема окружения — `theme/tokens.toml` + `theme/gen.py` (`make theme`,
   `make theme-check`); конфиги kitty/GTK/Qt/Firefox только генерируются.
+  В `~/.config/gtk-4.0/gtk.css` секция 4 (переходы) и блок
+  `@theme:begin … @theme:end` — сгенерированы; руками правится только
+  геометрия вне блока.
 - Рабочий исходник после сборки: `~/.cache/nautilus-custom/nautilus-<версия>`
   (другой каталог — `WORKDIR=… ./nautilus-custom/rebuild.sh`).
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не
@@ -445,6 +465,8 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
   `dpkg-buildpackage`, `dpkg -i`, `apt-mark hold`, `nautilus -q`.
 - Не удалять `debian/` и не пересоздавать дерево молча: в нём debian-патчи.
 - Коммиты — по одной теме, русским сообщением, как в `git log`.
+- Правки вида — через `theme/tokens.toml`, не через `gtk.css` внутри блока
+  `@theme:begin` и секции 4: `make theme` их перезапишет.
 - Не трогать `midmove`/`headbat` без прямой просьбы: они работают и не связаны с Nautilus.
 - Всё, что требует Wayland, здесь не работает: сессия X11, но проектировать X11-only
   фичи не надо — Nautilus-патчи в коде GTK и от X11 не зависят.

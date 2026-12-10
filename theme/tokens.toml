@@ -60,6 +60,43 @@ yellow        = "#ffc799"
 "14" = "#99ffe4"
 "15" = "#ffffff"
 
+# ── Прозрачность («стекло») ──────────────────────────────────────────
+# 1.0 — плотно, меньше — полупрозрачно. Под окном нужен blur (Blur my
+# Shell → Applications), иначе видны обои и чужие окна. Текст, списки
+# файлов и поля ввода остаются на плотной подложке: ниже 0.85 не опускать.
+[alpha]
+window   = 1.0     # фон окна GTK4 (0.92 — «стекло»)
+chrome   = 1.0     # шапка, диалоги
+sidebar  = 1.0     # сайдбар
+card     = 1.0     # карточки, кнопки
+menu     = 0.95    # поповеры и меню (ниже 0.92 текст теряет контраст)
+panel    = 0.72    # панель GNOME Shell
+terminal = 1.0     # kitty background_opacity
+
+# ── Контурный свет («кромка») ────────────────────────────────────────
+# 1px-обводка цветом accent: светлая кромка у стеклянных поверхностей.
+[rim]
+color = "accent"
+alpha = 0.16
+width = "1px"
+
+# ── Анимации ─────────────────────────────────────────────────────────
+# Только `transition` — анимация от события к событию (наведение, выбор).
+# Бесконечные @keyframes запрещены: держат frame clock GTK и дают ~3 % CPU
+# в простое (см. историю «лавы» в AGENTS.md).
+[motion]
+enabled = true
+ease    = "ease-out"
+fast_ms = 100    # hover строк файлов, сетка иконок
+base_ms = 120    # сайдбар, крошки, кнопки шапки
+slow_ms = 140    # рамки фокуса, звезда, скроллбар
+
+# ── Метрики ──────────────────────────────────────────────────────────
+[metrics]
+window_radius = "12px"
+card_radius   = "16px"
+row_radius    = "12px"
+
 # ── kitty ────────────────────────────────────────────────────────────
 # Значения — имя токена из [base]/[ansi] или готовый #hex.
 [kitty]
@@ -78,19 +115,21 @@ tab_bar_background      = "bg_deep"
 
 # ── GTK4: именованные цвета libadwaita ───────────────────────────────
 [gtk4.named]
-window_bg_color          = "bg"
+# Поверхности берут альфу из [alpha]: при 1.0 значение сводится к #hex,
+# поэтому плотный вид остаётся прежним, а «стекло» включается одним числом.
+window_bg_color          = "rgba(bg, alpha.window)"
 window_fg_color          = "text"
 view_bg_color            = "view"
 view_fg_color            = "text"
-headerbar_bg_color       = "surface"
+headerbar_bg_color       = "rgba(surface, alpha.chrome)"
 headerbar_fg_color       = "text"
 headerbar_backdrop_color = "bg"
-card_bg_color            = "card"
+card_bg_color            = "rgba(card, alpha.card)"
 card_fg_color            = "text"
-dialog_bg_color          = "surface"
-popover_bg_color         = "popover"
+dialog_bg_color          = "rgba(surface, alpha.chrome)"
+popover_bg_color         = "rgba(popover, alpha.menu)"
 popover_fg_color         = "text"
-sidebar_bg_color         = "sidebar"
+sidebar_bg_color         = "rgba(sidebar, alpha.sidebar)"
 accent_color             = "accent"
 accent_bg_color          = "accent"
 accent_fg_color          = "accent_fg"
@@ -174,10 +213,10 @@ name  = "--toolbarbutton-icon-fill"
 value = "text"
 [[firefox.vars]]
 name  = "--toolbarbutton-hover-background"
-value = "rgba(255, 199, 153, 0.14)"
+value = "rgba(accent, 0.14)"
 [[firefox.vars]]
 name  = "--toolbarbutton-active-background"
-value = "rgba(255, 199, 153, 0.24)"
+value = "rgba(accent, 0.24)"
 [[firefox.vars]]
 name  = "--tab-selected-bgcolor"
 value = "view"
@@ -276,10 +315,10 @@ name  = "--gnome-sidebar-border-color"
 value = "border"
 [[firefox.vars]]
 name  = "--gnome-menu-background"
-value = "rgba(31, 31, 31, 0.95)"
+value = "rgba(popover, alpha.menu)"
 [[firefox.vars]]
 name  = "--gnome-popover-background"
-value = "rgba(31, 31, 31, 0.95)"
+value = "rgba(popover, alpha.menu)"
 [[firefox.vars]]
 name  = "--gnome-popover-border-color"
 value = "bg_deep"
@@ -297,7 +336,7 @@ name  = "--gnome-inactive-headerbar-border-color"
 value = "border"
 [[firefox.vars]]
 name  = "--gnome-button-background"
-value = "linear-gradient(#1b1b1b, #1b1b1b)"
+value = "gradient:card"
 [[firefox.vars]]
 name  = "--gnome-button-border-color"
 value = "border"
@@ -306,10 +345,10 @@ name  = "--gnome-button-border-bottom-color"
 value = "border"
 [[firefox.vars]]
 name  = "--gnome-button-hover-background"
-value = "linear-gradient(#212121, #212121)"
+value = "gradient:hover"
 [[firefox.vars]]
 name  = "--gnome-button-active-background"
-value = "linear-gradient(#212121, #212121)"
+value = "gradient:hover"
 [[firefox.vars]]
 name  = "--gnome-button-active-border-color"
 value = "border"
@@ -378,9 +417,8 @@ name  = "--theme-primary-active-color"
 value = "accent_pressed"
 
 # ── GNOME Shell ──────────────────────────────────────────────────────
-# Shell-тема kitty-glass-shell уже в палитре #101010 с янтарём;
-# генератор только проверяет, что она не разъехалась с токенами.
+# Shell-тема kitty-glass-shell уже в палитре #101010 с янтарём.
+# Генератор её не пишет: он сверяет панель с rgba(bg, alpha.panel) и
+# акцент с [base].accent, чтобы тема не разъехалась с токенами.
 [shell]
 theme_file = ".local/share/themes/kitty-glass-shell/gnome-shell/gnome-shell.css"
-panel_rgba = "rgba(16, 16, 16, 0.72)"
-accent_rgb = "255, 199, 153"

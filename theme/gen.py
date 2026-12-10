@@ -3,8 +3,10 @@
 """Единый источник цветов темы -> конфиги kitty, GTK, Qt и Firefox.
 
 Читает theme/tokens.toml и приводит к нему:
-  ~/.config/kitty/theme.conf          (+ include в kitty.conf)
-  ~/.config/gtk-4.0/gtk.css           (@define-color + старая сине-серая рампа)
+  ~/.config/kitty/theme.conf          (+ include в kitty.conf, opacity)
+  ~/.config/gtk-4.0/gtk.css           (@define-color, старая сине-серая рампа,
+                                       блок @theme:begin: прозрачность, контурный
+                                       свет и переходы из [alpha]/[rim]/[motion])
   ~/.config/gtk-4.0/fluent-dark.css   (перекраска рампы)
   ~/.config/gtk-3.0/gtk.css           (перекраска рампы)
   ~/.config/qt5ct/colors/Vesper.conf  (+ color_scheme_path в qt5ct.conf)
@@ -61,11 +63,28 @@ DEFINE_RE = re.compile(
     r"^(@define-color\s+)([A-Za-z0-9_\-]+)(\s+)([^;\n]+)(;)", re.MULTILINE
 )
 HEX_RE = re.compile(r"#([0-9a-fA-F]{6})\b")
+HEX6_RE = re.compile(r"^#([0-9a-fA-F]{6})$")
+CALL_RE = re.compile(r"^([a-zA-Z-]+)\((.*)\)$")
+
+# Маркеры генерируемого блока в ~/.config/gtk-4.0/gtk.css.
+REGION_BEGIN = "/* @theme:begin"
+REGION_END = "/* @theme:end */"
+
+# Производные цвета: прозрачность и кромка. Имена начинаются с theme_,
+# чтобы не пересекаться с палитрой libadwaita из [gtk4.named].
+DERIVED_COLORS = [
+    ("theme_window_bg", "rgba(bg, alpha.window)"),
+    ("theme_chrome_bg", "rgba(surface, alpha.chrome)"),
+    ("theme_sidebar_bg", "rgba(sidebar, alpha.sidebar)"),
+    ("theme_card_bg", "rgba(card, alpha.card)"),
+    ("theme_menu_bg", "rgba(popover, alpha.menu)"),
+    ("theme_rim", "rgba(rim.color, rim.alpha)"),
+]
 
 # Ключи kitty, которые теперь живут в theme.conf.
 KITTY_COLOR_KEYS = {
     "background", "foreground", "selection_background", "selection_foreground",
-    "cursor", "cursor_text_color", "url_color",
+    "cursor", "cursor_text_color", "url_color", "background_opacity",
     "active_tab_background", "active_tab_foreground",
     "inactive_tab_background", "inactive_tab_foreground", "tab_bar_background",
 } | {"color%d" % i for i in range(16)}
@@ -92,19 +111,79 @@ def flatten(tokens):
     return {k: v.lower() for k, v in flat.items()}
 
 
+def fmt_alpha(value):
+    """0.95 -> '0.95', 0.5 -> '0.5', 1.0 -> '1'."""
+    text = ("%.3f" % float(value)).rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def fmt_number(value):
+    """100 -> '100', 100.0 -> '100'."""
+    return ("%g" % float(value))
+
+
 class Theme:
     def __init__(self, tokens):
         self.tokens = tokens
         self.flat = flatten(tokens)
         self.legacy = {k.lower(): v.lower() for k, v in tokens["gtk"]["legacy"].items()}
 
+    def alpha(self, value):
+        """Прозрачность: число, имя из [alpha] или rim.alpha / alpha.window."""
+        value = str(value).strip()
+        try:
+            return float(value)
+        except ValueError:
+            pass
+        if "." in value:
+            ns, key = value.split(".", 1)
+            table = self.tokens.get(ns)
+            if not isinstance(table, dict) or key not in table:
+                raise KeyError("неизвестная прозрачность: %s" % value)
+            return float(table[key])
+        if value in self.tokens.get("alpha", {}):
+            return float(self.tokens["alpha"][value])
+        raise KeyError("неизвестная прозрачность: %s" % value)
+
+    @staticmethod
+    def rgba(color, alpha):
+        """#hex + alpha -> '#hex' (при 1.0) или 'rgba(r, g, b, a)'."""
+        if not color.startswith("#") or len(color) != 7:
+            raise KeyError("rgba(): первый аргумент должен быть цветом, дано %s" % color)
+        r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+        if alpha >= 1.0:
+            return "#%02x%02x%02x" % (r, g, b)
+        return "rgba(%d, %d, %d, %s)" % (r, g, b, fmt_alpha(alpha))
+
+    def call(self, fn, args):
+        """rgba(token, alpha) и rgba(r, g, b, a) — только эти вызовы."""
+        args = [a.strip() for a in args.split(",")]
+        if fn not in ("rgba", "rgb"):
+            raise KeyError("генератор не умеет %s()" % fn)
+        if len(args) == 2:
+            return self.rgba(self.resolve(args[0]), self.alpha(args[1]))
+        if len(args) == 4:
+            rgb = "#%02x%02x%02x" % tuple(
+                max(0, min(255, int(round(float(a))))) for a in args[:3]
+            )
+            return self.rgba(rgb, self.alpha(args[3]))
+        raise KeyError("rgba(): нужно 2 или 4 аргумента, дано %d" % len(args))
+
     def resolve(self, value):
-        """Имя токена -> #hex, готовый цвет возвращается как есть."""
-        value = value.strip()
-        if value.startswith("#"):
+        """Имя токена, #hex или вызов rgba(...) -> готовое значение CSS."""
+        value = str(value).strip()
+        if HEX6_RE.match(value):
             return value.lower()
+        call = CALL_RE.match(value)
+        if call:
+            return self.call(call.group(1).lower(), call.group(2))
         if value in self.flat:
             return self.flat[value]
+        if "." in value:
+            ns, key = value.split(".", 1)
+            table = self.tokens.get(ns)
+            if isinstance(table, dict) and key in table:
+                return self.resolve(str(table[key]))
         raise KeyError("неизвестный токен: %s" % value)
 
     def hex6(self, value):
@@ -124,6 +203,8 @@ class Theme:
         out.append("")
         for i in range(16):
             out.append("%-7s %s" % ("color%d" % i, self.flat["ansi.%d" % i]))
+        out.append("")
+        out.append("%-22s %s" % ("background_opacity", fmt_alpha(self.alpha("terminal"))))
         out.append("")
         for key in ("active_tab_background", "active_tab_foreground",
                     "inactive_tab_background", "inactive_tab_foreground",
@@ -164,7 +245,139 @@ class Theme:
             return m.group(0)
 
         text = DEFINE_RE.sub(sub, text)
-        return self.recolor(text)[0]
+        text = self.recolor(text)[0]
+        return self.apply_region(text)
+
+    # ── генерируемый блок в gtk.css ──────────────────────────────────
+    def motion_rules(self):
+        """Переходы из [motion]: длительности и изинг — в токенах."""
+        motion = self.tokens.get("motion", {})
+        if not motion.get("enabled", True):
+            return [
+                "/* [motion].enabled = false — переходы выключены */",
+                "*, *:hover, *:active { transition: none; }",
+            ]
+        fast = "%sms" % fmt_number(motion["fast_ms"])
+        base = "%sms" % fmt_number(motion["base_ms"])
+        slow = "%sms" % fmt_number(motion["slow_ms"])
+        ease = motion.get("ease", "ease-out")
+
+        def tr(*props):
+            return ", ".join("%s %s %s" % (p, dur, ease) for p, dur in props)
+
+        return [
+            "/* ── 4. Анимации переходов: только `transition`, без `all` ─────",
+            "   Список свойств явный: `all` в GTK анимирует margin/padding и",
+            "   гонит пересчёт раскладки каждый кадр. Выделение строк файлов",
+            "   не анимируется — Ctrl+A на 5 000 файлов дал бы 5 000 переходов. */",
+            "",
+            "/* 4.1. Сайдбар и список разделов окна настроек */",
+            ".nautilus-window placessidebar .navigation-sidebar > row,",
+            ".nautilus-window .settings-list > row {",
+            "  transition: %s;" % tr(("background-color", base), ("color", base)),
+            "}",
+            "",
+            "/* 4.2. Строки файлов: только наведение, выделение — мгновенно */",
+            ".nautilus-window .nautilus-list-view columnview > listview > row,",
+            ".nautilus-window .nautilus-network-view listview > row {",
+            "  transition: %s;" % tr(("background-color", fast), ("color", fast)),
+            "}",
+            "",
+            ".nautilus-window .nautilus-list-view columnview > listview > row:selected,",
+            ".nautilus-window .nautilus-list-view columnview > listview > row:selected:hover,",
+            ".nautilus-window .nautilus-network-view listview > row:selected {",
+            "  transition: none;",
+            "}",
+            "",
+            "/* 4.3. Сетка: ячейки — те же строки, но child */",
+            ".nautilus-window .nautilus-grid-view gridview > child {",
+            "  transition: %s;" % tr(("background-color", fast)),
+            "}",
+            "",
+            "/* 4.4. Крошки пути и «⋯» меню пути */",
+            ".nautilus-window #NautilusPathBar button,",
+            ".nautilus-window #NautilusPathBar menubutton > button {",
+            "  transition: %s;" % tr(("background-color", base), ("color", base)),
+            "}",
+            "",
+            "/* 4.5. Кнопки шапки: история, поиск, режим, шестерёнка, окно */",
+            ".nautilus-window windowhandle box.start > stack button,",
+            ".nautilus-window windowhandle box.end .search-toggle,",
+            ".nautilus-window windowhandle box.end .view-toggle,",
+            ".nautilus-window windowhandle box.end > menubutton > button,",
+            ".nautilus-window windowhandle box.end > button.settings-button,",
+            ".nautilus-window windowhandle windowcontrols > button {",
+            "  transition: %s;" % tr(
+                ("background-color", base), ("color", base),
+                ("border-color", base), ("box-shadow", slow),
+            ),
+            "}",
+            "",
+            "/* 4.6. Открытая пилюля поиска: рамка фокуса не щёлкает */",
+            ".nautilus-window #NautilusQueryEditor,",
+            ".nautilus-window entry:focus-within,",
+            ".nautilus-window entry.search:focus-within {",
+            "  transition: %s;" % tr(("border-color", slow), ("box-shadow", slow)),
+            "}",
+            "",
+            "/* 4.7. Заголовки колонок и звезда «в избранное» */",
+            ".nautilus-window .nautilus-list-view columnview > header button,",
+            ".nautilus-window .nautilus-list-view button.star {",
+            "  transition: %s;" % tr(("opacity", slow)),
+            "}",
+            "",
+        ]
+
+    def theme_region(self):
+        """Блок @theme:begin … @theme:end: прозрачность, кромка, переходы."""
+        rim = self.tokens.get("rim", {})
+        width = rim.get("width", "1px")
+        out = [
+            REGION_BEGIN + " ──────────────────────────────────────────────",
+            "   Сгенерировано theme/gen.py из theme/tokens.toml — секции [alpha],",
+            "   [rim], [motion]. Правки внутри блока перезаписываются: меняйте",
+            "   токены и делайте `make theme`. Бэкапы — ~/.cache/x11-theme-backups/.",
+            "   ──────────────────────────────────────────────────────────────── */",
+            "",
+            "/* производные цвета: прозрачность поверхностей и контурный свет */",
+        ]
+        for name, expr in DERIVED_COLORS:
+            out.append("@define-color %s %s;" % (name, self.resolve(expr)))
+        out += [
+            "",
+            "/* ── стекло: фон окна из [alpha].window ───────────────────────────",
+            "   1.0 — плотный фон, как раньше. Меньше — окно полупрозрачное:",
+            "   под ним нужен blur (Blur my Shell → Applications), иначе видны",
+            "   обои и чужие окна, и текст теряет контраст. Ниже 0.85 не опускать.",
+            "   Списки файлов и поля ввода остаются плотными (см. 2.6). */",
+            ".nautilus-window,",
+            ".nautilus-window.background {",
+            "  background-color: @theme_window_bg;",
+            "}",
+            "",
+            "/* ── контурный свет: 1px-кромка цветом [rim].color ───────────────── */",
+            "popover > contents {",
+            "  border: %s solid @theme_rim;" % width,
+            "}",
+            "",
+        ]
+        out += self.motion_rules()
+        out.append(REGION_END)
+        return "\n".join(out) + "\n"
+
+    def apply_region(self, text):
+        """Заменить содержимое между маркерами @theme:begin / @theme:end."""
+        start = text.find(REGION_BEGIN)
+        end = text.find(REGION_END, start) if start >= 0 else -1
+        if start < 0 or end < 0:
+            raise SystemExit(
+                "gtk.css: нет маркеров @theme:begin / @theme:end.\n"
+                "Вставьте их после блока @define-color и повторите запуск."
+            )
+        end += len(REGION_END)
+        if text[end:end + 1] == "\n":
+            end += 1
+        return text[:start] + self.theme_region() + text[end:]
 
     def recolor(self, text):
         """Меняет старую сине-серую рампу на нейтральную. Возвращает (текст, замены)."""
@@ -217,11 +430,12 @@ class Theme:
             ":root {",
         ]
         for item in self.tokens["firefox"]["vars"]:
-            value = item["value"].strip()
-            if value in self.flat:
-                value = self.flat[value]
-            elif "(" not in value and not value.startswith("#"):
-                raise KeyError("неизвестный токен или значение: %s" % value)
+            raw = item["value"].strip()
+            if raw.startswith("gradient:"):
+                color = self.resolve(raw.split(":", 1)[1])
+                value = "linear-gradient(%s, %s)" % (color, color)
+            else:
+                value = self.resolve(raw)
             lines.append("  %s: %s !important;" % (item["name"], value))
         lines.append("}")
         lines.append("")
@@ -365,10 +579,13 @@ def check_shell(theme):
         return ["shell: нет %s" % path]
     text = read(path)
     problems = []
-    if theme.tokens["shell"]["panel_rgba"] not in text:
-        problems.append("shell: панель не %s" % theme.tokens["shell"]["panel_rgba"])
-    if theme.tokens["shell"]["accent_rgb"] not in text:
-        problems.append("shell: нет янтарного акцента %s" % theme.tokens["shell"]["accent_rgb"])
+    panel = theme.resolve("rgba(bg, alpha.panel)")
+    accent = theme.resolve("accent")
+    accent_rgb = "%d, %d, %d" % tuple(int(accent[i:i + 2], 16) for i in (1, 3, 5))
+    if panel not in text:
+        problems.append("shell: панель не %s" % panel)
+    if accent_rgb not in text:
+        problems.append("shell: нет янтарного акцента %s" % accent_rgb)
     return problems
 
 

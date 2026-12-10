@@ -25,8 +25,8 @@ Firefox и Qt-приложений. GNOME Shell перезапускать не 
 
 | Файл | Что внутри |
 | --- | --- |
-| `~/.config/kitty/theme.conf` | `background`, `color0..15`, вкладки; `kitty.conf` получает `include theme.conf`, а старые цвета из него убираются |
-| `~/.config/gtk-4.0/gtk.css` | блок `@define-color` + перекраска старой сине-серой рампы в комментариях/правилах |
+| `~/.config/kitty/theme.conf` | `background`, `color0..15`, вкладки, `background_opacity` из `[alpha].terminal`; `kitty.conf` получает `include theme.conf`, а старые цвета и `background_opacity` из него убираются |
+| `~/.config/gtk-4.0/gtk.css` | блок `@define-color` + перекраска старой сине-серой рампы в комментариях/правилах + **генерируемый блок `@theme:begin … @theme:end`**: производные цвета (прозрачность, кромка), фон окна из `[alpha].window`, контурный свет `[rim]`, переходы из `[motion]` |
 | `~/.config/gtk-4.0/fluent-dark.css` | рампа Fluent `#12151e…` → нейтральная `#101010…` (таблица `[gtk.legacy]`) |
 | `~/.config/gtk-3.0/gtk.css` | те же замены (шапка `#17171B` → `#101010`) |
 | `~/.config/qt5ct/colors/Vesper.conf` | схема из 22 ролей `QPalette`; в `qt5ct.conf` — `color_scheme_path` и `custom_palette=true` |
@@ -39,7 +39,43 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 `rgba(16, 16, 16, 0.72)` и акцент `255, 199, 153`; расхождение печатается
 предупреждением.
 
+## Параметры вида: `[alpha]`, `[rim]`, `[motion]`, `[metrics]`
+
+Вид задаётся числами в `tokens.toml`, а не правкой конфигов. Значения —
+имена токенов, `#hex` или выражения: `rgba(bg, alpha.window)`,
+`rgba(accent, 0.14)`, `gradient:card`. При alpha = 1.0 `rgba(...)` сводится
+к `#hex`, поэтому плотный вид остаётся байт-в-байт прежним.
+
+| Секция | Что задаёт | Куда попадает |
+| --- | --- | --- |
+| `[alpha]` | прозрачность поверхностей: `window`, `chrome`, `sidebar`, `card`, `menu`, `panel`, `terminal` | `@define-color theme_*` и палитра libadwaita в GTK4, меню Firefox, `background_opacity` kitty, проверка панели Shell |
+| `[rim]` | контурный свет: цвет, alpha, толщина | 1px-кромка `popover > contents` во всех GTK4-приложениях |
+| `[motion]` | длительности `fast_ms`/`base_ms`/`slow_ms`, `ease`, `enabled` | секция 4 gtk.css целиком генерируется из этих чисел |
+| `[metrics]` | радиусы окна/карточки/строки | пока справочные: радиусы Nautilus-настроек задаёт патч пакета |
+
+**Стекло.** `[alpha].window = 1.0` — плотное окно. 0.90–0.94 — стекло: под
+окном должен быть blur (Blur my Shell → Applications уже включён), иначе
+видны обои и чужие окна. Ниже 0.85 текст теряет контраст. Списки файлов,
+поля ввода и текст остаются на плотной подложке. `[alpha].menu` действует
+сразу в GTK-поповерах и в меню Firefox.
+
+**Контурный свет.** `[rim].alpha = 0` отключает кромку, `0.10–0.20` — «стекло».
+Кромка ставится только поповерам: у окна Nautilus `box-shadow` трогать нельзя
+(окно дёргается при открытии, см. AGENTS.md).
+
+**Анимации.** `[motion].enabled = false` гасит все переходы. Бесконечные
+`@keyframes` запрещены — держат frame clock и дают ~3 % CPU в простое.
+Анимация вкладок Nautilus (170 мс) живёт в `src/resources/style.css` патча,
+её смена требует пересборки пакета.
+
 ## Что не покрыто
+
+- **Геометрия Nautilus** (отступы, высоты строк, пилюли) вне блока `@theme:begin`
+  остаётся ручной правкой `gtk.css`: генератор её не пересобирает. В блоке
+  `@theme:begin` — только прозрачность, кромка и переходы.
+- **GNOME Shell** генератор не пишет: панель и акцент только сверяются с
+  `[alpha].panel` и `accent`. Меню/поповеры Shell правятся в самой теме
+  `kitty-glass-shell`.
 
 - **Telegram Desktop** (`/mnt/Disk/Telegram`) рисует своей палитрой и не
   читает ни GTK, ни qt5ct. Для него нужен полный `.tdesktop-palette` (в бинаре
