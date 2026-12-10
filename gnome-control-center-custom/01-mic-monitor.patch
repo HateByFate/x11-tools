@@ -1,0 +1,135 @@
+--- a/panels/sound/cc-sound-panel.ui
++++ b/panels/sound/cc-sound-panel.ui
+@@ -339,6 +339,13 @@
+                         </child>
+                       </object>
+                     </child>
++                    <child>
++                      <object class="AdwSwitchRow" id="mic_monitor_row">
++                        <property name="title" translatable="yes">Listen to _Microphone</property>
++                        <property name="subtitle" translatable="yes">Play the microphone through the output device</property>
++                        <property name="use-underline">True</property>
++                      </object>
++                    </child>
+                   </object>
+                 </child>
+                 <child>
+--- a/panels/sound/cc-sound-panel.c
++++ b/panels/sound/cc-sound-panel.c
+@@ -65,6 +65,7 @@
+   AdwPreferencesRow   *input_profile_row;
+   CcProfileComboBox   *input_profile_combo_box;
+   CcVolumeSlider      *input_volume_slider;
++  AdwSwitchRow        *mic_monitor_row;
+   AdwPreferencesGroup *input_no_devices_group;
+   CcListRow           *alert_sound_row;
+ 
+@@ -206,6 +207,78 @@
+   set_input_stream (self, stream);
+ }
+ 
++/* Прослушивание микрофона: loopback «вход → выход» делает утилита micmon
++ * (x11-tools), панель только включает и выключает его. Отдельного пункта
++ * в GNOME 48 нет — в 49+ это cc-input-panel, здесь панель звука одна.
++ *
++ * micmon ставится в ~/.local/bin, а PATH сессии GNOME может его не содержать,
++ * поэтому сначала ищем абсолютный путь, и только потом — в PATH. */
++static gchar *
++find_micmon (void)
++{
++  g_autofree gchar *local = g_build_filename (g_get_home_dir (), ".local", "bin", "micmon", NULL);
++
++  if (g_file_test (local, G_FILE_TEST_IS_EXECUTABLE))
++    return g_steal_pointer (&local);
++
++  return g_find_program_in_path ("micmon");
++}
++
++static gboolean
++micmon_run (const gchar *action, gboolean quiet, gboolean warn, gboolean *success)
++{
++  g_autofree gchar *bin = find_micmon ();
++  g_autoptr (GError) error = NULL;
++  gint status = 0;
++  gchar *argv[] = { bin, (gchar *) action, quiet ? (gchar *) "-q" : NULL, NULL };
++
++  *success = FALSE;
++  if (bin == NULL)
++    return FALSE;
++
++  if (!g_spawn_sync (NULL, argv, NULL,
++                     G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL,
++                     NULL, NULL, NULL, NULL, &status, &error))
++    {
++      if (warn)
++        g_warning ("micmon: не удалось запустить: %s", error->message);
++      return FALSE;
++    }
++
++  *success = g_spawn_check_wait_status (status, &error);
++  /* Для status код 1 — «выключено», а не ошибка: не шумим. */
++  if (!*success && warn)
++    g_warning ("micmon %s: %s", action,
++               error ? error->message : "неизвестная ошибка");
++  return TRUE;
++}
++
++static gboolean
++mic_monitor_is_active (void)
++{
++  gboolean success = FALSE;
++
++  return micmon_run ("status", TRUE, FALSE, &success) && success;
++}
++
++static void
++mic_monitor_row_changed_cb (CcSoundPanel *self, GParamSpec *pspec)
++{
++  AdwSwitchRow *row = self->mic_monitor_row;
++  gboolean active, success = FALSE;
++
++  (void) pspec;
++
++  active = adw_switch_row_get_active (row);
++  if (!micmon_run (active ? "on" : "off", FALSE, TRUE, &success) || !success)
++    {
++      /* Не вышло — возвращаем переключатель в прежнее положение. */
++      g_signal_handlers_block_by_func (row, mic_monitor_row_changed_cb, self);
++      adw_switch_row_set_active (row, !active);
++      g_signal_handlers_unblock_by_func (row, mic_monitor_row_changed_cb, self);
++    }
++}
++
+ static void
+ test_output_configuration_button_clicked_cb (CcSoundPanel *self)
+ {
+@@ -293,6 +366,7 @@
+   gtk_widget_class_bind_template_child (widget_class, CcSoundPanel, input_profile_row);
+   gtk_widget_class_bind_template_child (widget_class, CcSoundPanel, input_profile_combo_box);
+   gtk_widget_class_bind_template_child (widget_class, CcSoundPanel, input_volume_slider);
++  gtk_widget_class_bind_template_child (widget_class, CcSoundPanel, mic_monitor_row);
+   gtk_widget_class_bind_template_child (widget_class, CcSoundPanel, input_no_devices_group);
+   gtk_widget_class_bind_template_child (widget_class, CcSoundPanel, alert_sound_row);
+ 
+@@ -370,4 +444,21 @@
+   gvc_mixer_control_open (self->mixer_control);
+ 
+   update_alert_sound_label (self);
++
++  /* Строку «Прослушивать микрофон» показываем, только если micmon установлен. */
++  {
++    g_autofree gchar *micmon_path = find_micmon ();
++
++    if (micmon_path == NULL)
++      gtk_widget_set_visible (GTK_WIDGET (self->mic_monitor_row), FALSE);
++    else
++      {
++        /* Сначала состояние, потом подписка: set_active() иначе сам включил бы
++         * loopback в момент открытия панели. */
++        adw_switch_row_set_active (self->mic_monitor_row, mic_monitor_is_active ());
++        g_signal_connect_object (self->mic_monitor_row, "notify::active",
++                                 G_CALLBACK (mic_monitor_row_changed_cb),
++                                 self, G_CONNECT_SWAPPED);
++      }
++  }
+ }

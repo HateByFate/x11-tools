@@ -1,0 +1,97 @@
+# gnome-control-center-custom
+
+Сборка `gnome-control-center` с пунктом **«Прослушивать микрофон»** в панели
+«Звук» → группа «Вход». Переключатель включает и выключает loopback
+«микрофон → выход»; сама логика — в утилите
+[`micmon`](../micmon/) из этого же проекта.
+
+## Что меняет патч
+
+| Файл | Что делает |
+| --- | --- |
+| `panels/sound/cc-sound-panel.ui` | в группу `input_group` добавлена строка `AdwSwitchRow` «Listen to _Microphone» с подписью «Play the microphone through the output device» |
+| `panels/sound/cc-sound-panel.c` | поле `mic_monitor_row`, привязка из шаблона, вызовы `micmon status/on/off` через `g_spawn_sync`; при открытии панели состояние берётся из `micmon status` (до подписки на `notify::active`, чтобы не включить loopback случайно). Если `micmon` не найден, строка скрыта |
+| `po/ru.po` | перевод двух новых строк |
+
+Патч применим к **48.4** (Debian 13 trixie, `1:48.4-1~deb13u1`). В 48.4 панель
+звука одна: `cc-input-panel`, о котором говорит план X-1, появился только в
+GNOME 49, поэтому правится `cc-sound-panel`.
+
+Почему логика вынесена в `micmon`, а не вшита в панель: `g_spawn` двух команд
+проще и безопаснее, чем свой `pa_context` внутри системного пакета, а
+`micmon` тестируется отдельно от Настроек (`micmon status`, `pactl list short
+modules`). Если утилиты нет в `~/.local/bin`, переключатель просто не
+показывается.
+
+## Сборка
+
+Требования: `deb-src` (в Debian 13 включён), `micmon` в `~/.local/bin`, один
+раз — сборочные зависимости:
+
+```sh
+sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
+```
+
+```sh
+make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
+make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
+make -C ~/x11-tools check-control-center        # 6 проверок, код 1 при провале
+```
+
+Или напрямую:
+
+```sh
+./rebuild.sh            # собрать
+./rebuild.sh install    # собрать, поставить, зафиксировать пакеты
+```
+
+`rebuild.sh` ищет исходник в `$WORK` (`~/.cache/gnome-control-center-custom`),
+сам делает `apt-get source`, если его нет, переписывает версию в
+`debian/changelog` на `+our1`, применяет патчи (идемпотентно), падает при
+`*.rej`, собирает `dpkg-buildpackage -b -uc -us`, пишет `BUILT` (версия и дата).
+`WORKDIR=…` задаёт другой каталог.
+
+## Зачем hold
+
+`dpkg -i` сбрасывает фиксацию, поэтому `install` сразу возвращает:
+
+```sh
+sudo apt-mark hold gnome-control-center gnome-control-center-data
+```
+
+Иначе первый `apt upgrade` вернёт стоковые Настройки и пункт исчезнет.
+Обновления безопасности ставить вручную: снять hold, пересобрать на новой
+версии, поставить снова.
+
+## Откат
+
+```sh
+make -C ~/x11-tools unhold-control-center
+sudo apt install --reinstall gnome-control-center
+```
+
+Если loopback был включён — сначала `micmon off` (переключатель исчезнет
+вместе с патчем, а модуль останется).
+
+## Проверка вручную
+
+```sh
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our1
+strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
+msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
+    | grep -A1 'Listen to _Microphone'
+apt-mark showhold | grep gnome-control-center
+```
+
+Окно: `gnome-control-center sound` → «Вход» → строка «Прослушивать микрофон».
+Переключатель → `micmon status` (код 0) → `pactl list short modules | grep loopback`
+(модуль с `source_output_name=mic-monitor`) → выключить.
+
+## Известные мелочи
+
+- В 48.4 домен переводов — `gnome-control-center-2.0.mo` (не
+  `gnome-control-center.mo`), это учтено в `check.sh`.
+- Панель — часть одного бинарника `/usr/bin/gnome-control-center`; отдельного
+  процесса `cc-sound-panel` нет.
+- Строка появляется не сразу: Настройки подхватывают новый бинарник при
+  следующем открытии, перезапуск сессии не нужен.

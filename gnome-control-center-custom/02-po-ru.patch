@@ -1,0 +1,17 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -7008,6 +7008,14 @@
+ msgid "I_nput Volume"
+ msgstr "В_ходная громкость"
+ 
++#: panels/sound/cc-sound-panel.ui:344
++msgid "Listen to _Microphone"
++msgstr "_Прослушивать микрофон"
++
++#: panels/sound/cc-sound-panel.ui:345
++msgid "Play the microphone through the output device"
++msgstr "Выводить звук с микрофона в устройство вывода"
++
+ #: panels/sound/cc-sound-panel.ui:349
+ msgid "Input Device"
+ msgstr "Устройство входа"

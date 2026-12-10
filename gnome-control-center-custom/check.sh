@@ -1,0 +1,61 @@
+#!/bin/sh
+# Проверка, что в системе стоят Настройки GNOME с пунктом «Прослушивать
+# микрофон» и что micmon на месте. Код 1 при любом провале.
+set -u
+
+fail=0
+ok()   { printf '  ok   %s\n' "$1"; }
+bad()  { printf '  FAIL %s\n' "$1"; fail=1; }
+
+echo "== gnome-control-center / micmon =="
+
+MICMON=$(command -v micmon 2>/dev/null || true)
+if [ -z "$MICMON" ] && [ -x "$HOME/.local/bin/micmon" ]; then
+    MICMON="$HOME/.local/bin/micmon"
+fi
+
+ver=$(dpkg-query -W -f='${Version}' gnome-control-center 2>/dev/null || true)
+case "$ver" in
+    *+our*) ok "версия пакета $ver" ;;
+    "")     bad "gnome-control-center не установлен" ;;
+    *)      bad "версия $ver — не наша сборка (нет +our)" ;;
+esac
+
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'mic_monitor_row'; then
+    ok "строка mic_monitor_row есть в шаблоне панели"
+else
+    bad "mic_monitor_row не найдена в /usr/bin/gnome-control-center"
+fi
+
+if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
+        | grep -q 'Прослушивать микрофон'; then
+    ok "русский перевод новой строки на месте"
+else
+    bad "в ru .mo нет «Прослушивать микрофон»"
+fi
+
+if apt-mark showhold 2>/dev/null | grep -qx 'gnome-control-center'; then
+    ok "пакет на hold"
+else
+    bad "gnome-control-center не на hold — apt upgrade вернёт стоковый"
+fi
+
+if [ -n "$MICMON" ]; then
+    ok "micmon установлен: $MICMON"
+    # 1 — «выключено», это нормальное состояние.
+    if "$MICMON" status >/dev/null 2>&1; then
+        ok "micmon status: loopback включён"
+    else
+        ok "micmon status: loopback выключен"
+    fi
+else
+    bad "micmon не найден (~/.local/bin/micmon) — строка в панели будет скрыта"
+fi
+
+echo
+if [ "$fail" = 0 ]; then
+    echo "всё на месте"
+else
+    echo "есть проблемы — см. FAIL выше"
+fi
+exit "$fail"

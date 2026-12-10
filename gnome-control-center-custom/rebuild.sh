@@ -1,0 +1,78 @@
+#!/bin/sh
+# Сборка gnome-control-center с пунктом «Прослушивать микрофон» в панели «Звук».
+# Сама логика loopback — утилита micmon из этого же проекта (micmon/micmon.c):
+# панель только включает и выключает её.
+#
+#   ./rebuild.sh            собрать .deb в ~/.cache/gnome-control-center-custom
+#   ./rebuild.sh install    собрать, поставить и зафиксировать пакеты
+#
+# WORKDIR=… задаёт другой каталог (исходник там переживает перезагрузку).
+#
+# Требования: deb-src и `sudo apt-get build-dep gnome-control-center`
+# (около 50 пакетов, ставится один раз). Сборка — несколько минут.
+set -eu
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+WORK=${WORKDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/gnome-control-center-custom}
+# Версия в trixie меняется — каталог ищем, а не зашиваем.
+SRC=$(find "$WORK" -maxdepth 1 -type d -name 'gnome-control-center-[0-9]*' 2>/dev/null | sort -V | tail -n1)
+
+mkdir -p "$WORK"
+cd "$WORK"
+
+if [ -z "$SRC" ]; then
+    apt-get source gnome-control-center
+    SRC=$(find "$WORK" -maxdepth 1 -type d -name 'gnome-control-center-[0-9]*' | sort -V | tail -n1)
+fi
+
+if [ -z "$SRC" ] || [ ! -d "$SRC" ]; then
+    echo "ошибка: исходник gnome-control-center не найден в $WORK" >&2
+    exit 1
+fi
+
+cd "$SRC"
+
+# Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our1. Cуффикс переписываем, а не
+# добавляем: дерево может прийти из прошлой сборки с +our1.
+OUR=+our1
+ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
+if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
+    sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
+fi
+
+# Строка «Прослушивать микрофон» в группе «Вход» (AdwSwitchRow) и её колбэк.
+# Панель звука в 48.4 одна: отдельного cc-input-panel, как в GNOME 49, нет.
+if ! grep -q 'mic_monitor_row' panels/sound/cc-sound-panel.ui; then
+    patch -p1 --forward < "$HERE/01-mic-monitor.patch"
+fi
+
+# Переводы новых строк (только ru).
+if ! grep -q '^msgid "Listen to _Microphone"$' po/ru.po; then
+    patch -p1 --forward < "$HERE/02-po-ru.patch"
+fi
+
+# Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.
+rej=$(find . -name '*.rej' -print -quit)
+if [ -n "$rej" ]; then
+    echo "ошибка: патчи применились не полностью — есть $rej" >&2
+    echo "дерево $SRC лучше удалить и собрать заново" >&2
+    exit 1
+fi
+
+DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -uc -us -j"$(nproc)"
+
+ver=$(dpkg-parsechangelog -SVersion)
+# В имени файла .deb эпохи нет: 1:48.4-1~deb13u1+our1 → 48.4-1~deb13u1+our1.
+vfile=${ver#*:}
+printf 'gnome-control-center %s %s\n' "$ver" "$(date +%F)" > "$HERE/BUILT"
+
+if [ "${1:-}" = "install" ]; then
+    # Ставим ровно собранную версию по имени: в $WORK могут лежать .deb
+    # прошлых сборок, и dpkg -i по маске поставил бы не тот.
+    sudo dpkg -i \
+        "$WORK/gnome-control-center_${vfile}_amd64.deb" \
+        "$WORK/gnome-control-center-data_${vfile}_all.deb"
+    # dpkg -i сбрасывает «hold» — возвращаем сразу, иначе apt upgrade
+    # вернёт стоковые Настройки и пункт исчезнет.
+    sudo apt-mark hold gnome-control-center gnome-control-center-data
+fi

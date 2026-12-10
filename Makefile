@@ -11,7 +11,7 @@ NAUTILUS_MO := /usr/share/locale/ru/LC_MESSAGES/nautilus.mo
 TEMPLATES := $(HOME)/Templates
 DIST    := dist
 
-TOOLS := $(BIN)/midmove $(BIN)/headbat $(BIN)/nautilus-refresh
+TOOLS := $(BIN)/midmove $(BIN)/headbat $(BIN)/nautilus-refresh $(BIN)/micmon
 TESTS := $(BIN)/midmove-test $(BIN)/drag-end-test $(BIN)/drag-stress \
          $(BIN)/headbat-protocol-test $(BIN)/nautilus-refresh-test
 
@@ -51,6 +51,11 @@ $(BIN)/nautilus-refresh-test: nautilus-refresh/tests/refresh_test.c
 	@mkdir -p $(BIN)
 	$(CC) $(CFLAGS) -o $@ $< -lX11
 
+# micmon: loopback «микрофон → выход» (libpulse, заголовки — libpulse-dev).
+$(BIN)/micmon: micmon/micmon.c
+	@mkdir -p $(BIN)
+	$(CC) $(CFLAGS) -o $@ $< -lpulse
+
 tests: $(TESTS)
 
 test: all $(TESTS)
@@ -66,6 +71,7 @@ install: all install-templates install-scripts
 	install -Dm755 $(BIN)/midmove $(PREFIX)/bin/midmove
 	install -Dm755 $(BIN)/headbat $(PREFIX)/bin/headbat
 	install -Dm755 $(BIN)/nautilus-refresh $(PREFIX)/bin/nautilus-refresh
+	install -Dm755 $(BIN)/micmon $(PREFIX)/bin/micmon
 	install -Dm644 nautilus-refresh/nautilus_refresh.py $(NAUTILUS_EXT)/nautilus_refresh.py
 	install -d $(AUTOSTART)
 	sed 's|@EXEC@|$(PREFIX)/bin/midmove|' midmove/midmove.desktop.in > $(AUTOSTART)/midmove.desktop
@@ -80,6 +86,7 @@ install: all install-templates install-scripts
 
 uninstall:
 	rm -f $(PREFIX)/bin/midmove $(PREFIX)/bin/headbat $(PREFIX)/bin/nautilus-refresh
+	rm -f $(PREFIX)/bin/micmon
 	rm -f $(AUTOSTART)/midmove.desktop $(AUTOSTART)/headbat.desktop
 	rm -f $(NAUTILUS_EXT)/nautilus_refresh.py
 	rm -f "$(NAUTILUS_SCRIPTS)/Копировать путь" "$(NAUTILUS_SCRIPTS)/Сделать исполняемым" \
@@ -130,6 +137,24 @@ hold-nautilus:
 
 unhold-nautilus:
 	sudo apt-mark unhold nautilus nautilus-data libnautilus-extension4
+
+# Настройки GNOME с пунктом «Прослушивать микрофон» в панели «Звук»
+# (см. gnome-control-center-custom/README.md). Логика loopback — micmon.
+# Требует один раз: sudo apt-get build-dep gnome-control-center (~50 пакетов).
+control-center:
+	./gnome-control-center-custom/rebuild.sh
+
+install-control-center:
+	./gnome-control-center-custom/rebuild.sh install
+
+check-control-center:
+	@./gnome-control-center-custom/check.sh
+
+hold-control-center:
+	sudo apt-mark hold gnome-control-center gnome-control-center-data
+
+unhold-control-center:
+	sudo apt-mark unhold gnome-control-center gnome-control-center-data
 
 # Иконочная тема для иконок меню: Fluent System Icons (MIT, Microsoft).
 # См. nautilus-menu-icons/README.md → «Своя тема иконок».
@@ -189,6 +214,7 @@ release: all
 	install -s -Dm755 $(BIN)/midmove release/usr/bin/midmove
 	install -s -Dm755 $(BIN)/headbat release/usr/bin/headbat
 	install -s -Dm755 $(BIN)/nautilus-refresh release/usr/bin/nautilus-refresh
+	install -s -Dm755 $(BIN)/micmon release/usr/bin/micmon
 	install -Dm644 nautilus-refresh/nautilus_refresh.py \
 	             release/usr/share/nautilus-python/extensions/nautilus_refresh.py
 	install -Dm644 headbat/icons/headbat.svg release/usr/share/icons/hicolor/scalable/apps/headbat.svg
@@ -218,4 +244,6 @@ clean:
         places-hide install-places-hide \
         nautilus-custom install-nautilus-custom check-nautilus \
         hold-nautilus unhold-nautilus \
+        control-center install-control-center check-control-center \
+        hold-control-center unhold-control-center \
         theme theme-dry theme-check

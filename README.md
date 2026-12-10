@@ -12,6 +12,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`midmove`](midmove/) | Двигает окно kitty средней кнопкой мыши: держишь кнопку и ведёшь указатель — окно едет, отпустил — остановилось. Короткий клик остаётся обычной средней кнопкой (вставка). |
 | [`headbat`](headbat/) | Заряд наушников Logitech G435 в трее GNOME + уведомления о низком заряде. Читает по HID-протоколу донгла; опрос пропускается, пока играет звук (чтение глушит звук на ~0.6 с). |
 | [`nautilus-refresh`](nautilus-refresh/) | Пункт «Обновить» в контекстном меню фона GNOME Files (правый клик по пустому месту в папке). Расширение nautilus-python + бинарник, который нажимает Ctrl+R в окне Nautilus. |
+| [`micmon`](micmon/) | Прослушивание микрофона: `module-loopback` «вход → выход» одной командой (`on/off/toggle/status`). Вызывается переключателем в Настройках → Звук → Вход. |
 
 ## Конфиги
 
@@ -26,6 +27,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-places-hide/`](nautilus-places-hide/) | Скрытие мест в сайдбаре Nautilus правым кликом: «Скрыть» и подменю «Показывать в сайдбаре» с галочками; ключ `hidden-places` в настройках. Сборка теперь объединённая — `make places-hide` ведёт в `nautilus-custom`. |
 | [`nautilus-toolbar-layout/`](nautilus-toolbar-layout/) | Шапка Nautilus: одна общая полоса на всё окно, стрелки в пилюле, путь по ширине содержимого (до 520 px), поиск-лупа разворачивается в поле справа (клик мимо поля, по пустому месту шапки или сайдбара закрывает поиск), меню-шестерёнка; сайдбар — плавающая карточка. Патчи на `nautilus-window.ui`, `nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `nautilus-window-slot.*`, `nautilus-pathbar.c` и небольшие C-правки. Сборка объединённая — `make nautilus-custom`. |
 | [`nautilus-settings-window/`](nautilus-settings-window/) | Окно настроек вместо поповера «⋯»: постоянный сайдбар с разделами (Общие, Поведение, Производительность, Дата и время, Сайдбар, Сочетания клавиш, Действия, О программе) в оформлении нашего окна файлов. Компактное 820×600, без «прыжка» размера. Разделы сменяются плавно — `crossfade` 180 мс (патч 03). Шестерёнку в шапке делает `nautilus-toolbar-layout/07`. CSS — `make install-settings-css`. |
+| [`gnome-control-center-custom/`](gnome-control-center-custom/) | **Настройки GNOME с пунктом «Прослушивать микрофон»** в панели «Звук» → «Вход». Пересборка `gnome-control-center` с патчем на `cc-sound-panel.ui/.c`; переключатель вызывает `micmon`. `make control-center`, `make install-control-center`, `make check-control-center`. |
 
 ## Сборка
 
@@ -47,6 +49,9 @@ make install-places-hide  # собрать, поставить и перезап
 make check-nautilus     # код 0, если в системе стоит наша сборка
 make hold-nautilus      # зажать пакет (sudo), чтобы apt upgrade не вернул стоковый
 make unhold-nautilus    # снять hold
+make control-center     # собрать Настройки GNOME с пунктом «Прослушивать микрофон»
+make install-control-center  # собрать, поставить и зажать пакеты (sudo)
+make check-control-center    # код 0, если пункт на месте и micmon установлен
 make uninstall  # удалить установленное
 make clean      # убрать bin/
 make release    # собрать stripped-бинарники в release/ и deb-пакет в dist/
@@ -122,6 +127,14 @@ x11-tools/
 │   ├── nautilus_refresh.py   расширение nautilus-python (пункт меню)
 │   ├── README.md             описание и принцип работы
 │   └── tests/                автотест (фейковое окно с классом Nautilus)
+├── micmon/                   прослушивание микрофона (loopback «вход → выход»)
+│   ├── micmon.c              утилита на libpulse: on/off/toggle/status
+│   └── README.md             как работает, маркер модуля, ограничения
+├── gnome-control-center-custom/  Настройки GNOME с пунктом прослушивания
+│   ├── 01-mic-monitor.patch  строка в cc-sound-panel.ui/.c
+│   ├── 02-po-ru.patch        перевод строк
+│   ├── rebuild.sh            пересборка пакета и установка с hold
+│   └── check.sh              проверки после установки
 ├── nautilus-templates/       шаблоны «Создать документ» (ставятся в ~/Templates)
 │   ├── Пустой файл           шаблон: пустой файл без расширения
 │   ├── Текстовый файл.txt    шаблон: пустой .txt
