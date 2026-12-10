@@ -23,6 +23,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-labels/`](nautilus-labels/) | Патч русского перевода Nautilus: пункт «Отправить в корзину» → «Удалить». Правится `/usr/share/locale/ru/LC_MESSAGES/nautilus.mo` (иначе подпись не изменить): `make patch-labels`. |
 | [`nautilus-menu-icons/`](nautilus-menu-icons/) | Иконки в контекстном меню Nautilus: пересборка пакета с патчем, который вставляет иконки в штатные пункты GTK-меню. Заодно убирает «Отправить по эл. почте…» и «Видимые столбцы…» из разметки: `make menu-icons`, `make install-menu-icons`. |
 | [`nautilus-menu/`](nautilus-menu/) | Убирает лишние пункты меню Nautilus: «Отправить по эл. почте…» и «Видимые столбцы». Правится имя действия в разметке внутри бинарника (`view.send-email`, `view.visible-columns` → несуществующие), Thunderbird и `mailto:` не трогаются: `make patch-menu`. |
+| [`nautilus-places-hide/`](nautilus-places-hide/) | Скрытие мест в сайдбаре Nautilus правым кликом: «Скрыть» и «Показать скрытые пункты». Своя сборка пакета с патчем и ключом `hidden-places` в настройках: `make places-hide`, `make install-places-hide`. |
 
 ## Сборка
 
@@ -45,6 +46,8 @@ make revert-labels      # вернуть оригинальный перевод
 make patch-menu         # убрать лишние пункты из меню Nautilus (sudo)
 make check-menu         # код 0, если всё убрано
 make revert-menu        # вернуть пункты
+make places-hide        # пересобрать nautilus со скрываемыми местами в сайдбаре (~5 мин)
+make install-places-hide  # собрать, поставить и перезапустить Nautilus
 make uninstall  # удалить установленное
 make clean      # убрать bin/
 make release    # собрать stripped-бинарники в release/ и deb-пакет в dist/

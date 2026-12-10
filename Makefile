@@ -142,6 +142,14 @@ menu-icons:
 install-menu-icons:
 	./nautilus-menu-icons/rebuild.sh install
 
+# Скрытие мест в сайдбаре Nautilus по правому клику: своя сборка пакета
+# (см. nautilus-places-hide/README.md). Долго: ~5 минут.
+places-hide:
+	./nautilus-places-hide/rebuild.sh
+
+install-places-hide:
+	./nautilus-places-hide/rebuild.sh install
+
 release: all
 	rm -rf release
 	install -d release/DEBIAN release/usr/bin release/usr/share/applications \
@@ -177,4 +185,5 @@ clean:
 
 .PHONY: all tests test install install-templates install-scripts uninstall clean release deb \
         patch-labels check-labels revert-labels patch-menu check-menu revert-menu \
-        menu-icons install-menu-icons
+        menu-icons install-menu-icons \
+        places-hide install-places-hide
