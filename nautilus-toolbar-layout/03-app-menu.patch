@@ -1,0 +1,75 @@
+--- a/src/nautilus-toolbar.h
++++ b/src/nautilus-toolbar.h
+@@ -43,4 +43,7 @@
+ 
+ void nautilus_toolbar_set_window_slot (NautilusToolbar    *self,
+                                        NautilusWindowSlot *window_slot);
++
++void nautilus_toolbar_set_app_menu (NautilusToolbar *self,
++                                    GMenuModel      *menu);
+ G_END_DECLS
+--- a/src/nautilus-toolbar.c
++++ b/src/nautilus-toolbar.c
+@@ -49,6 +49,7 @@
+     GtkWidget *search_button_stack;
+     GtkWidget *search_button;
+     GtkWidget *search_button_placeholder;
++    GtkWidget *app_menu_button;
+ 
+     gboolean show_location_entry;
+     GtkWidget *focus_before_location_entry;
+@@ -506,6 +507,7 @@
+     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, search_button_stack);
+     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, search_button);
+     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, search_button_placeholder);
++    gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, app_menu_button);
+ 
+     gtk_widget_class_bind_template_callback (widget_class, nautilus_toolbar_close_location_entry);
+ 
+@@ -642,3 +644,15 @@
+ 
+     nautilus_toolbar_set_window_slot_real (self, window_slot);
+ }
++
++/* Модель главного меню живёт в шаблоне окна (nautilus-window.ui): там же
++ * лежит секция undo/redo, подписи которой обновляются из nautilus-window.c.
++ * Кнопка "⋯" теперь в общей шапке, поэтому модель передаётся ей из окна. */
++void
++nautilus_toolbar_set_app_menu (NautilusToolbar *self,
++                               GMenuModel      *menu)
++{
++    g_return_if_fail (NAUTILUS_IS_TOOLBAR (self));
++
++    gtk_menu_button_set_menu_model (GTK_MENU_BUTTON (self->app_menu_button), menu);
++}
+--- a/src/nautilus-window.c
++++ b/src/nautilus-window.c
+@@ -82,6 +82,7 @@
+     AdwApplicationWindow parent_instance;
+ 
+     GMenuModel *undo_redo_section;
++    GMenuModel *app_menu;
+ 
+     AdwTabView *tab_view;
+     AdwTabBar *tab_bar;
+@@ -1566,6 +1567,12 @@
+     g_type_ensure (NAUTILUS_TYPE_SHORTCUT_MANAGER);
+     gtk_widget_init_template (GTK_WIDGET (window));
+ 
++    /* Меню "⋯" теперь в общей шапке (NautilusToolbar), а модель app_menu
++     * объявлена в этом шаблоне — передаём её кнопке, чтобы секция
++     * undo/redo продолжала обновляться из nautilus_window_on_undo_changed(). */
++    nautilus_toolbar_set_app_menu (NAUTILUS_TOOLBAR (window->toolbar),
++                                   window->app_menu);
++
+     g_signal_connect (window, "notify::maximized",
+                       G_CALLBACK (on_is_maximized_changed), NULL);
+ 
+@@ -1683,6 +1690,7 @@
+     gtk_widget_class_set_template_from_resource (wclass,
+                                                  "/org/gnome/nautilus/ui/nautilus-window.ui");
+     gtk_widget_class_bind_template_child (wclass, NautilusWindow, undo_redo_section);
++    gtk_widget_class_bind_template_child (wclass, NautilusWindow, app_menu);
+     gtk_widget_class_bind_template_child (wclass, NautilusWindow, toolbar);
+     gtk_widget_class_bind_template_child (wclass, NautilusWindow, split_view);
+     gtk_widget_class_bind_template_child (wclass, NautilusWindow, places_sidebar);
