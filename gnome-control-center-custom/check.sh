@@ -27,6 +27,12 @@ else
     bad "mic_monitor_row не найдена в /usr/bin/gnome-control-center"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'cc-title-pill'; then
+    ok "одна шапка окна: пилюля cc-title-pill в шаблоне (X-6 этап 2)"
+else
+    bad "cc-title-pill не найдена — шапка окна стоковая"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Прослушивать микрофон'; then
     ok "русский перевод новой строки на месте"

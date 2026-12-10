@@ -13,6 +13,16 @@
 | `panels/sound/cc-sound-panel.c` | поле `mic_monitor_row`, привязка из шаблона, вызовы `micmon status/on/off` через `g_spawn_sync`; при открытии панели состояние берётся из `micmon status` (до подписки на `notify::active`, чтобы не включить loopback случайно). Если `micmon` не найден, строка скрыта |
 | `po/ru.po` | перевод двух новых строк |
 
+Второй патч — `03-single-topbar.patch` (X-6, внешний вид окна):
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-window.ui` | окно получает `AdwToolbarView`: одна шапка `AdwHeaderBar` на всё окно — пилюля «Настройки» (иконка + текст, класс `cc-title-pill`), кнопка поиска и меню; ниже `GtkSearchBar`, дальше `AdwNavigationSplitView`. У сайдбара своей шапки больше нет (`GtkScrolledWindow` + `CcPanelList`), `show-title=False`, иначе AdwHeaderBar рисует заголовок окна поверх пилюли |
+
+Шапки панелей (страниц настроек) не трогаются: на подстраницах в них кнопка
+«назад». CSS пилюли — в `~/.config/gtk-4.0/gtk.css`, секция 6 (`.cc-title-pill`),
+в репозиторий не входит.
+
 Патч применим к **48.4** (Debian 13 trixie, `1:48.4-1~deb13u1`). В 48.4 панель
 звука одна: `cc-input-panel`, о котором говорит план X-1, появился только в
 GNOME 49, поэтому правится `cc-sound-panel`.
@@ -48,7 +58,7 @@ make -C ~/x11-tools check-control-center        # 6 проверок, код 1 �
 
 `rebuild.sh` ищет исходник в `$WORK` (`~/.cache/gnome-control-center-custom`),
 сам делает `apt-get source`, если его нет, переписывает версию в
-`debian/changelog` на `+our1`, применяет патчи (идемпотентно), падает при
+`debian/changelog` на `+our2`, применяет патчи (идемпотентно), падает при
 `*.rej`, собирает `dpkg-buildpackage -b -uc -us`, пишет `BUILT` (версия и дата).
 `WORKDIR=…` задаёт другой каталог.
 
@@ -77,7 +87,7 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our1
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our2
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'

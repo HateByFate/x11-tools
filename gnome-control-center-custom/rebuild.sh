@@ -32,9 +32,9 @@ fi
 
 cd "$SRC"
 
-# Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our1. Cуффикс переписываем, а не
+# Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our1
+OUR=+our2
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -49,6 +49,12 @@ fi
 # Переводы новых строк (только ru).
 if ! grep -q '^msgid "Listen to _Microphone"$' po/ru.po; then
     patch -p1 --forward < "$HERE/02-po-ru.patch"
+fi
+
+# Одна шапка на всё окно (X-6 этап 2): шапка окна вынесена над
+# AdwNavigationSplitView, у сайдбара своей шапки нет. Маркер — класс пилюли.
+if ! grep -q 'cc-title-pill' shell/cc-window.ui; then
+    patch -p1 --forward < "$HERE/03-single-topbar.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.
