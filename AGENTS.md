@@ -30,6 +30,12 @@ Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подр�
 | `../nautilus-toolbar-layout/01-toolbar-left.patch` (125 строк) | раскладка шапки: путь и история слева, поиск справа; `show-title=false`, иначе AdwHeaderBar рисует заголовок окна | `src/resources/ui/nautilus-toolbar.ui` |
 | `../nautilus-toolbar-layout/02-single-topbar.patch` | одна шапка на всё окно: `NautilusToolbar` поднят над `AdwOverlaySplitView`, у сайдбара убрана своя `AdwHeaderBar`, «⋯» добавлена в общую шапку | `src/resources/ui/nautilus-window.ui`, `nautilus-toolbar.ui` |
 | `../nautilus-toolbar-layout/03-app-menu.patch` | модель `app_menu` передаётся кнопке «⋯» из окна — Undo/Redo сохраняют динамические подписи | `src/nautilus-window.c`, `src/nautilus-toolbar.c/.h` |
+| `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка, кнопка режима без «▾» и без меню «Параметры отображения» | `nautilus-toolbar.ui`, `nautilus-view-controls.ui/.c` |
+| `../nautilus-toolbar-layout/05-search-pill.patch` | поиск-лупа разворачивается в пилюлю справа, путь по ширине содержимого | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.*`, `nautilus-pathbar.c` |
+| `../nautilus-toolbar-layout/06-search-icon.patch` | значок поиска — `system-search-symbolic` вместо «папки с лупой» | `nautilus-toolbar.ui`, `nautilus-query-editor.c` |
+| `../nautilus-toolbar-layout/07-settings-button.patch` | шестерёнка не открывает поповер: `GtkButton` с `app.preferences`, класс `settings-button` | `nautilus-toolbar.ui/.c` |
+| `../nautilus-settings-window/01-preferences-window.patch` | окно настроек вместо `AdwPreferencesDialog`: сайдбар-карточка, 8 разделов, компактный размер | `src/resources/ui/nautilus-preferences-dialog.ui`, `src/nautilus-preferences-dialog.c` |
+| `../nautilus-settings-window/02-po-ru-settings.patch` | перевод новых строк окна (Поведение, Действия, Дата и время, …) | `po/ru.po` |
 | `../nautilus-toolbar-layout/04-header-tweaks.patch` | «⋯» → шестерёнка; кнопка режима без «▾» (`AdwSplitButton` → `GtkButton.view-toggle`), меню «Параметры отображения» вырезано | `src/resources/ui/nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `src/nautilus-view-controls.c` |
 | `../nautilus-toolbar-layout/05-search-pill.patch` | поиск — круглая лупа → разворачивается в пилюлю с полем ввода справа; клик мимо поля закрывает поиск; путь по ширине содержимого до 520 px | `nautilus-toolbar.ui/.c`, `nautilus-window-slot.c/.h`, `src/nautilus-pathbar.c` |
 | `../nautilus-toolbar-layout/06-search-icon.patch` | значок поиска — обычная лупа `system-search-symbolic` (кнопка и префикс поля) | `nautilus-toolbar.ui`, `src/nautilus-query-editor.c` |
@@ -61,6 +67,8 @@ make check-nautilus        # 7 проверок, код 1 при провале
 strings /usr/bin/nautilus | grep -cE 'show-place-|Show in Sidebar'   # >0 — наш
 strings /usr/bin/nautilus | grep -q 'nautilus_menu_icons_install'    # иконки меню
 strings /usr/bin/nautilus | grep -c 'view.send-email'                # 0 — пункт убран
+strings /usr/bin/nautilus | grep -q 'settings-action'                # окно настроек
+strings /usr/bin/nautilus | grep -q 'preferences-system-symbolic'    # шестерёнка-кнопка
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/nautilus.mo | grep -A1 '^msgid "Mo_ve to Trash"'   # msgstr "_Удалить"
 gsettings get org.gnome.nautilus.preferences hidden-places           # массив URI
 ```
@@ -72,8 +80,8 @@ gsettings get org.gnome.nautilus.preferences hidden-places           # масс�
 ## Состояние на 2026-12-10 (проверено)
 
 - Установлено `nautilus` / `nautilus-data` / `libnautilus-extension4` версии
-  **48.3-2+our4** — наша сборка (2026-12-10, лупа-поиск, путь по содержимому,
-  простая лупа). `make check-nautilus` проходит 7/7, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
+  **48.3-2+our5** — наша сборка (2026-12-10, окно настроек вместо поповера
+  «⋯»). `make check-nautilus` проходит 10/10, `hidden-places` содержит 7 URI (`starred`, `Videos`, `Music`,
   `Pictures`, `x-network-view`, `Documents`, `recent`). `gir1.2-nautilus-4.0`
   остаётся `48.3-2` — у него зависимость `>= 43~beta`, это нормально.
 - `deb-src` включён (trixie, security, updates, backports), `libgtk-4-dev` и
@@ -221,7 +229,7 @@ ls src/ | grep -E 'name-cell|list-view|grid-view|file\.c|rename'
 | 2 | `gtk.css` — вид | нулевой | ~1 ч, итеративно |
 | 3 | `06-hide-extensions.patch`: ключи + отрисовка + сортировка | **высокий** | 1–2 дня |
 | 4 | переименование, поиск, конфликты, коллизии | **высокий** | 1–2 дня |
-| 5 | переключатель в «Параметрах» | средний | 2–3 ч |
+| 5 | ~~переключатель в «Параметрах»~~ ✅ раздел «Сайдбар» в новом окне | — | сделано |
 | 6 | README, проверки, регресс-тест на следующей версии Nautilus | — | по обновлению |
 
 ## Где что искать

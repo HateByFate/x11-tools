@@ -24,6 +24,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-menu-icons/`](nautilus-menu-icons/) | Иконки в контекстном меню Nautilus: пересборка пакета с патчем, который вставляет иконки в штатные пункты GTK-меню. Заодно убирает «Отправить по эл. почте…» и «Видимые столбцы…» из разметки. Сборка теперь объединённая — `make menu-icons` ведёт в `nautilus-custom`. |
 | [`nautilus-places-hide/`](nautilus-places-hide/) | Скрытие мест в сайдбаре Nautilus правым кликом: «Скрыть» и подменю «Показывать в сайдбаре» с галочками; ключ `hidden-places` в настройках. Сборка теперь объединённая — `make places-hide` ведёт в `nautilus-custom`. |
 | [`nautilus-toolbar-layout/`](nautilus-toolbar-layout/) | Шапка Nautilus: одна общая полоса на всё окно, стрелки в пилюле, путь по ширине содержимого (до 520 px), поиск-лупа разворачивается в поле справа, меню-шестерёнка; сайдбар — плавающая карточка. Патчи на `nautilus-window.ui`, `nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `nautilus-window-slot.*`, `nautilus-pathbar.c` и небольшие C-правки. Сборка объединённая — `make nautilus-custom`. |
+| [`nautilus-settings-window/`](nautilus-settings-window/) | Окно настроек вместо поповера «⋯»: постоянный сайдбар с разделами (Общие, Поведение, Производительность, Дата и время, Сайдбар, Сочетания клавиш, Действия, О программе) в оформлении нашего окна файлов. Компактное 820×600, без «прыжка» размера. Шестерёнку в шапке делает `nautilus-toolbar-layout/07`. CSS — `make install-settings-css`. |
 
 ## Сборка
 
