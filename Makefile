@@ -134,10 +134,13 @@ check-menu:
 revert-menu:
 	sudo ./nautilus-menu/patch.sh --revert
 
-# Иконки в контекстном меню Nautilus: своя сборка пакета nautilus с патчем
-# (см. nautilus-menu-icons/README.md). Долго: ~5 минут и ~150 сборочных пакетов.
-menu-icons:
-	./nautilus-menu-icons/rebuild.sh
+# Объединённая сборка Nautilus: места в сайдбаре + иконки меню + перевод
+# (см. nautilus-custom/README.md). Долго: ~5 минут и ~150 сборочных пакетов.
+nautilus-custom:
+	./nautilus-custom/rebuild.sh
+
+install-nautilus-custom:
+	./nautilus-custom/rebuild.sh install
 
 # Иконочная тема для иконок меню: Fluent System Icons (MIT, Microsoft).
 # См. nautilus-menu-icons/README.md → «Своя тема иконок».
@@ -150,16 +153,13 @@ install-icons-theme:
 	@echo "иконки меню: $(ICONS_THEME) (тема Win11-Menus)"
 	@echo "откат: gsettings set org.gnome.desktop.interface icon-theme FluentFolders && nautilus -q"
 
-install-menu-icons:
-	./nautilus-menu-icons/rebuild.sh install
+# Старые имена целей ведут в объединённую сборку: отдельные сборки затирали
+# друг друга (общий /usr/bin/nautilus и nautilus.mo).
+menu-icons places-hide:
+	./nautilus-custom/rebuild.sh
 
-# Скрытие мест в сайдбаре Nautilus по правому клику: своя сборка пакета
-# (см. nautilus-places-hide/README.md). Долго: ~5 минут.
-places-hide:
-	./nautilus-places-hide/rebuild.sh
-
-install-places-hide:
-	./nautilus-places-hide/rebuild.sh install
+install-menu-icons install-places-hide:
+	./nautilus-custom/rebuild.sh install
 
 release: all
 	rm -rf release
@@ -197,4 +197,5 @@ clean:
 .PHONY: all tests test install install-templates install-scripts uninstall clean release deb \
         patch-labels check-labels revert-labels patch-menu check-menu revert-menu \
         menu-icons install-menu-icons \
-        places-hide install-places-hide
+        places-hide install-places-hide \
+        nautilus-custom install-nautilus-custom

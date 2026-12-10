@@ -1,0 +1,11 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -3552,7 +3552,7 @@
+ #: src/nautilus-mime-actions.c:611
+ #: src/resources/ui/nautilus-files-view-context-menus.ui:226
+ msgid "Mo_ve to Trash"
+-msgstr "_Отправить в корзину"
++msgstr "_Удалить"
+ 
+ #: src/nautilus-mime-actions.c:618
+ #, c-format

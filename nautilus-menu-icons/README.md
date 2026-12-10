@@ -51,13 +51,16 @@ gtk_widget_set_visible (self->image, has_icon && (self->iconic || !has_text));
 
 ## Сборка
 
+Сборка общая с местами в сайдбаре и переводом — см. [`../nautilus-custom/`](../nautilus-custom/),
+отдельная установка затирала бы их:
+
 ```sh
 sudo apt-get build-dep nautilus      # один раз
 sudo apt-get install gtk-doc-tools   # debian/rules собирает с -Ddocs=true
-./rebuild.sh                         # .deb в /tmp/opencode/nautilus-icons
-./rebuild.sh install                 # поставить
+make -C ~/x11-tools install-nautilus-custom
 ```
 
+`./rebuild.sh` здесь остался обёрткой над объединённой сборкой.
 Откат: `sudo apt install --reinstall nautilus`.
 
 ## После обновления пакета nautilus

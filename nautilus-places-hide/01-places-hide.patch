@@ -1,6 +1,5 @@
-diff -ruN a/data/org.gnome.nautilus.gschema.xml b/data/org.gnome.nautilus.gschema.xml
---- a/data/org.gnome.nautilus.gschema.xml	2026-12-10 06:16:25.098218736 +0300
-+++ b/data/org.gnome.nautilus.gschema.xml	2026-12-10 06:22:18.485115873 +0300
+--- a/data/org.gnome.nautilus.gschema.xml
++++ b/data/org.gnome.nautilus.gschema.xml
 @@ -193,6 +193,11 @@
        <summary>How to display file timestamps in the views</summary>
        <description>If set to 'simple', Files will show Today and Yesterday with time, otherwise the exact date without time. If set to 'detailed', it will always show the exact date and time.</description>
@@ -8,14 +7,13 @@ diff -ruN a/data/org.gnome.nautilus.gschema.xml b/data/org.gnome.nautilus.gschem
 +    <key name="hidden-places" type="as">
 +      <default>[]</default>
 +      <summary>Hidden places in the sidebar</summary>
-+      <description>URIs of the places that are not shown in the sidebar. Use the context menu of any place to hide it or to show all hidden places again.</description>
++      <description>URIs of the places that are not shown in the sidebar. Use the context menu of any place to hide it, and the “Show in Sidebar” submenu to choose which places are visible.</description>
 +    </key>
    </schema>
  
    <schema path="/org/gnome/nautilus/compression/" id="org.gnome.nautilus.compression" gettext-domain="nautilus">
-diff -ruN a/po/ru.po b/po/ru.po
---- a/po/ru.po	2026-12-10 06:22:10.577230636 +0300
-+++ b/po/ru.po	2026-12-10 06:22:18.489115815 +0300
+--- a/po/ru.po
++++ b/po/ru.po
 @@ -6703,3 +6703,9 @@
  
  #~ msgid "Reset zoom"
@@ -24,20 +22,32 @@ diff -ruN a/po/ru.po b/po/ru.po
 +msgid "_Hide"
 +msgstr "С_крыть"
 +
-+msgid "Show _Hidden Places"
-+msgstr "Показать скрытые пункты"
-diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessidebar.c
---- a/src/gtk/nautilusgtkplacessidebar.c	2026-12-10 06:16:25.098218736 +0300
-+++ b/src/gtk/nautilusgtkplacessidebar.c	2026-12-10 06:22:18.489115815 +0300
-@@ -355,6 +355,80 @@
++msgid "Show in Sidebar"
++msgstr "Показывать в сайдбаре"
+--- a/src/gtk/nautilusgtkplacessidebar.c
++++ b/src/gtk/nautilusgtkplacessidebar.c
+@@ -119,6 +119,11 @@
+ 
+   GActionGroup *row_actions;
+ 
++  /* stateful-действия подменю «Показывать в сайдбаре»: имя → URI.
++     Пересоздаются каждый раз, когда строится контекстное меню, потому
++     что состав мест (закладки, тома) может меняться. */
++  GHashTable *place_actions;
++
+ #ifdef HAVE_CLOUDPROVIDERS
+   CloudProvidersCollector *cloud_manager;
+   GList *unready_accounts;
+@@ -355,6 +360,65 @@
      }
  }
  
 +/* ── скрытые места (x11-tools/nautilus-places-hide) ──────────────────
 +   Список скрытых мест живёт в настройках: ключ hidden-places, массив
-+   URI. Место с таким URI не попадает в список сайдбара; вернуть его
-+   можно пунктом «Показать скрытые пункты» в контекстном меню любого
-+   места. Домашнюю папку скрыть нельзя — иначе возвращать будет негде. */
++   URI. Место с таким URI не попадает в список сайдбара. В контекстном
++   меню любого места есть пункт «Скрыть» и подменю с галочками, где
++   видно всё, что можно скрыть, и что скрыто сейчас. Домашнюю папку
++   скрыть нельзя — иначе меню будет негде открыть. */
 +
 +static gboolean
 +place_is_hidden (const char *uri)
@@ -91,26 +101,10 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
 +  g_ptr_array_unref (array);
 +}
 +
-+static guint
-+hidden_places_count (void)
-+{
-+  g_auto (GStrv) hidden = NULL;
-+  guint count = 0;
-+
-+  if (nautilus_preferences == NULL)
-+    return 0;
-+
-+  hidden = g_settings_get_strv (nautilus_preferences, "hidden-places");
-+  while (hidden[count] != NULL)
-+    count++;
-+
-+  return count;
-+}
-+
  static GtkWidget*
  add_place (NautilusGtkPlacesSidebar            *sidebar,
             NautilusGtkPlacesPlaceType           place_type,
-@@ -381,6 +455,9 @@
+@@ -381,6 +445,9 @@
    GtkGesture *gesture;
    char *eject_tooltip;
  
@@ -120,7 +114,7 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
    check_unmount_and_eject (mount, volume, drive,
                             &show_unmount, &show_eject);
  
-@@ -502,6 +579,27 @@
+@@ -502,6 +569,25 @@
    return g_filename_to_uri (home, NULL, NULL);
  }
  
@@ -130,11 +124,9 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
 +{
 +  g_autofree char *home_uri = NULL;
 +
-+  if (uri == NULL)
-+    return FALSE;
++  (void) place_type;
 +
-+  /* у закладок есть штатное «Убрать из закладок» */
-+  if (place_type == NAUTILUS_GTK_PLACES_BOOKMARK)
++  if (uri == NULL)
 +    return FALSE;
 +
 +  /* домашнюю папку не скрываем: с неё всегда можно вернуть остальные */
@@ -148,7 +140,7 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
  static char *
  get_desktop_directory_uri (void)
  {
-@@ -727,8 +825,9 @@
+@@ -727,8 +813,9 @@
                                        _("Trash"), start_icon, NULL, SCHEME_TRASH ":///",
                                        NULL, NULL, NULL, NULL, 0,
                                        _("Open Trash"));
@@ -160,7 +152,7 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
        g_object_unref (start_icon);
      }
  
-@@ -1005,7 +1104,9 @@
+@@ -1005,7 +1092,9 @@
                         nautilus_bookmark_get_name (l->data),
                         NULL,
                         NULL, mount_uri, NULL, NULL, NULL, NULL, index, tooltip);
@@ -171,7 +163,7 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
        index++;
  
        g_free (tooltip);
-@@ -2685,6 +2786,36 @@
+@@ -2685,6 +2774,22 @@
  
  }
  
@@ -191,37 +183,188 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
 +  update_places (sidebar);
 +}
 +
-+static void
-+unhide_all_shortcut_cb (GSimpleAction *action,
-+                        GVariant      *variant,
-+                        gpointer       data)
-+{
-+  NautilusGtkPlacesSidebar *sidebar = data;
-+
-+  if (nautilus_preferences == NULL)
-+    return;
-+
-+  g_settings_set_strv (nautilus_preferences, "hidden-places", NULL);
-+  update_places (sidebar);
-+}
-+
  static GActionEntry entries[] = {
    { .name = "open", .activate = open_shortcut_cb, .parameter_type = "i"},
    { .name = "open-other", .activate = open_shortcut_cb, .parameter_type = "i"},
-@@ -2698,6 +2829,8 @@
+@@ -2698,6 +2803,7 @@
    { .name = "stop", .activate = stop_shortcut_cb},
    { .name = "properties", .activate = properties_cb},
    { .name = "empty-trash", .activate = empty_trash_cb},
 +  { .name = "hide", .activate = hide_shortcut_cb},
-+  { .name = "unhide-all", .activate = unhide_all_shortcut_cb},
    { .name = "format", .activate = format_cb},
  };
  
-@@ -2907,6 +3040,27 @@
+@@ -2799,13 +2905,164 @@
+ }
+ #endif
+ 
++/* ── подменю «Показывать в сайдбаре» ─────────────────────────────────
++   Набор мест, которые можно скрыть, и их текущее состояние. Галочку
++   GtkPopoverMenu рисует для действия с boolean-состоянием, поэтому
++   каждому месту соответствует отдельное stateful-действие, а его URI
++   лежит в sidebar->place_actions. Действия пересоздаются при каждом
++   построении меню: закладки и тома появляются и исчезают. */
++
++static void
++toggle_place_cb (GSimpleAction *action,
++                 GVariant      *value,
++                 gpointer       user_data)
++{
++  NautilusGtkPlacesSidebar *sidebar = user_data;
++  const char *action_name = g_action_get_name (G_ACTION (action));
++  const char *uri = g_hash_table_lookup (sidebar->place_actions, action_name);
++  gboolean visible;
++
++  if (uri == NULL)
++    return;
++
++  visible = g_variant_get_boolean (value);
++  g_simple_action_set_state (action, value);
++  set_place_hidden (uri, !visible);
++  update_places (sidebar);
++}
++
++static void
++clear_place_actions (NautilusGtkPlacesSidebar *sidebar)
++{
++  GList *names, *l;
++
++  if (sidebar->place_actions == NULL)
++    return;
++
++  names = g_hash_table_get_keys (sidebar->place_actions);
++  for (l = names; l != NULL; l = l->next)
++    g_action_map_remove_action (G_ACTION_MAP (sidebar->row_actions), l->data);
++  g_list_free (names);
++
++  g_hash_table_remove_all (sidebar->place_actions);
++}
++
++static void
++append_place_toggle (NautilusGtkPlacesSidebar *sidebar,
++                     GMenu                    *menu,
++                     GHashTable               *listed,
++                     const char               *label,
++                     const char               *uri)
++{
++  g_autofree char *action_name = NULL;
++  g_autofree char *full_name = NULL;
++  GSimpleAction *action;
++  GMenuItem *item;
++  guint index;
++
++  if (uri == NULL || label == NULL || g_hash_table_contains (listed, uri))
++    return;
++
++  index = g_hash_table_size (sidebar->place_actions);
++  action_name = g_strdup_printf ("show-place-%u", index);
++  full_name = g_strdup_printf ("row.%s", action_name);
++
++  action = g_simple_action_new_stateful (action_name, NULL,
++                                         g_variant_new_boolean (!place_is_hidden (uri)));
++  g_signal_connect (action, "change-state", G_CALLBACK (toggle_place_cb), sidebar);
++  g_action_map_add_action (G_ACTION_MAP (sidebar->row_actions), G_ACTION (action));
++  g_object_unref (action);
++
++  g_hash_table_insert (sidebar->place_actions,
++                       g_strdup (action_name), g_strdup (uri));
++  g_hash_table_add (listed, g_strdup (uri));
++
++  item = g_menu_item_new (label, full_name);
++  g_menu_append_item (menu, item);
++  g_object_unref (item);
++}
++
++static GMenu *
++build_places_submenu (NautilusGtkPlacesSidebar *sidebar)
++{
++  GMenu *menu;
++  GHashTable *listed;
++  GList *bookmarks;
++  g_auto (GStrv) hidden = NULL;
++  int i;
++
++  menu = g_menu_new ();
++  listed = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
++
++  clear_place_actions (sidebar);
++
++  /* встроенные места; Home не трогаем — из него открывается меню */
++  if (should_show_recent (sidebar))
++    append_place_toggle (sidebar, menu, listed, _("Recent"), SCHEME_RECENT ":///");
++
++  append_place_toggle (sidebar, menu, listed, _("Starred"), SCHEME_STARRED ":///");
++
++  if (sidebar->show_desktop)
++    {
++      g_autofree char *desktop_uri = get_desktop_directory_uri ();
++      append_place_toggle (sidebar, menu, listed, _("Desktop"), desktop_uri);
++    }
++
++  append_place_toggle (sidebar, menu, listed, _("Network"), SCHEME_NETWORK_VIEW ":///");
++
++  if (sidebar->show_trash)
++    append_place_toggle (sidebar, menu, listed, _("Trash"), SCHEME_TRASH ":///");
++
++  /* закладки */
++  bookmarks = nautilus_bookmark_list_get_all (sidebar->bookmark_list);
++  for (GList *l = bookmarks; l != NULL; l = l->next)
++    {
++      g_autofree char *bookmark_uri = nautilus_bookmark_get_uri (l->data);
++
++      if (!place_can_be_hidden (NAUTILUS_GTK_PLACES_BOOKMARK, bookmark_uri))
++        continue;
++
++      append_place_toggle (sidebar, menu, listed,
++                           nautilus_bookmark_get_name (l->data), bookmark_uri);
++    }
++
++  /* скрытые места, которых нет среди встроенных и закладок: тома и пр. */
++  if (nautilus_preferences != NULL)
++    hidden = g_settings_get_strv (nautilus_preferences, "hidden-places");
++
++  for (i = 0; hidden != NULL && hidden[i] != NULL; i++)
++    {
++      g_autofree char *path = g_filename_from_uri (hidden[i], NULL, NULL);
++      g_autofree char *label = NULL;
++
++      if (g_hash_table_contains (listed, hidden[i]))
++        continue;
++
++      if (path != NULL)
++        {
++          label = g_filename_display_basename (path);
++        }
++      else
++        {
++          g_autoptr (GFile) file = g_file_new_for_uri (hidden[i]);
++          label = g_file_get_parse_name (file);
++        }
++
++      append_place_toggle (sidebar, menu, listed, label, hidden[i]);
++    }
++
++  g_hash_table_unref (listed);
++
++  return menu;
++}
++
+ /* Constructs the popover for the sidebar row if needed */
+ static void
+ create_row_popover (NautilusGtkPlacesSidebar *sidebar,
+                     NautilusGtkSidebarRow    *row)
+ {
+   NautilusGtkPlacesPlaceType type;
+-  GMenu *menu, *section;
++  GMenu *menu, *section, *submenu;
+   GMenuItem *item;
+   GMount *mount;
+   GVolume *volume;
+@@ -2907,6 +3164,27 @@
    g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
    g_object_unref (section);
  
-+  /* скрыть место / вернуть скрытые */
++  /* скрыть место / подменю «Показывать в сайдбаре» */
 +  section = g_menu_new ();
 +
 +  action = g_action_map_lookup_action (G_ACTION_MAP (sidebar->row_actions), "hide");
@@ -232,12 +375,12 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
 +  g_menu_append_item (section, item);
 +  g_object_unref (item);
 +
-+  action = g_action_map_lookup_action (G_ACTION_MAP (sidebar->row_actions), "unhide-all");
-+  g_simple_action_set_enabled (G_SIMPLE_ACTION (action), hidden_places_count () > 0);
-+  item = g_menu_item_new (_("Show _Hidden Places"), "row.unhide-all");
-+  g_menu_item_set_attribute (item, "hidden-when", "s", "action-disabled");
++  submenu = build_places_submenu (sidebar);
++  item = g_menu_item_new (_("Show in Sidebar"), NULL);
++  g_menu_item_set_submenu (item, G_MENU_MODEL (submenu));
 +  g_menu_append_item (section, item);
 +  g_object_unref (item);
++  g_object_unref (submenu);
 +
 +  g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
 +  g_object_unref (section);
@@ -245,7 +388,17 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
    if (is_trash) {
      section = g_menu_new ();
      item = g_menu_item_new (_("_Empty Trash…"), "row.empty-trash");
-@@ -3537,6 +3691,10 @@
+@@ -3446,6 +3724,9 @@
+ 
+   sidebar->open_flags = NAUTILUS_OPEN_FLAG_NORMAL;
+ 
++  sidebar->place_actions = g_hash_table_new_full (g_str_hash, g_str_equal,
++                                                  g_free, g_free);
++
+   NautilusApplication *app = NAUTILUS_APPLICATION (g_application_get_default ());
+   sidebar->bookmark_list = nautilus_application_get_bookmarks (app);
+   g_signal_connect_object (sidebar->bookmark_list, "changed",
+@@ -3537,6 +3818,10 @@
  
    sidebar->show_trash = TRUE;
  
@@ -256,7 +409,7 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
    /* populate the sidebar */
    update_places (sidebar);
  
-@@ -3639,6 +3797,10 @@
+@@ -3639,6 +3924,10 @@
        sidebar->trash_row = NULL;
      }
  
@@ -267,3 +420,11 @@ diff -ruN a/src/gtk/nautilusgtkplacessidebar.c b/src/gtk/nautilusgtkplacessideba
    if (sidebar->volume_monitor != NULL)
      {
        g_signal_handlers_disconnect_by_func (sidebar->volume_monitor,
+@@ -3695,6 +3984,7 @@
+ {
+   NautilusGtkPlacesSidebar *sidebar = NAUTILUS_GTK_PLACES_SIDEBAR (object);
+ 
++  g_clear_pointer (&sidebar->place_actions, g_hash_table_unref);
+   g_clear_object (&sidebar->row_actions);
+ 
+   g_clear_pointer (&sidebar->swin, gtk_widget_unparent);
