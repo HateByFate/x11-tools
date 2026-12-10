@@ -1,0 +1,1239 @@
+--- a/src/resources/ui/nautilus-preferences-dialog.ui
++++ b/src/resources/ui/nautilus-preferences-dialog.ui
+@@ -1,136 +1,561 @@
+ <?xml version="1.0" encoding="UTF-8"?>
++<!-- Окно настроек в дизайне нашей сборки: одна общая шапка на всё окно,
++     сайдбар — плавающая карточка (как placessidebar), рабочая область на
++     общем фоне окна. Структура повторяет nautilus-window.ui после патча
++     nautilus-toolbar-layout/02-single-topbar.
++
++     id строк (sort_folders_first_row, open_action_row, ...) сохранены как
++     были, поэтому nautilus_preferences_dialog_setup() не меняется.
++     Страницы shortcuts/actions/about наполняются из C. -->
+ <interface>
+   <requires lib="gtk" version="4.0"/>
+-  <object class="AdwPreferencesDialog" id="preferences_dialog">
+-    <property name="search_enabled">True</property>
+-    <child>
+-      <object class="AdwPreferencesPage">
+-        <property name="title" translatable="yes">General</property>
+-        <child>
+-          <object class="AdwPreferencesGroup">
+-            <property name="title" translatable="yes">General</property>
+-            <child>
+-              <object class="AdwSwitchRow" id="sort_folders_first_row">
+-                <property name="title" translatable="yes">Sort _Folders Before Files</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-            <child>
+-              <object class="AdwSwitchRow" id="use_tree_view_row">
+-                <property name="title" translatable="yes">_Expandable Folders in List View</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-            <child>
+-              <object class="AdwComboRow" id="open_action_row">
+-                <property name="title" translatable="yes">_Action to Open Items</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-          </object>
+-        </child>
+-        <child>
+-          <object class="AdwPreferencesGroup">
+-            <property name="title" translatable="yes">Optional Context Menu Actions</property>
+-            <property name="description" translatable="yes">Show more actions in the menus. Keyboard shortcuts can be used even if the actions are not shown.</property>
+-            <child>
+-              <object class="AdwSwitchRow" id="show_create_link_row">
+-                <property name="title" translatable="yes">Create _Link</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-            <child>
+-              <object class="AdwSwitchRow" id="show_delete_permanently_row">
+-                <property name="title" translatable="yes">_Delete Permanently</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-          </object>
+-        </child>
+-        <child>
+-          <object class="AdwPreferencesGroup">
+-            <property name="title" translatable="yes">Performance</property>
+-            <property name="description" translatable="yes">These features may cause slowdowns and excess network usage, especially when browsing files outside this device, such as on a remote server.</property>
+-            <child>
+-              <object class="AdwComboRow" id="search_recursive_row">
+-                <property name="title" translatable="yes">Search in Su_bfolders</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-            <child>
+-              <object class="AdwComboRow" id="thumbnails_row">
+-                <property name="title" translatable="yes">Show _Thumbnails</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-            <child>
+-              <object class="AdwComboRow" id="count_row">
+-                <property name="title" translatable="yes">_Count Number of Files in Folders</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-          </object>
+-        </child>
+-        <child>
+-          <object class="AdwPreferencesGroup">
+-            <property name="title" translatable="yes">Date and Time Format</property>
+-            <property name="description" translatable="yes">Choose how dates and times are displayed in list and grid views.</property>
+-            <child>
+-              <object class="AdwActionRow" id="date_format_simple_row">
+-                <property name="title" translatable="yes">_Simple</property>
+-                <property name="use_underline">True</property>
+-                <child type="prefix">
+-                  <object class="GtkCheckButton" id="date_format_simple_button">
+-                    <property name="valign">center</property>
+-                    <property name="action-name">preferences.date-time-format</property>
+-                    <property name="action-target">'simple'</property>
++  <requires lib="Adw" version="1.0"/>
++
++  <object class="AdwApplicationWindow" id="preferences_window">
++    <property name="title" translatable="yes">Preferences</property>
++    <property name="default-width">820</property>
++    <property name="default-height">600</property>
++    <property name="width-request">680</property>
++    <style>
++      <class name="nautilus-window"/>
++    </style>
++    <property name="content">
++      <object class="AdwToastOverlay">
++        <property name="child">
++          <object class="AdwToolbarView">
++            <child type="top">
++              <object class="AdwHeaderBar">
++                <property name="show-title">false</property>
++                <child type="start">
++                  <object class="GtkBox">
++                    <property name="spacing">10</property>
++                    <style>
++                      <class name="settings-title-pill"/>
++                    </style>
++                    <child>
++                      <object class="GtkImage">
++                        <property name="icon-name">preferences-system-symbolic</property>
++                      </object>
++                    </child>
++                    <child>
++                      <object class="GtkLabel">
++                        <property name="label" translatable="yes">Preferences</property>
++                        <property name="xalign">0</property>
++                      </object>
++                    </child>
+                   </object>
+                 </child>
+-                <property name="activatable-widget">date_format_simple_button</property>
+               </object>
+             </child>
+-            <child>
+-              <object class="AdwActionRow" id="date_format_detailed_row">
+-                <property name="title" translatable="yes">Deta_iled</property>
+-                <property name="use_underline">True</property>
+-                <child type="prefix">
+-                  <object class="GtkCheckButton" id="date_format_detailed_button">
+-                    <property name="group">date_format_simple_button</property>
+-                    <property name="valign">center</property>
+-                    <property name="action-name">preferences.date-time-format</property>
+-                    <property name="action-target">'detailed'</property>
++            <property name="content">
++              <object class="AdwOverlaySplitView" id="split_view">
++                <property name="enable-show-gesture">False</property>
++                <property name="enable-hide-gesture">False</property>
++                <property name="min-sidebar-width">220</property>
++                <property name="max-sidebar-width">270</property>
++                <property name="sidebar-width-unit">px</property>
++                <property name="sidebar-width-fraction">0.30</property>
++                <property name="sidebar">
++                  <object class="GtkScrolledWindow">
++                    <property name="hscrollbar-policy">automatic</property>
++                    <property name="vscrollbar-policy">automatic</property>
++                    <style>
++                      <class name="settings-card"/>
++                    </style>
++                    <property name="child">
++                      <object class="GtkListBox" id="sections_list">
++                        <property name="selection-mode">single</property>
++                        <style>
++                          <class name="navigation-sidebar"/>
++                          <class name="settings-list"/>
++                        </style>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <property name="selectable">false</property>
++                            <property name="activatable">false</property>
++                            <style>
++                              <class name="heading-row"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkLabel">
++                                <property name="label" translatable="yes">Preferences</property>
++                                <property name="xalign">0</property>
++                                <style>
++                                  <class name="heading"/>
++                                </style>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-general"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">view-grid-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">General</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-behavior"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">preferences-other-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">Behavior</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-performance"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">edit-find-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">Search</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-datetime"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">preferences-system-time-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">Date and Time</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-sidebar"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">sidebar-show-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">Sidebar</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <property name="selectable">false</property>
++                            <property name="activatable">false</property>
++                            <style>
++                              <class name="heading-row"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkLabel">
++                                <property name="label" translatable="yes">Application</property>
++                                <property name="xalign">0</property>
++                                <style>
++                                  <class name="heading"/>
++                                </style>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-shortcuts"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">preferences-desktop-keyboard-shortcuts-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">Keyboard Shortcuts</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-actions"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">system-run-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">Actions</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkListBoxRow">
++                            <style>
++                              <class name="page-about"/>
++                            </style>
++                            <property name="child">
++                              <object class="GtkBox">
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">help-about-symbolic</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="ellipsize">end</property>
++                                    <property name="label" translatable="yes">About</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">true</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++                      </object>
++                    </property>
+                   </object>
+-                </child>
+-                <property name="activatable-widget">date_format_detailed_button</property>
+-              </object>
+-            </child>
+-          </object>
+-        </child>
+-        <child>
+-          <object class="AdwPreferencesGroup">
+-            <property name="description" translatable="yes">Add information to be displayed beneath file and folder names. More information will appear when zooming closer.</property>
+-            <property name="title" translatable="yes">Grid View Captions</property>
+-            <child>
+-              <object class="AdwComboRow" id="captions_0_comborow">
+-                <property name="title" translatable="yes" context="the n-th position of an icon caption" comments="Translators: This is an ordinal number">Fi_rst</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-            <child>
+-              <object class="AdwComboRow" id="captions_1_comborow">
+-                <property name="title" translatable="yes" context="the n-th position of an icon caption" comments="Translators: This is an ordinal number">Seco_nd</property>
+-                <property name="use_underline">True</property>
+-              </object>
+-            </child>
+-            <child>
+-              <object class="AdwComboRow" id="captions_2_comborow">
+-                <property name="title" translatable="yes" context="the n-th position of an icon caption" comments="Translators: This is an ordinal number">T_hird</property>
+-                <property name="use_underline">True</property>
++                </property>
++
++                <property name="content">
++                  <object class="GtkScrolledWindow" id="content_scroller">
++                    <property name="propagate-natural-width">false</property>
++                    <property name="propagate-natural-height">false</property>
++                    <property name="hscrollbar-policy">automatic</property>
++                    <property name="vscrollbar-policy">automatic</property>
++                    <property name="child">
++                      <object class="GtkStack" id="stack">
++                        <property name="transition-type">none</property>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">general</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage">
++                                <property name="title" translatable="yes">General</property>
++                                <child>
++                                  <object class="AdwPreferencesGroup">
++                                    <property name="title" translatable="yes">General</property>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="sort_folders_first_row">
++                                        <property name="title" translatable="yes">Sort _Folders Before Files</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="use_tree_view_row">
++                                        <property name="title" translatable="yes">_Expandable Folders in List View</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwComboRow" id="open_action_row">
++                                        <property name="title" translatable="yes">_Action to Open Items</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="AdwPreferencesGroup">
++                                    <property name="description" translatable="yes">Add information to be displayed beneath file and folder names. More information will appear when zooming closer.</property>
++                                    <property name="title" translatable="yes">Grid View Captions</property>
++                                    <child>
++                                      <object class="AdwComboRow" id="captions_0_comborow">
++                                        <property name="title" translatable="yes" context="the n-th position of an icon caption" comments="Translators: This is an ordinal number">Fi_rst</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwComboRow" id="captions_1_comborow">
++                                        <property name="title" translatable="yes" context="the n-th position of an icon caption" comments="Translators: This is an ordinal number">Seco_nd</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwComboRow" id="captions_2_comborow">
++                                        <property name="title" translatable="yes" context="the n-th position of an icon caption" comments="Translators: This is an ordinal number">T_hird</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">behavior</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage">
++                                <property name="title" translatable="yes">Behavior</property>
++                                <child>
++                                  <object class="AdwPreferencesGroup">
++                                    <property name="title" translatable="yes">Optional Context Menu Actions</property>
++                                    <property name="description" translatable="yes">Show more actions in the menus. Keyboard shortcuts can be used even if the actions are not shown.</property>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="show_create_link_row">
++                                        <property name="title" translatable="yes">Create _Link</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwSwitchRow" id="show_delete_permanently_row">
++                                        <property name="title" translatable="yes">_Delete Permanently</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">performance</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage">
++                                <property name="title" translatable="yes">Performance</property>
++                                <child>
++                                  <object class="AdwPreferencesGroup">
++                                    <property name="title" translatable="yes">Performance</property>
++                                    <property name="description" translatable="yes">These features may cause slowdowns and excess network usage, especially when browsing files outside this device, such as on a remote server.</property>
++                                    <child>
++                                      <object class="AdwComboRow" id="search_recursive_row">
++                                        <property name="title" translatable="yes">Search in Su_bfolders</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwComboRow" id="thumbnails_row">
++                                        <property name="title" translatable="yes">Show _Thumbnails</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwComboRow" id="count_row">
++                                        <property name="title" translatable="yes">_Count Number of Files in Folders</property>
++                                        <property name="use_underline">True</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">datetime</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage">
++                                <property name="title" translatable="yes">Date and Time Format</property>
++                                <child>
++                                  <object class="AdwPreferencesGroup">
++                                    <property name="title" translatable="yes">Date and Time Format</property>
++                                    <property name="description" translatable="yes">Choose how dates and times are displayed in list and grid views.</property>
++                                    <child>
++                                      <object class="AdwActionRow" id="date_format_simple_row">
++                                        <property name="title" translatable="yes">_Simple</property>
++                                        <property name="use_underline">True</property>
++                                        <child type="prefix">
++                                          <object class="GtkCheckButton" id="date_format_simple_button">
++                                            <property name="valign">center</property>
++                                            <property name="action-name">preferences.date-time-format</property>
++                                            <property name="action-target">'simple'</property>
++                                          </object>
++                                        </child>
++                                        <property name="activatable-widget">date_format_simple_button</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwActionRow" id="date_format_detailed_row">
++                                        <property name="title" translatable="yes">Deta_iled</property>
++                                        <property name="use_underline">True</property>
++                                        <child type="prefix">
++                                          <object class="GtkCheckButton" id="date_format_detailed_button">
++                                            <property name="group">date_format_simple_button</property>
++                                            <property name="valign">center</property>
++                                            <property name="action-name">preferences.date-time-format</property>
++                                            <property name="action-target">'detailed'</property>
++                                          </object>
++                                        </child>
++                                        <property name="activatable-widget">date_format_detailed_button</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">sidebar</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage">
++                                <property name="title" translatable="yes">Sidebar</property>
++                                <child>
++                                  <object class="AdwPreferencesGroup" id="places_group">
++                                    <property name="title" translatable="yes">Sidebar</property>
++                                    <property name="description" translatable="yes">Uncheck a section to hide it from the sidebar.</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">shortcuts</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage" id="shortcuts_page">
++                                <property name="title" translatable="yes">Keyboard Shortcuts</property>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">actions</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage" id="actions_page">
++                                <property name="title" translatable="yes">Actions</property>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++
++                        <child>
++                          <object class="GtkStackPage">
++                            <property name="name">about</property>
++                            <property name="child">
++                              <object class="AdwPreferencesPage" id="about_page">
++                                <property name="title" translatable="yes">About</property>
++                              </object>
++                            </property>
++                          </object>
++                        </child>
++                      </object>
++                    </property>
++                  </object>
++                </property>
+               </object>
+-            </child>
++            </property>
+           </object>
+-        </child>
++        </property>
+       </object>
+-    </child>
++    </property>
+   </object>
+ </interface>
+--- a/src/nautilus-preferences-dialog.c
++++ b/src/nautilus-preferences-dialog.c
+@@ -384,34 +384,537 @@
+     nautilus_preferences_dialog_setup_icon_caption_page (builder);
+ }
+ 
++/* ── окно настроек в дизайне нашей сборки ──────────────────────────
++ * Раньше здесь был AdwPreferencesDialog (страницы в стеке). Теперь — окно
++ * с постоянным сайдбаром: AdwApplicationWindow → AdwToolbarView →
++ * AdwOverlaySplitView, как в patched nautilus-window.ui. Из этого же окна
++ * доступно всё, что раньше вызывалось из меню «⋯»: сочетания клавиш,
++ * действия окна, справка и «О файлах». */
++
++typedef struct
++{
++    const char *group;
++    const char *title;
++    const char *accel;
++    const char *action;
++} SettingsCommand;
++
++typedef struct
++{
++    GtkWidget *row;
++    char *uri;
++} SettingsPlaceBinding;
++
++static GtkWidget *settings_window = NULL;
++
++static void
++settings_free_place (gpointer  data,
++                     GClosure *closure)
++{
++    SettingsPlaceBinding *binding = data;
++
++    (void) closure;
++    g_free (binding->uri);
++    g_free (binding);
++}
++
++/* win.* действуют на окно файлов, app.* — на приложение, поэтому цель
++ * клика — любое окно Nautilus, кроме самого окна настроек. */
++static GtkWidget *
++settings_action_target (void)
++{
++    GApplication *application = g_application_get_default ();
++    GList *windows;
++
++    if (!G_IS_APPLICATION (application))
++    {
++        return NULL;
++    }
++
++    windows = gtk_application_get_windows (GTK_APPLICATION (application));
++
++    for (GList *l = windows; l != NULL; l = l->next)
++    {
++        if (l->data != settings_window && GTK_IS_WINDOW (l->data))
++        {
++            return GTK_WIDGET (l->data);
++        }
++    }
++
++    return NULL;
++}
++
++static void
++settings_command_activated (AdwActionRow *row,
++                            gpointer      user_data)
++{
++    const char *action = g_object_get_data (G_OBJECT (row), "settings-action");
++    GtkWidget *target = settings_action_target ();
++
++    (void) user_data;
++
++    if (action != NULL && target != NULL)
++    {
++        gtk_widget_activate_action (target, action, NULL);
++    }
++}
++
++/* Сочетания клавиш в po/ru.po лежат с контекстом "shortcut window" —
++ * g_dpgettext2 позволяет переиспользовать готовый перевод help-overlay. */
++static const char *
++settings_translate (const char *title,
++                    const char *context)
++{
++    return context != NULL ? g_dpgettext2 (NULL, context, title) : _(title);
++}
++
++static void
++settings_add_command (AdwPreferencesGroup *group,
++                      const SettingsCommand *command,
++                      const char *context)
++{
++    AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
++
++    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row),
++                                   settings_translate (command->title, context));
++
++    if (command->accel != NULL)
++    {
++        GtkWidget *accel = gtk_label_new (command->accel);
++
++        gtk_widget_add_css_class (accel, "dim-label");
++        gtk_widget_add_css_class (accel, "caption");
++        adw_action_row_add_suffix (row, accel);
++    }
++
++    if (command->action != NULL)
++    {
++        g_object_set_data (G_OBJECT (row), "settings-action", (gpointer) command->action);
++        g_signal_connect (row, "activated", G_CALLBACK (settings_command_activated), NULL);
++    }
++
++    adw_preferences_group_add (group, GTK_WIDGET (row));
++}
++
++static void
++settings_add_info (AdwPreferencesGroup *group,
++                   const char *title,
++                   const char *value)
++{
++    AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
++
++    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), title);
++    adw_action_row_set_subtitle (row, value);
++    adw_preferences_group_add (group, GTK_WIDGET (row));
++}
++
++static void
++settings_setup_commands (GtkBuilder            *builder,
++                         const char            *page_id,
++                         const SettingsCommand *commands,
++                         guint                  n_commands,
++                         const char            *context)
++{
++    AdwPreferencesPage *page = ADW_PREFERENCES_PAGE (gtk_builder_get_object (builder, page_id));
++    AdwPreferencesGroup *group = NULL;
++
++    if (page == NULL)
++    {
++        return;
++    }
++
++    for (guint i = 0; i < n_commands; i++)
++    {
++        if (commands[i].group != NULL)
++        {
++            group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
++            adw_preferences_group_set_title (group,
++                                             settings_translate (commands[i].group, context));
++            adw_preferences_page_add (page, group);
++        }
++
++        if (group != NULL)
++        {
++            settings_add_command (group, &commands[i], context);
++        }
++    }
++}
++
++static void
++settings_place_toggled (GObject    *object,
++                        GParamSpec *pspec,
++                        gpointer    user_data)
++{
++    SettingsPlaceBinding *binding = user_data;
++    g_autofree char **current = g_settings_get_strv (nautilus_preferences, "hidden-places");
++    g_autoptr (GPtrArray) items = g_ptr_array_new ();
++    gboolean active = adw_switch_row_get_active (ADW_SWITCH_ROW (binding->row));
++
++    (void) object;
++    (void) pspec;
++
++    /* hidden-places — список СКРЫТЫХ мест: тумблер включён = показывать,
++     * значит URI из списка убираем, выключен — добавляем. */
++    for (guint i = 0; current[i] != NULL; i++)
++    {
++        if (g_strcmp0 (current[i], binding->uri) != 0)
++        {
++            g_ptr_array_add (items, current[i]);
++        }
++    }
++
++    if (!active)
++    {
++        g_ptr_array_add (items, (gpointer) binding->uri);
++    }
++
++    g_ptr_array_add (items, NULL);
++    g_settings_set_strv (nautilus_preferences, "hidden-places",
++                         (const char * const *) items->pdata);
++}
++
++static void
++settings_add_place (AdwPreferencesGroup *group,
++                    const char          *title,
++                    const char          *uri)
++{
++    g_autofree char **hidden = g_settings_get_strv (nautilus_preferences, "hidden-places");
++    gboolean visible = TRUE;
++    GtkWidget *row;
++    SettingsPlaceBinding *binding;
++
++    for (guint i = 0; hidden[i] != NULL; i++)
++    {
++        if (g_strcmp0 (hidden[i], uri) == 0)
++        {
++            visible = FALSE;
++            break;
++        }
++    }
++
++    row = adw_switch_row_new ();
++    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _(title));
++    adw_switch_row_set_active (ADW_SWITCH_ROW (row), visible);
++    adw_preferences_group_add (group, row);
++
++    binding = g_new0 (SettingsPlaceBinding, 1);
++    binding->row = row;
++    binding->uri = g_strdup (uri);
++    g_signal_connect_data (row, "notify::active",
++                           G_CALLBACK (settings_place_toggled), binding,
++                           settings_free_place, 0);
++}
++
++static void
++settings_setup_places (GtkBuilder *builder)
++{
++    AdwPreferencesGroup *group = ADW_PREFERENCES_GROUP (gtk_builder_get_object (builder, "places_group"));
++    g_autofree char *documents = g_filename_to_uri (g_get_user_special_dir (G_USER_DIRECTORY_DOCUMENTS), NULL, NULL);
++    g_autofree char *pictures = g_filename_to_uri (g_get_user_special_dir (G_USER_DIRECTORY_PICTURES), NULL, NULL);
++    g_autofree char *music = g_filename_to_uri (g_get_user_special_dir (G_USER_DIRECTORY_MUSIC), NULL, NULL);
++    g_autofree char *videos = g_filename_to_uri (g_get_user_special_dir (G_USER_DIRECTORY_VIDEOS), NULL, NULL);
++
++    if (group == NULL)
++    {
++        return;
++    }
++
++    settings_add_place (group, "Documents", documents);
++    settings_add_place (group, "Pictures", pictures);
++    settings_add_place (group, "Music", music);
++    settings_add_place (group, "Videos", videos);
++    settings_add_place (group, "Recent", "recent:///");
++    settings_add_place (group, "Starred", "starred:///");
++    settings_add_place (group, "Network", "x-network-view:///");
++}
++
++/* Сочетания клавиш — 1:1 из src/resources/gtk/help-overlay.ui.
++ * Строки намеренно совпадают с msgid help-overlay, чтобы работал
++ * уже существующий перевод из po/ru.po. */
++static const SettingsCommand settings_shortcuts[] =
++{
++    { "General", "New Window", "Ctrl+N", "app.clone-window" },
++    { NULL, "Close Window or Tab", "Ctrl+W", "win.close-current-view" },
++    { NULL, "Quit", "Ctrl+Q", "app.quit" },
++    { NULL, "Search Everywhere", "Ctrl+Shift+F", NULL },
++    { NULL, "Search Current Folder", "Ctrl+F", NULL },
++    { NULL, "Bookmark Current Location", "Ctrl+D", NULL },
++    { NULL, "Show Help", "F1", "app.help" },
++    { NULL, "Show Preferences", "Ctrl+,", "app.preferences" },
++    { NULL, "Shortcuts", "Ctrl+F1", "win.show-help-overlay" },
++    { NULL, "Undo", "Ctrl+Z", "win.undo" },
++    { NULL, "Redo", "Ctrl+Shift+Z", "win.redo" },
++
++    { "Opening", "Open", "Enter, Ctrl+O", NULL },
++    { NULL, "Open in New Tab", "Ctrl+Enter", NULL },
++    { NULL, "Open in New Window", "Shift+Enter", NULL },
++    { NULL, "Open Item Location (Search and Recent Only)", "Ctrl+Alt+O", NULL },
++    { NULL, "Open With Default App", "Ctrl+O, Alt+Down", NULL },
++
++    { "Tabs", "New Tab", "Ctrl+T", "win.new-tab" },
++    { NULL, "Go to Previous Tab", "Ctrl+Page Up", NULL },
++    { NULL, "Go to Next Tab", "Ctrl+Page Down", NULL },
++    { NULL, "Open Tab", "Alt+0…8", NULL },
++    { NULL, "Move Tab Left", "Ctrl+Shift+Page Up", "win.tab-move-left" },
++    { NULL, "Move Tab Right", "Ctrl+Shift+Page Down", "win.tab-move-right" },
++    { NULL, "Restore Closed Tab", "Ctrl+Shift+T", "win.restore-tab" },
++
++    { "Navigation", "Go Back", "Alt+Left", NULL },
++    { NULL, "Go Forward", "Alt+Right", NULL },
++    { NULL, "Go Up", "Alt+Up", NULL },
++    { NULL, "Go Down", "Alt+Down", NULL },
++    { NULL, "Go to Home Folder", "Alt+Home", NULL },
++    { NULL, "Enter Location", "Ctrl+L", NULL },
++    { NULL, "Location Bar With Root Location", "/", NULL },
++    { NULL, "Location Bar With Home Location", "~", NULL },
++
++    { "View", "Zoom In", "Ctrl++", NULL },
++    { NULL, "Zoom Out", "Ctrl+-", NULL },
++    { NULL, "Reset Zoom", "Ctrl+0", NULL },
++    { NULL, "Refresh View", "F5, Ctrl+R", NULL },
++    { NULL, "Show/Hide Hidden Files", "Ctrl+H", NULL },
++    { NULL, "Show/Hide Sidebar", "F9", "win.toggle-sidebar" },
++    { NULL, "Open Current Folder Menu", "F10", "win.current-location-menu" },
++    { NULL, "List View", "Ctrl+1", NULL },
++    { NULL, "Grid View", "Ctrl+2", NULL },
++    { NULL, "Expand Folder", "Right", NULL },
++    { NULL, "Collapse Folder", "Left", NULL },
++
++    { "Editing", "Create Folder", "Ctrl+Shift+N", NULL },
++    { NULL, "Rename", "F2", NULL },
++    { NULL, "Move to Trash", "Delete", NULL },
++    { NULL, "Delete Permanently", "Shift+Delete", NULL },
++    { NULL, "Create Link to Copied Item", "Ctrl+M", NULL },
++    { NULL, "Create Link to Selected Item", "Ctrl+Shift+M", NULL },
++    { NULL, "Cut", "Ctrl+X", NULL },
++    { NULL, "Copy", "Ctrl+C", NULL },
++    { NULL, "Paste", "Ctrl+V", NULL },
++    { NULL, "Select All", "Ctrl+A", NULL },
++    { NULL, "Invert Selection", "Ctrl+Shift+I", NULL },
++    { NULL, "Select Items Matching", "Ctrl+S", NULL },
++    { NULL, "Show Item Properties", "Ctrl+I, Alt+Enter", NULL },
++};
++
++static const SettingsCommand settings_actions[] =
++{
++    { "Actions", "New Window", "Ctrl+N", "app.clone-window" },
++    { NULL, "New Tab", "Ctrl+T", "win.new-tab" },
++    { NULL, "Restore Closed Tab", "Ctrl+Shift+T", "win.restore-tab" },
++    { NULL, "Close Window or Tab", "Ctrl+W", "win.close-current-view" },
++    { NULL, "Undo", "Ctrl+Z", "win.undo" },
++    { NULL, "Redo", "Ctrl+Shift+Z", "win.redo" },
++    { NULL, "Quit", "Ctrl+Q", "app.quit" },
++};
++
++static void
++settings_setup_about (GtkBuilder *builder)
++{
++    AdwPreferencesPage *page = ADW_PREFERENCES_PAGE (gtk_builder_get_object (builder, "about_page"));
++    AdwPreferencesGroup *group;
++    g_autofree char *adw_version = g_strdup_printf ("%d.%d.%d",
++                                                    adw_get_major_version (),
++                                                    adw_get_minor_version (),
++                                                    adw_get_micro_version ());
++    g_autofree char *gtk_version = g_strdup_printf ("%d.%d.%d",
++                                                    gtk_get_major_version (),
++                                                    gtk_get_minor_version (),
++                                                    gtk_get_micro_version ());
++
++    if (page == NULL)
++    {
++        return;
++    }
++
++    settings_add_info (group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ()),
++                       "Nautilus", PACKAGE_VERSION);
++    adw_preferences_group_set_title (group, _("About"));
++    adw_preferences_page_add (page, group);
++    settings_add_info (group, "libadwaita", adw_version);
++    settings_add_info (group, "GTK", gtk_version);
++
++    group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
++    adw_preferences_page_add (page, group);
++    settings_add_command (group, &(SettingsCommand) { NULL, "Help", "F1", "app.help" }, NULL);
++    settings_add_command (group, &(SettingsCommand) { NULL, "About Files", NULL, "app.about" }, NULL);
++}
++
++/* Внутренние прокрутки AdwPreferencesPage гасим: крутит внешний
++ * GtkScrolledWindow из .ui, иначе их ширина участвует в минимальном
++ * размере окна и окно меняет размер при смене страницы. */
++static void
++settings_disable_inner_scrolling (GtkWidget *widget)
++{
++    for (GtkWidget *child = gtk_widget_get_first_child (widget);
++         child != NULL;
++         child = gtk_widget_get_next_sibling (child))
++    {
++        if (GTK_IS_SCROLLED_WINDOW (child))
++        {
++            gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (child),
++                                            GTK_POLICY_NEVER,
++                                            GTK_POLICY_NEVER);
++        }
++        else
++        {
++            settings_disable_inner_scrolling (child);
++        }
++    }
++}
++
++static const char *
++settings_row_page (GtkListBoxRow *row)
++{
++    const char * const *classes = (const char * const *) gtk_widget_get_css_classes (GTK_WIDGET (row));
++
++    for (guint i = 0; classes[i] != NULL; i++)
++    {
++        if (g_str_has_prefix (classes[i], "page-"))
++        {
++            return classes[i] + strlen ("page-");
++        }
++    }
++
++    return NULL;
++}
++
++static gboolean
++settings_scroll_to_top (gpointer user_data)
++{
++    GtkAdjustment *adjustment = user_data;
++
++    gtk_adjustment_set_value (adjustment, 0);
++    g_object_unref (adjustment);
++
++    return G_SOURCE_REMOVE;
++}
++
++static void
++settings_section_activated (GtkListBox    *list,
++                            GtkListBoxRow *row,
++                            gpointer       user_data)
++{
++    GtkStack *stack = GTK_STACK (user_data);
++    const char *page = settings_row_page (row);
++    GtkWidget *parent;
++
++    (void) list;
++
++    if (page == NULL)
++    {
++        return;
++    }
++
++    gtk_stack_set_visible_child_name (stack, page);
++
++    /* Общий скроллер один на все разделы: без сброса новая страница
++     * открывается на той же позиции, что и предыдущая. */
++    parent = gtk_widget_get_parent (GTK_WIDGET (stack));
++
++    if (GTK_IS_SCROLLED_WINDOW (parent))
++    {
++        GtkAdjustment *adjustment = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (parent));
++
++        g_idle_add (settings_scroll_to_top, g_object_ref (adjustment));
++    }
++}
++
++static void
++settings_select_first_row (GtkBuilder *builder)
++{
++    GtkListBox *list = GTK_LIST_BOX (gtk_builder_get_object (builder, "sections_list"));
++
++    for (GtkWidget *child = gtk_widget_get_first_child (GTK_WIDGET (list));
++         child != NULL;
++         child = gtk_widget_get_next_sibling (child))
++    {
++        if (settings_row_page (GTK_LIST_BOX_ROW (child)) != NULL)
++        {
++            gtk_list_box_select_row (list, GTK_LIST_BOX_ROW (child));
++            return;
++        }
++    }
++}
++
++static void
++settings_free_builder (gpointer  data,
++                       GClosure *closure)
++{
++    (void) closure;
++    g_object_unref (data);
++}
++
++static void
++settings_setup_sections (GtkBuilder *builder)
++{
++    GtkWidget *list = GTK_WIDGET (gtk_builder_get_object (builder, "sections_list"));
++    GtkWidget *stack = GTK_WIDGET (gtk_builder_get_object (builder, "stack"));
++
++    g_signal_connect_data (list, "row-activated",
++                           G_CALLBACK (settings_section_activated),
++                           g_object_ref (stack), settings_free_builder, 0);
++}
++
+ void
+ nautilus_preferences_dialog_show (GtkWidget *parent)
+ {
+-    static AdwPreferencesDialog *preferences_dialog = NULL;
+     g_autoptr (GtkBuilder) builder = NULL;
+     g_autoptr (GSimpleActionGroup) action_group = g_simple_action_group_new ();
+     g_autoptr (GAction) date_time_action = NULL;
++    g_autoptr (GError) error = NULL;
++    AdwApplicationWindow *window;
++    GtkApplication *application;
+ 
+-    if (preferences_dialog != NULL)
++    if (settings_window != NULL)
+     {
+-        /* Destroy existing window, which might be hidden behind other windows,
+-         * attached to another parent. */
+-        adw_dialog_force_close (ADW_DIALOG (preferences_dialog));
+-        g_clear_weak_pointer (&preferences_dialog);
++        gtk_window_present (GTK_WINDOW (settings_window));
++        return;
+     }
+ 
+-    builder = gtk_builder_new_from_resource ("/org/gnome/nautilus/ui/nautilus-preferences-dialog.ui");
+-    nautilus_preferences_dialog_setup (builder);
++    builder = gtk_builder_new ();
+ 
+-    preferences_dialog = ADW_PREFERENCES_DIALOG (gtk_builder_get_object (builder, "preferences_dialog"));
+-    g_object_add_weak_pointer (G_OBJECT (preferences_dialog), (gpointer *) &preferences_dialog);
++    if (!gtk_builder_add_from_resource (builder,
++                                        "/org/gnome/nautilus/ui/nautilus-preferences-dialog.ui",
++                                        &error))
++    {
++        g_warning ("Failed to build preferences window: %s", error->message);
++        return;
++    }
++
++    nautilus_preferences_dialog_setup (builder);
+ 
+     date_time_action = g_settings_create_action (nautilus_preferences,
+                                                  NAUTILUS_PREFERENCES_DATE_TIME_FORMAT);
+     g_action_map_add_action (G_ACTION_MAP (action_group), date_time_action);
+-    gtk_widget_insert_action_group (GTK_WIDGET (preferences_dialog),
++
++    window = ADW_APPLICATION_WINDOW (gtk_builder_get_object (builder, "preferences_window"));
++
++    gtk_widget_insert_action_group (GTK_WIDGET (window),
+                                     "preferences",
+                                     G_ACTION_GROUP (action_group));
+ 
+-    adw_dialog_present (ADW_DIALOG (preferences_dialog), parent);
++    settings_setup_places (builder);
++    settings_setup_commands (builder, "shortcuts_page",
++                             settings_shortcuts, G_N_ELEMENTS (settings_shortcuts),
++                             "shortcut window");
++    settings_setup_commands (builder, "actions_page",
++                             settings_actions, G_N_ELEMENTS (settings_actions),
++                             "shortcut window");
++    settings_setup_about (builder);
++    settings_setup_sections (builder);
++    /* только прокрутки внутри страниц, внешний скроллер не трогаем */
++    settings_disable_inner_scrolling (GTK_WIDGET (gtk_builder_get_object (builder, "stack")));
++
++    application = parent != NULL ? gtk_window_get_application (GTK_WINDOW (parent)) : NULL;
++
++    if (application != NULL)
++    {
++        gtk_window_set_application (GTK_WINDOW (window), application);
++    }
++
++    settings_window = GTK_WIDGET (window);
++    g_object_add_weak_pointer (G_OBJECT (window), (gpointer *) &settings_window);
++
++    settings_select_first_row (builder);
++
++    gtk_window_present (GTK_WINDOW (window));
+ }

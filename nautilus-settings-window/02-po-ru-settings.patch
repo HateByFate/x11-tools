@@ -1,0 +1,42 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -6709,3 +6709,39 @@
+ 
+ msgid "Show in Sidebar"
+ msgstr "Показывать в сайдбаре"
++
++msgid "Behavior"
++msgstr "Поведение"
++
++msgid "Application"
++msgstr "Приложение"
++
++msgid "Actions"
++msgstr "Действия"
++
++msgid "About"
++msgstr "О программе"
++
++msgid "Preferences"
++msgstr "Настройки"
++
++msgid "Keyboard Shortcuts"
++msgstr "Сочетания клавиш"
++
++msgid "Date and Time"
++msgstr "Дата и время"
++
++msgid "Pictures"
++msgstr "Изображения"
++
++msgid "Videos"
++msgstr "Видео"
++
++msgid "Help"
++msgstr "Справка"
++
++msgid "About Files"
++msgstr "О файлах"
++
++msgid "Uncheck a section to hide it from the sidebar."
++msgstr "Снимите галочку, чтобы скрыть раздел из боковой панели."

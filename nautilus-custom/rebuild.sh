@@ -12,7 +12,10 @@
 #     отображения» (nautilus-toolbar-layout, патч 04);
 #   • поиск — лупа, которая разворачивается в пилюлю справа, путь по
 #     ширине содержимого; клик мимо поля закрывает поиск (патч 05);
-#   • значок поиска — обычная лупа, а не «папка с лупой» (патч 06).
+#   • значок поиска — обычная лупа, а не «папка с лупой» (патч 06);
+#   • шестерёнка открывает полноценное окно настроек с сайдбаром вместо
+#     поповера «⋯»; в окно переехали сочетания клавиш, действия окна,
+#     справка и «О файлах» (nautilus-toolbar-layout/07 + nautilus-settings-window).
 #
 # Раньше это были отдельные сборки, и установка одной затирала другую
 # (у всех один /usr/bin/nautilus и один nautilus.mo). Теперь пакет один.
@@ -30,6 +33,7 @@ ROOT=$(cd "$HERE/.." && pwd)
 PLACES=$ROOT/nautilus-places-hide
 ICONS=$ROOT/nautilus-menu-icons
 TOOLBAR=$ROOT/nautilus-toolbar-layout
+SETTINGS=$ROOT/nautilus-settings-window
 WORK=${WORKDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nautilus-custom}
 # Версия Nautilus в trixie меняется — каталог ищем, а не зашиваем.
 SRC=$(find "$WORK" -maxdepth 1 -type d -name 'nautilus-[0-9]*' 2>/dev/null | sort -V | tail -n1)
@@ -54,7 +58,7 @@ cd "$SRC"
 # новее оригинала — плюс-версия больше по правилам сравнения Debian.
 # Суффикс переписываем, а не добавляем: дерево может прийти из прошлой
 # сборки с +our1, иначе получилось бы +our1+our2.
-OUR=+our4
+OUR=+our5
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -123,6 +127,26 @@ fi
 # а не «папка с лупой»: и на кнопке, и в префиксе открытого поля поиска.
 if ! grep -q 'system-search-symbolic' src/resources/ui/nautilus-toolbar.ui; then
     patch -p1 --forward < "$TOOLBAR/06-search-icon.patch"
+fi
+
+# Шестерёнка больше не показывает поповер «⋯»: это обычная кнопка с
+# действием app.preferences, она открывает окно настроек. Функция
+# nautilus_toolbar_set_app_menu остаётся пустой, чтобы не менять окно.
+if ! grep -q 'class name="settings-button"' src/resources/ui/nautilus-toolbar.ui; then
+    patch -p1 --forward < "$TOOLBAR/07-settings-button.patch"
+fi
+
+# Окно настроек вместо AdwPreferencesDialog: AdwApplicationWindow →
+# AdwToolbarView → AdwOverlaySplitView, сайдбар-карточка, компактный
+# размер. В окно переехали сочетания клавиш, действия, справка и
+# «О файлах». id строк прежние, привязки к gsettings не менялись.
+if ! grep -q 'settings-card' src/resources/ui/nautilus-preferences-dialog.ui; then
+    patch -p1 --forward < "$SETTINGS/01-preferences-window.patch"
+fi
+
+# Переводы новых строк окна (Поведение, Действия, Сочетания клавиш, …).
+if ! grep -q '^msgid "Behavior"$' po/ru.po; then
+    patch -p1 --forward < "$SETTINGS/02-po-ru-settings.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej и «полусобранный» Nautilus.

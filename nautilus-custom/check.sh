@@ -53,14 +53,40 @@ else
     bad "нет msgunfmt (пакет gettext) — перевод не проверить"
 fi
 
-# 5. Единая шапка: кнопка «⋯» перенесена в NautilusToolbar (патч 02/03).
+# 5. Единая шапка: кнопка меню/настроек перенесена в NautilusToolbar (патч 02).
 if strings "$BIN" | grep -q 'app_menu_button'; then
-    ok "шапка: одна общая, меню «⋯» в ней"
+    ok "шапка: одна общая, кнопка настроек в ней"
 else
     bad "шапка: нет app_menu_button — стоит сборка без единой шапки"
 fi
 
-# 6. Версия установленного пакета совпадает с записью о последней сборке.
+# 6. Окно настроек вместо поповера (nautilus-settings-window).
+# Маркер — строка из C, а не из .ui: .ui лежит в gresource сжатым.
+if strings "$BIN" | grep -q 'settings-action'; then
+    ok "настройки: окно с сайдбаром"
+else
+    bad "настройки: нет settings-action — поповер «⋯» на месте"
+fi
+
+# 7. Шестерёнка открывает окно: класс settings-button в шаблоне шапки.
+if strings "$BIN" | grep -q 'preferences-system-symbolic'; then
+    ok "настройки: шестерёнка с действием app.preferences"
+else
+    bad "настройки: кнопка шапки не переделана"
+fi
+
+# 8. Перевод новых строк окна настроек.
+if command -v msgunfmt >/dev/null 2>&1; then
+    if msgunfmt "$MO" 2>/dev/null | grep -A1 '^msgid "Behavior"$' | grep -q '^msgstr "Поведение"$'; then
+        ok "перевод: окно настроек (Behavior → Поведение)"
+    else
+        bad "перевод: в $MO нет строк окна настроек"
+    fi
+else
+    bad "нет msgunfmt — переводы окна настроек не проверить"
+fi
+
+# 9. Версия установленного пакета совпадает с записью о последней сборке.
 if [ -f "$BUILT" ]; then
     want=$(awk '{print $2}' "$BUILT")
     have=$(dpkg-query -W -f='${Version}' nautilus 2>/dev/null || true)

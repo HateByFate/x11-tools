@@ -1,0 +1,148 @@
+/* Окно настроек Nautilus (патч nautilus-settings-window).
+ *
+ * Кладётся в ~/.config/gtk-4.0/gtk.css — там же, где остальная косметика.
+ * В приложение эти правила вшить нельзя: пользовательский CSS имеет
+ * приоритет USER и всё равно перебивает CSS приложения.
+ *
+ * Значения 1:1 совпадают с оформлением нашего окна файлов (разделы 2.5 и 3
+ * основного gtk.css): карточка 16 px, строки 38 px / радиус 12,
+ * выбор — янтарная подсветка #ffc799 + accent-line.png. */
+
+.nautilus-window .settings-title-pill {
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background-color: alpha(#ffffff, 0.055);
+  border: 1px solid alpha(#ffffff, 0.05);
+}
+
+.nautilus-window .settings-title-pill > image {
+  -gtk-icon-size: 17px;
+}
+
+.nautilus-window .settings-title-pill > label {
+  font-weight: 500;
+}
+
+/* кнопка-шестерёнка в шапке окна файлов (бывшее «⋯») */
+.nautilus-window windowhandle box.end > button.settings-button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  background-image: none;
+  box-shadow: none;
+  color: alpha(#ffffff, 0.8);
+}
+
+.nautilus-window windowhandle box.end > button.settings-button > image {
+  -gtk-icon-size: 18px;
+}
+
+.nautilus-window windowhandle box.end > button.settings-button:hover {
+  background-color: alpha(#ffffff, 0.08);
+  color: #ffffff;
+}
+
+/* сайдбар окна настроек — та же карточка, что placessidebar */
+.nautilus-window .settings-card {
+  background-color: alpha(#ffffff, 0.045);
+  background-image: none;
+  border: none;
+  border-radius: 16px;
+  box-shadow: none;
+  margin: 6px 10px 10px 8px;
+  padding: 4px;
+}
+
+.nautilus-window .settings-card viewport,
+.nautilus-window .settings-card > viewport,
+.nautilus-window .settings-card scrolledwindow {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+}
+
+.nautilus-window .settings-list,
+.nautilus-window list.settings-list {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  padding: 4px 2px;
+}
+
+.nautilus-window .settings-list > row {
+  border-radius: 12px;
+  min-height: 38px;
+  margin: 3px 4px;
+  padding: 0 14px;
+  transition: none;
+}
+
+.nautilus-window .settings-list > row + row {
+  margin-top: 3px;
+}
+
+.nautilus-window .settings-list > row:hover {
+  background-color: alpha(#ffffff, 0.06);
+  background-image: none;
+}
+
+.nautilus-window .settings-list > row:selected {
+  background-color: alpha(#ffc799, 0.13);
+  color: #ffe7d2;
+  background-image: url("nautilus/accent-line.png");
+  background-size: 3px 22px;
+  background-position: 7px center;
+  background-repeat: no-repeat;
+}
+
+.nautilus-window .settings-list > row:selected:hover {
+  background-color: alpha(#ffc799, 0.18);
+}
+
+/* заголовки секций сайдбара — как в placessidebar */
+.nautilus-window .settings-list > row.heading-row {
+  min-height: 0;
+  margin: 10px 4px 2px;
+  padding: 0 14px;
+  background: none;
+  border-radius: 0;
+}
+
+.nautilus-window .settings-list > row.heading-row:hover {
+  background: none;
+}
+
+.nautilus-window .settings-list label.heading {
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+}
+
+/* рабочая область — на общем фоне окна, как список файлов */
+.nautilus-window preferencespage,
+.nautilus-window preferencespage > scrolledwindow,
+.nautilus-window preferencespage > scrolledwindow > viewport {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* карточки-группы: тот же тихий фон, что у строк файлов */
+.nautilus-window preferencesgroup list,
+.nautilus-window preferencesgroup .boxed-list {
+  background-color: alpha(#ffffff, 0.045);
+  border: none;
+  border-radius: 16px;
+}
+
+.nautilus-window preferencesgroup row {
+  background-color: transparent;
+}
+
+.nautilus-window preferencesgroup row:hover {
+  background-color: alpha(#ffffff, 0.06);
+}

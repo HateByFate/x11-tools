@@ -1,0 +1,87 @@
+# nautilus-settings-window
+
+Полноценное окно настроек Nautilus вместо поповера «⋯» в шапке: постоянный
+сайдбар с разделами, как в macOS System Settings, в оформлении нашего окна
+файлов (одна общая шапка, сайдбар — плавающая карточка, янтарный выбор).
+
+| Патч | Файлы | Что делает |
+| --- | --- | --- |
+| `01-preferences-window.patch` | `src/resources/ui/nautilus-preferences-dialog.ui`, `src/nautilus-preferences-dialog.c` | `AdwPreferencesDialog` → `AdwApplicationWindow` + `AdwNavigationSplitView`; страницы в `GtkStack`; в окно переехали сочетания клавиш, действия окна, справка и «О файлах» |
+| `02-po-ru-settings.patch` | `po/ru.po` | перевод новых строк окна |
+
+Шестерёнку в шапке переделывает `../nautilus-toolbar-layout/07-settings-button.patch`.
+
+## Структура окна
+
+```
+AdwApplicationWindow        ← класс nautilus-window (наш радиус/лава)
+└─ AdwToastOverlay
+   └─ AdwToolbarView
+      ├─ top: AdwHeaderBar  ← одна полоса, слева «пилюля» с шестерёнкой
+      └─ content: AdwOverlaySplitView
+         ├─ sidebar: GtkScrolledWindow.settings-card
+         │           └─ GtkListBox.navigation-sidebar.settings-list
+         │              (заголовки «Настройки» / «Приложение», 8 разделов)
+         └─ content: GtkScrolledWindow
+                     └─ GtkStack (transition none)
+                        ├─ general      ← старые «Общие» + подписи значков
+                        ├─ behavior     ← пункты контекстного меню
+                        ├─ performance  ← поиск/миниатюры/счётчики
+                        ├─ datetime     ← формат даты и времени
+                        ├─ sidebar      ← наши hidden-places
+                        ├─ shortcuts    ← 53 сочетания из help-overlay.ui
+                        ├─ actions      ← New Window/Tab, Undo/Redo, Quit
+                        └─ about        ← версии, Help, About Files
+```
+
+`id` строк (`sort_folders_first_row`, `use_tree_view_row`, `open_action_row`,
+`show_create_link_row`, `show_delete_permanently_row`, `search_recursive_row`,
+`thumbnails_row`, `count_row`, `date_format_simple_row`/`_button`,
+`date_format_detailed_row`/`_button`, `captions_0..2_comborow`) сохранены,
+поэтому `nautilus_preferences_dialog_setup()` не меняется.
+
+## Почему окно не «прыгает» в размере
+
+Минимальный размер окна складывается из содержимого. У `AdwPreferencesPage`
+есть своя прокрутка; её ширина и высота попадают в минимум окна, и при смене
+раздела окно менялось (820×600 → 896×676). Поэтому:
+
+- страницы больше не прокручиваются сами (`settings_disable_inner_scrolling`);
+- крутит внешний `GtkScrolledWindow` с `propagate-natural-width/height=false`;
+- `GtkStack` переключается без анимации (`transition-type=none`).
+
+Итог: 820×600 постоянно, переключение мгновенное, как в самом Nautilus и
+gnome-control-center.
+
+## Оформление
+
+CSS вшить в приложение нельзя: `~/.config/gtk-4.0/gtk.css` грузится с
+приоритетом USER и перебивает CSS приложения независимо от специфичности.
+Поэтому правила лежат в `settings.css` и ставятся целью:
+
+```sh
+make install-settings-css      # допишет блок в ~/.config/gtk-4.0/gtk.css
+```
+
+Откат — удалить блок между `>>> nautilus-settings-window` и
+`<<< nautilus-settings-window`.
+
+## Иконки в сайдбаре
+
+Тема `Win11-Menus` (см. `../nautilus-menu-icons`) не содержит
+`edit-find-symbolic`, `help-about-symbolic`, `sidebar-show-symbolic`,
+`preferences-system-time-symbolic`, а в цепочке `Inherits` нет Adwaita —
+иконки будут пустыми. Лечится одной строкой в
+`nautilus-menu-icons/theme/index.theme`: `Inherits=FluentFolders,Adwaita,hicolor`
+(и `make install-icons-theme`).
+
+## Применение и проверка
+
+`nautilus-custom/rebuild.sh` применяет оба патча сам (маркеры: `settings-card`
+в `.ui`, `msgid "Behavior"` в `po/ru.po`).
+
+```sh
+make check-nautilus      # в т.ч. окно настроек, шестерёнка, перевод
+```
+
+Откат — обычный: `make unhold-nautilus && sudo apt install --reinstall nautilus`.

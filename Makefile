@@ -142,6 +142,23 @@ install-icons-theme:
 	@echo "иконки меню: $(ICONS_THEME) (тема Win11-Menus)"
 	@echo "откат: gsettings set org.gnome.desktop.interface icon-theme FluentFolders && nautilus -q"
 
+# Оформление окна настроек (патч nautilus-settings-window): дописываем
+# правила в ~/.config/gtk-4.0/gtk.css между маркерами. Вшить их в
+# приложение нельзя — пользовательский CSS имеет приоритет USER.
+GTK_CSS := $(HOME)/.config/gtk-4.0/gtk.css
+
+install-settings-css:
+	@if grep -q '>>> nautilus-settings-window' $(GTK_CSS); then \
+	    echo "правила окна настроек уже в $(GTK_CSS)"; \
+	else \
+	    { echo; echo "/* >>> nautilus-settings-window */"; \
+	      cat nautilus-settings-window/settings.css; \
+	      echo "/* <<< nautilus-settings-window */"; } >> $(GTK_CSS); \
+	    echo "дописано в $(GTK_CSS)"; \
+	fi
+	-nautilus -q
+	@echo "откат: удалить блок между >>> и <<< nautilus-settings-window"
+
 # Старые имена целей ведут в объединённую сборку: отдельные сборки затирали
 # друг друга (общий /usr/bin/nautilus и nautilus.mo).
 menu-icons places-hide:
