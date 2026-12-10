@@ -38,7 +38,7 @@ Network, Trash, закладок и томов. У `org.gnome.nautilus.preferenc
 | --- | --- |
 | `data/org.gnome.nautilus.gschema.xml` | ключ `hidden-places` в схеме `org.gnome.nautilus.preferences` |
 | `src/gtk/nautilusgtkplacessidebar.c` | хелперы `place_is_hidden()` / `set_place_hidden()` / `place_can_be_hidden()`, фильтр в `add_place()`, акция `hide`, сборка подменю `build_places_submenu()` с stateful-действиями, подписка на `changed::hidden-places` |
-| `po/ru.po` | перевод двух новых пунктов (иначе в русском интерфейсе они английские) |
+| `po/ru.po` | перевод двух новых пунктов (иначе в русском интерфейсе они английские). Перевод пункта «Удалить» — в `nautilus-custom/05-po-ru-labels.patch`, здесь его нет, иначе два патча правят одну строку |
 
 Пункт «Скрыть» недоступен для домашней папки — с неё открывается меню.
 Скрывать можно и закладки (вернуть — галочкой в подменю).
