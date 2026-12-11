@@ -332,6 +332,76 @@ class Theme:
             "",
         ]
 
+    def accent_assets_rules(self):
+        """Ассеты Fluent, нарисованные синим PNG: гасим и красим токенами.
+
+        У GtkScale с меткой (баланс в «Звуке») тема выбирает свой ассет
+        правилом `scale.horizontal.marks-before:not(.marks-after) slider`,
+        поэтому варианты с метками есть у каждого состояния.
+        """
+        assets = self.tokens.get("gtk4", {}).get("assets", {})
+
+        def pick(name, default):
+            return self.resolve(assets.get(name, default))
+
+        accent = pick("slider", "accent")
+        hover = pick("slider_hover", "accent_hover")
+        active = pick("slider_active", "accent_pressed")
+        disabled = pick("slider_disabled", "border_strong")
+        line = pick("selected_line", "accent")
+        focus = pick("focus", "accent")
+
+        sliders = [
+            "scale > trough > slider",
+            "scale.marks-before > trough > slider",
+            "scale.marks-after > trough > slider",
+            "scale.horizontal.marks-before:not(.marks-after) > trough > slider",
+            "scale.horizontal.marks-after:not(.marks-before) > trough > slider",
+            "scale.vertical.marks-before:not(.marks-after) > trough > slider",
+            "scale.vertical.marks-after:not(.marks-before) > trough > slider",
+        ]
+
+        def rule(selectors, body):
+            return ([",\n".join(selectors) + " {"]
+                    + ["  %s;" % decl for decl in body] + ["}"])
+
+        out = rule(sliders, [
+            "background-image: none",
+            "background-color: %s" % accent,
+            "box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.2)",
+        ])
+        out.append("")
+        out += rule([s + ":hover" for s in sliders], [
+            "background-image: none",
+            "background-color: %s" % hover,
+        ])
+        out.append("")
+        out += rule([s + ":active" for s in sliders], [
+            "background-image: none",
+            "background-color: %s" % active,
+        ])
+        out.append("")
+        out += rule([s + ":disabled" for s in sliders], [
+            "background-image: none",
+            "background-color: %s" % disabled,
+        ])
+        out += [
+            "",
+            "/* линия выбора в сайдбаре (Fluent: синий selected-line.png) */",
+            ".navigation-sidebar > row:selected,",
+            "placessidebar .navigation-sidebar > row:selected {",
+            "  background-image: image(%s);" % line,
+            "}",
+            "",
+            "/* рамка фокуса поля ввода (Fluent: синий entry-focus-dark.png) */",
+            "entry:focus-within,",
+            "spinbutton:focus-within {",
+            "  border-image-source: none;",
+            "  box-shadow: inset 0 0 0 2px %s;" % focus,
+            "}",
+        ]
+        return out
+
     def theme_region(self):
         """Блок @theme:begin … @theme:end: прозрачность, кромка, переходы."""
         rim = self.tokens.get("rim", {})
@@ -347,6 +417,18 @@ class Theme:
         ]
         for name, expr in DERIVED_COLORS:
             out.append("@define-color %s %s;" % (name, self.resolve(expr)))
+        out += [
+            "",
+            "/* libadwaita 1.7 читает --accent-*, а не @define-color: переменные",
+            "   привязаны к @accent_bg_color при разборе его таблицы (раньше",
+            "   нашего gtk.css). Переопределяем сами свойства — страховка для",
+            "   виджетов, которые берут цвет через var(). */",
+            ":root {",
+            "  --accent-bg-color: %s !important;" % self.resolve("accent"),
+            "  --accent-fg-color: %s !important;" % self.resolve("accent_fg"),
+            "  --accent-color: %s !important;" % self.resolve("accent"),
+            "}",
+        ]
         out += [
             "",
             "/* ── стекло: фон окна из [alpha].window ───────────────────────────",
@@ -368,7 +450,27 @@ class Theme:
             "  border: %s solid @theme_rim;" % width,
             "}",
             "",
+            "/* ── сайдбар libadwaita: цвет из [base].sidebar ────────────────────",
+            "   Fluent красит .sidebar-pane литералом #212121 (в backdrop —",
+            "   #101010), а libadwaita читает --sidebar-bg-color, привязанный",
+            "   к его @sidebar_bg_color при разборе темы. Перекрываем классом:",
+            "   у Nautilus своё правило с большей специфичностью (прозрачная",
+            "   карточка), его это не задевает. */",
+            ".sidebar-pane,",
+            ".sidebar-pane:backdrop {",
+            "  background-color: @theme_sidebar_bg;",
+            "}",
+            "",
+            "/* ── акцентные ассеты Fluent ───────────────────────────────────────",
+            "   Ползунок шкалы, линия выбора в сайдбаре и рамка фокуса поля —",
+            "   PNG в стоковом синем (#3281ea / #1a73e8), @define-color их не",
+            "   берёт. У шкалы с меткой (баланс в «Звуке») тема выбирает",
+            "   отдельный ассет более точным селектором, поэтому у каждого",
+            "   состояния перечислены и варианты с метками. Цвета — [gtk4.assets]. */",
+            "",
         ]
+        out += self.accent_assets_rules()
+        out += [""]
         out += self.motion_rules()
         out.append(REGION_END)
         return "\n".join(out) + "\n"
