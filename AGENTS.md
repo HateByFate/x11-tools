@@ -17,7 +17,7 @@ X11-only — см. «Статус в Wayland» ниже. Подробности 
 
 | Утилита | Wayland | Комментарий |
 | --- | --- | --- |
-| `midmove` | **расширение Shell** | XTest/Xlib-бинарник — только X11; для Wayland написано `midmove/wayland/midmove@hatebyfate` (grab-op через compositor). Включено в `enabled-extensions`, грузится при следующем входе в сессию |
+| `midmove` | **патч mutter** | XTest/Xlib-бинарник — только X11; для Wayland `mutter-custom/` собирает mutter с веткой в `meta_window_handle_ungrabbed_event()` (голая средняя над kitty → `begin_grab_op(MOVING)`). Расширение Shell `midmove/wayland/midmove@hatebyfate` **не работает** — см. ниже; оно осталось как история подхода |
 | `nautilus-refresh` | **работает** | с 2026-12-09 пункт меню вызывает GAction `slot.reload` прямо в процессе Nautilus; XTest-бинарник остался запасным путём для старых версий |
 | `headbat` | работает | HID + appindicator, от типа сессии не зависит |
 | `micmon` | работает | PulseAudio/PipeWire |
@@ -27,35 +27,64 @@ X11-only — см. «Статус в Wayland» ниже. Подробности 
 **Скриншоты:** Print → родной GNOME (область/экран/окно, файл в `~/Pictures/Снимки экрана`
 + буфер). Задержки и разметки у него нет.
 
-### midmove на Wayland (расширение Shell)
+### midmove на Wayland (патч mutter)
 
-`midmove/wayland/midmove@hatebyfate` — то же поведение, что у X11-бинарника, но
-на уровне compositor: голое нажатие средней кнопки над kitty перехватывается
-(`global.stage` → `captured-event`), сдвиг больше 3 px вызывает
-`Meta.Window.begin_grab_op(Meta.GrabOp.MOVING, device, sequence, time, null)`,
-дальше окно двигает mutter (прилипание к краям, тайлинг). Короткий клик
-«переигрывается» через `Clutter.VirtualInputDevice` — в kitty остаётся вставка
-средней кнопкой. Отпускание средней мутер завершает сам: в `meta-window-drag.c`
-для `MOVING` срабатывает `button == meta_prefs_get_mouse_button_resize()`,
-по умолчанию это 2 (middle). Установка — `make install-midmove-wayland`,
-откат — `gnome-extensions disable midmove@hatebyfate`.
+Расширение Shell `midmove/wayland/midmove@hatebyfate` **не работает**, и это
+проверено на 48.7: mutter обрабатывает события как фильтр Clutter
+(`clutter_event_add_filter`) раньше актёров сцены, а для событий над
+Wayland-клиентом `meta_wayland_compositor_handle_event()` отдаёт нажатие
+клиенту и возвращает `TRUE` → фильтр отдаёт `STOP`, и до `global.stage`
+с её сигналом `captured-event` событие не доезжает. Виртуальное устройство
+обманывает отладку: синтетические события до сцены доходят, потому что
+клиенту отдаются только события **физических** устройств.
 
-**Грабли:** новый каталог расширения Shell не видит до перезахода в сессию —
-каталог сканируется при старте (проверено: `gnome-extensions list` не показывает
-и копию qs-control-center под другим UUID). UUID добавлен в
-`org.gnome.shell enabled-extensions`, расширение загрузится при следующем входе.
-Проверка руками — `midmove/wayland/midmove@hatebyfate/README.md`.
+Работает патч в самой mutter — `mutter-custom/` (см. раздел ниже).
+Средняя кнопка над kitty сразу начинает `META_GRAB_OP_MOVING`, дальше окно
+двигает штатный `src/compositor/meta-window-drag.c` (прилипание к краям,
+тайлинг). Короткий клик вставкой не работает: отдать нажатие+отпускание
+клиенту на Wayland нечем — осознанная плата за перемещение.
+
+**Грабли (2026-12-11):** отпускание средней **не** завершало drag, окно
+висело на курсоре до следующего клика. Причина: drag завершается по
+`button == meta_prefs_get_mouse_button_resize()`, а при
+`org.gnome.desktop.wm.preferences resize-with-right-button = true` (стоял у нас)
+это **3**, не 2. Лечится `button == 2` в условии (`02-middle-release-ends-drag.patch`,
+mutter `+our2`); ключ можно держать любым.
 
 ## Два разных типа артефактов
 
 1. **Свои C-бинарники:** `midmove/`, `headbat/`, `nautilus-refresh/`, `micmon/` —
    собираются `make`, ставятся в `~/.local/bin`. Ничего не патчат.
 2. **Патчи чужих пакетов:** всё, что с `nautilus-` в названии, плюс
-   `gnome-control-center-custom/`. Это не утилиты, а **патч-пакетная сборка
-   дистрибутива**: `apt source` → патчи → `.deb` → `dpkg -i`. Требует `sudo`
-   на сборку (`apt-get build-dep`) и установку.
+   `gnome-control-center-custom/` и `mutter-custom/`. Это не утилиты, а
+   **патч-пакетная сборка дистрибутива**: `apt source` → патчи → `.deb` →
+   `dpkg -i`. Требует `sudo` на сборку (`apt-get build-dep`) и установку.
 
-Плюс конфиги без кода: `flameshot/`, `nautilus-templates/`, `nautilus-scripts/`.
+Плюс конфиги без кода: `flameshot/`, `nautilus-templates/`, `nautilus-scripts/`,
+`theme/`, `qs-control-center/`.
+
+## mutter-custom — midmove для Wayland
+
+`mutter-custom/rebuild.sh` берёт `apt source mutter`, накладывает два патча и
+собирает `.deb`:
+
+| Патч | Что делает |
+| --- | --- |
+| `01-kitty-middle-drag.patch` | ветка в `meta_window_handle_ungrabbed_event()` (`src/core/window.c`): голая средняя кнопка над kitty → `meta_window_begin_grab_op(MOVING)`. До клиента событие уже не доходит, поэтому перехват живёт здесь |
+| `02-middle-release-ends-drag.patch` | `button == 2` в условии завершения drag (`src/compositor/meta-window-drag.c`), иначе при `resize-with-right-button = true` отпускание средней игнорируется |
+
+```sh
+make mutter-custom            # ~15 мин, .deb в ~/.cache/mutter-custom
+make install-mutter-custom    # dpkg -i четвёрки + hold (через sudo)
+make check-mutter             # 10 проверок
+```
+
+Стоит `48.7-0+deb13u1+our2`; на hold — `libmutter-16-0`, `mutter-common`,
+`mutter-common-bin`, `gir1.2-mutter-16` (у gir жёсткое `= версия`: поставить
+часть пакетов = получить снос `gnome-shell` через `apt-get -f install`, так и
+случилось 2026-12-11). Откат: `make unhold-mutter` +
+`sudo apt install --reinstall libmutter-16-0 mutter-common mutter-common-bin gir1.2-mutter-16`.
+Изменения видны только после перезахода в сессию — compositor уже в памяти.
 
 ## nautilus-custom — главное
 
@@ -364,6 +393,12 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
      модуль исчез, переключатель вернулся; stderr без предупреждений micmon.
      Снимки окна — `import -window <id>`; в 48.4 предупреждения GtkImage про
      baseline — стоковые, не наши.
+
+- **2026-12-11, mutter `+our2` (midmove для Wayland):** стоит `48.7-0+deb13u1+our2`
+  — `mutter-custom/` с двумя патчами (средняя кнопка над kitty двигает окно;
+  отпускание средней завершает drag). `make check-mutter` — 10/10, четвёрка
+  пакетов на hold, `BUILT` — 2026-12-11 13:44. Подробности и откат — раздел
+  «mutter-custom — midmove для Wayland».
 
 **Важно про проверку окна настроек:** в gresource этот `.ui` объявлен
 `compressed="true"`, поэтому `strings /usr/bin/nautilus` его НЕ видит — ни
