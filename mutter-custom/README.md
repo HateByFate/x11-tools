@@ -1,9 +1,10 @@
 # mutter-custom — сборка mutter с утилитой midmove внутри
 
-Патч один: **голая (без модификаторов) средняя кнопка над окном kitty
+Патча два: **голая (без модификаторов) средняя кнопка над окном kitty
 начинает перемещение окна** — то же поведение, что у X11-бинарника
 [`../midmove/`](../midmove/), но на уровне compositor, поэтому работает
-и в Wayland-сессии.
+и в Wayland-сессии, — и **отпускание средней кнопки это перемещение
+завершает**.
 
 ## Почему патч, а не расширение Shell
 
@@ -58,6 +59,13 @@ if (unmodified && (int) button == 2 && window->has_move_func &&
   `MOVING` заканчивается по `button == meta_prefs_get_mouse_button_resize()`,
   а это по умолчанию 2 (средняя).
 
+`02-middle-release-ends-drag.patch` — вторая половина, правка в том же
+`src/compositor/meta-window-drag.c`: в условие завершения добавлено
+`button == 2`. Без неё при `resize-with-right-button=true` (наш случай,
+2026-12-11) `meta_prefs_get_mouse_button_resize()` отдаёт **3**, отпускание
+средней не срабатывает, и окно едет за курсором, пока не нажмёшь любую
+кнопку (`CLUTTER_BUTTON_PRESS` завершает grab без условий).
+
 Короткий клик средней кнопкой (без движения) патч тоже перехватывает — окно
 не двигается, но и вставки в kitty не будет: на Wayland отдать клику
 «нажатие+отпускание» обратно нечем (см. пункт 4 выше — виртуальное
@@ -89,7 +97,7 @@ make install-mutter-custom         # dpkg -i + apt-mark hold
 перезагрузку); `WORKDIR=…` задаёт другой каталог. Пересборка без `apt source`
 занимает меньше времени.
 
-Установленное видно по версии: `48.7-0+deb13u1+our1` (суффикс дописывает
+Установленное видно по версии: `48.7-0+deb13u1+our2` (суффикс дописывает
 `rebuild.sh`, он же пишет `BUILT` — версия и дата).
 
 **Проверка:**
@@ -101,7 +109,7 @@ make check-mutter     # 6 проверок, код 1 при провале
 Вручную:
 
 ```sh
-dpkg -l libmutter-16-0 | tail -1                       # +our1
+dpkg -l libmutter-16-0 | tail -1                       # +our2
 strings /usr/lib/x86_64-linux-gnu/libmutter-16.so.0 | grep -x kitty
 apt-mark showhold | grep -E 'libmutter-16-0|mutter-common'
 ```
@@ -118,9 +126,11 @@ sudo apt install --reinstall libmutter-16-0 mutter-common
 ## Что проверить руками
 
 1. Средняя кнопка + движение по окну kitty — окно едет, прилипает к краям.
-2. Средняя кнопка над другими окнами (Nautilus, Firefox) — не перехватывается.
-3. Ctrl/Shift/Alt + средняя — не перехватывается.
-4. Колесо и левая кнопка в kitty — работают как раньше.
+2. Отпускание средней кнопки — окно остаётся на месте **сразу**, без клика
+   (проверять и при `resize-with-right-button=true`).
+3. Средняя кнопка над другими окнами (Nautilus, Firefox) — не перехватывается.
+4. Ctrl/Shift/Alt + средняя — не перехватывается.
+5. Колесо и левая кнопка в kitty — работают как раньше.
 
 ## Грабли
 
@@ -133,8 +143,9 @@ sudo apt install --reinstall libmutter-16-0 mutter-common
   `sudo apt-get install -y --no-remove gnome-shell gnome-session gdm3 gnome-classic gnome-shell-extensions gnome-shell-extension-appindicator gnome-shell-extension-manager gnome-shell-extension-gsconnect nm-connection-editor`.
   Поэтому `rebuild.sh install` ставит все четыре и все четыре держит на hold,
   а `check.sh` сверяет версии.
-- Патч привязан к контексту `src/core/window.c` версии 48.7. При обновлении
-  mutter `patch` упадёт на `*.rej` — это штатно, ветку надо перебазировать
+- Патч привязан к контексту `src/core/window.c` и
+  `src/compositor/meta-window-drag.c` версии 48.7. При обновлении
+  mutter `patch` упадёт на `*.rej` — это штатно, ветки надо перебазировать
   (в `rebuild.sh` проверка `*.rej` стоит до сборки).
 - `mutter` и `mutter-common` на `apt-mark hold`: обновления безопасности
   придут только после снятия hold, пересборки и повторного hold.

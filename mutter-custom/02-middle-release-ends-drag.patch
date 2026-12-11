@@ -1,0 +1,18 @@
+--- a/src/compositor/meta-window-drag.c
++++ b/src/compositor/meta-window-drag.c
+@@ -1718,7 +1718,15 @@
+ 
+       button = clutter_event_get_button (event);
+ 
++      /* [gnome-tools] middle: отпускание средней кнопки тоже завершает
++       * перемещение. При resize-with-right-button=true
++       * meta_prefs_get_mouse_button_resize() отдаёт 3, поэтому отпускание
++       * средней (2) не срабатывало: окно ехало за курсором, пока не
++       * нажмёшь любую кнопку — в CLUTTER_BUTTON_PRESS end_grab_op()
++       * вызывается без условий.
++       */
+       if (button == 1 ||
++          button == 2 ||
+           button == (unsigned int) meta_prefs_get_mouse_button_resize ())
+         end_grab_op (window_drag, event);
+ 

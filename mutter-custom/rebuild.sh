@@ -1,7 +1,9 @@
 #!/bin/sh
-# Локальная сборка mutter с правкой gnome-tools:
+# Локальная сборка mutter с правками gnome-tools:
 #   • голая (без модификаторов) средняя кнопка над окном kitty начинает
-#     перемещение окна — как в X11-утилите midmove, но на уровне compositor.
+#     перемещение окна — как в X11-утилите midmove, но на уровне compositor;
+#   • отпускание средней кнопки это перемещение завершает (иначе при
+#     resize-with-right-button=true окно оставалось на курсоре до клика).
 #
 # Почему патч, а не расширение Shell: на Wayland mutter отдаёт нажатие
 # Wayland-клиенту сам (meta_wayland_seat_handle_event) и возвращает
@@ -39,20 +41,32 @@ fi
 
 cd "$SRC"
 
-# Версия 48.7-0+deb13u1 → 48.7-0+deb13u1+our1: видно в dpkg -l, и apt
+# Версия 48.7-0+deb13u1 → 48.7-0+deb13u1+our2: видно в dpkg -l, и apt
 # считает сборку новее дистрибутивной. Суффикс переписываем, а не
-# добавляем — дерево может прийти из прошлой сборки с +our1.
-OUR=+our1
+# добавляем — дерево может прийти из прошлой сборки с +ourN.
+OUR=+our2
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
 fi
 
-# Идемпотентность: маркер — наша ветка в meta_window_handle_ungrabbed_event.
-MARKER='g_strcmp0 (window->res_class, "kitty")'
-if ! grep -qF "$MARKER" src/core/window.c; then
-    patch -p1 --forward < "$HERE/01-kitty-middle-drag.patch"
-fi
+# Идемпотентность: у каждого патча свой маркер, потому что дерево может
+# прийти из прошлой сборки, где первый патч уже лёг (например, +our1).
+apply_patch() {
+    if ! grep -qF "$2" "$1"; then
+        patch -p1 --forward < "$HERE/$3"
+    fi
+}
+
+# Перемещение окна kitty голой средней кнопкой (src/core/window.c).
+apply_patch src/core/window.c \
+    'g_strcmp0 (window->res_class, "kitty")' 01-kitty-middle-drag.patch
+# Отпускание средней кнопки завершает перемещение (meta-window-drag.c):
+# без этого при resize-with-right-button=true окно висело на курсоре
+# до следующего клика.
+apply_patch src/compositor/meta-window-drag.c \
+    '[gnome-tools] middle: отпускание средней кнопки' \
+    02-middle-release-ends-drag.patch
 
 # Патч, применённый наполовину, ловим до сборки, а не в meson.
 if find . -name '*.rej' | grep -q .; then
