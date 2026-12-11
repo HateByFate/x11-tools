@@ -48,6 +48,18 @@
 
 Меню (горячие клавиши / справка / о программе) остаётся за кнопкой «?».
 
+Шестой патч — `07-overview.patch` (X-7, главная):
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-overview.c/.h/.ui` | новый виджет «Обзор»: приветствие, карточка устройства, 4 плитки быстрого доступа, 5 карточек категорий из `CcShellModel` |
+| `shell/cc-window.c/.ui` | «Обзор» — стартовый контент, строка «Обзор» над секциями; панели открываются существующим путём, `last-panel` больше не открывается при старте |
+| `shell/cc-panel-list.c/.h` | `cc_panel_list_unselect_all()` — снять подсветку панели при возврате на главную |
+| `shell/meson.build`, `gresource.xml.in` | сборка и ресурс нового виджета |
+
+`07-po-ru-overview.patch` добавляет переводы новых строк. В свёрнутом окне
+«Обзор» получает шапку с кнопкой «назад»; в широком она скрыта.
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
@@ -118,7 +130,7 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our5
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our6
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'

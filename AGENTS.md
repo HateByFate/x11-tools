@@ -493,7 +493,7 @@ projects edit x11-tools          # карточка проекта в ~/debian-a
 | X-4 | вид быстрых настроек | сначала `just-perfection` + CSS shell-темы, затем QST (Shell 48/49) | низкий |
 | X-3 | питание как на десктопе | `powerprofilesctl set balanced`, `power-saver-profile-on-low-battery false`; battery-строки прятать патчем `cc-power-panel` | низкий–средний |
 | X-1 | прослушивание микрофона в Настройках | ✅ `micmon` (loopback) + строка «Прослушивать микрофон» в `cc-sound-panel`; пакет `+our1`, hold | высокий |
-| X-6 | «Настройки» GNOME в оформлении окна настроек Nautilus | ✅ сделано: патчи 03–05, пакет `+our5`; подробно — раздел «X-6» ниже | средний |
+| X-6 | «Настройки» GNOME в оформлении окна настроек Nautilus | ✅ сделано: патчи 03–05, пакет `+our6`; подробно — раздел «X-6» ниже | средний |
 | X-7 | полный UX/UI-редизайн «Настроек»: главная, дизайн-система, диалоги | этапы 0–4; подробно — раздел «X-7» ниже | средний |
 
 **X-2 (тема) — сделано 2026-12-10.** Каталог `theme/`: `tokens.toml` (единственный
@@ -580,7 +580,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our5`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our6`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -812,9 +812,10 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
 
 ### Что есть сейчас (факты)
 
-- Установлен `gnome-control-center 1:48.4-1~deb13u1+our5`, оба пакета на hold.
+- Установлен `gnome-control-center 1:48.4-1~deb13u1+our6`, оба пакета на hold.
   Патчи: `01-mic-monitor`, `02-po-ru`, `03-single-topbar`, `04-panel-sections`,
-  `04-po-ru-sections`, `05-search-pill`, `06-header-help`.
+  `04-po-ru-sections`, `05-search-pill`, `06-header-help`, `07-overview`,
+  `07-po-ru-overview`.
 - Окно: `AdwApplicationWindow` 980×640 → `AdwToolbarView` → одна `AdwHeaderBar`
   (пилюля «Настройки», лупа, «⋯» `open-menu-symbolic`, кнопки окна) →
   `AdwNavigationSplitView`; сайдбар — карточка с 5 секциями, 51 панель со своими
@@ -913,7 +914,7 @@ selected 13 % + линия 3 px, disabled 40 %, ошибка — красная 
 | --- | --- | --- | --- |
 | 0 | документация, карточка, задачи | `AGENTS.md`, внешняя карточка, Taskwarrior | нет |
 | 1 | токены, компонентный CSS, «?» вместо «⋯» | `theme/tokens.toml`, `theme/settings.{css,py}`, `Makefile`, `06-header-help.patch` — ✅ `+our5` | низкий |
-| 2 | главная «Обзор» по умолчанию | `07-overview.patch`: `shell/cc-overview.{c,h,ui}`, `shell/meson.build`, `shell/cc-window.{c,ui}`, `po/ru.po` | средний |
+| 2 | главная «Обзор» по умолчанию | `07-overview.patch` + `07-po-ru-overview.patch`: `shell/cc-overview.{c,h,ui}`, `shell/meson.build`, `shell/cc-window.{c,ui}`, `po/ru.po` — ✅ `+our6` | средний |
 | 3 | «Дисплей» и диалог | `08-display.patch`, CSS диалогов | средний |
 | 4 | поиск по строкам настроек | `09-search-index.patch` | низкий |
 
@@ -936,16 +937,37 @@ selected 13 % + линия 3 px, disabled 40 %, ошибка — красная 
 stderr нет, Nautilus не задет; снимок —
 `gnome-control-center-custom/screenshots/2026-12-11-stage1.png`.
 
-**Этап 2.** `CcOverview` — не панель и не трогает `cc-panel-loader`: отдельный
-виджет, который ставится контентом `AdwNavigationSplitView` до выбора панели.
-Строится из `CcShellModel` (видимые панели и их названия/иконки), поэтому
+**Этап 2 — сделано 2026-12-11, пакет `+our6`.** `CcOverview` — не панель и не
+трогает `cc-panel-loader`: отдельный виджет (`shell/cc-overview.{c,h,ui}`),
+который окно ставит контентом `AdwNavigationSplitView` до выбора панели.
+Строится из `CcShellModel` (видимые панели, иконки, категории), поэтому
 скрытые Wi-Fi/планшет не ломают карточки. Ссылки идут через существующий
-`cc_shell_set_active_panel_from_id`, история и кнопка «назад» работают как
-раньше. Данные карточки состояния — GLib/`/etc/os-release`/`sysinfo`/
-`statvfs`/`powerprofilesctl` (без новых зависимостей). «Обзор» по умолчанию:
-`last-panel` больше не открывается при старте, но остаётся для `gnome-control-
-center <panel>` и для возврата. В сайдбар добавляется строка «Обзор»; выбор
-панели её снимает.
+`cc_shell_set_active_panel_from_id`; история и кнопка «назад» работают как
+раньше. Данные карточки состояния: hostname, `g_get_os_info`, `sysinfo`,
+`statvfs`, `pactl get-sink-volume`, `powerprofilesctl get` — без новых
+зависимостей и без демонов в приложении.
+
+Что появилось в окне:
+
+- приветствие по времени суток, строка `hostname · OS`;
+- карточка устройства: имя, ОС, память, диск, профиль питания, кнопка
+  «О системе» (открывает `system`);
+- четыре плитки: Сеть (connectivity), Звук (`pactl`), Дисплей (GdkMonitor),
+  Питание (`powerprofilesctl`); значения обновляются при построении модели;
+- пять карточек категорий из модели, первые 4 строки + «Ещё» с revealer;
+- строка «Обзор» над секциями сайдбара; при возврате подсветка панели
+  снимается через новый `cc_panel_list_unselect_all()`;
+- `last-panel` больше не открывается при старте; его по-прежнему пишет
+  `activate_panel`, а `gnome-control-center <panel>` и D-Bus работают;
+- окно по умолчанию 1120×720; брейкпоинт сплита поднят с 550sp до 780sp,
+  иначе на средней ширине контент обрезался; в свёрнутом окне «Обзор»
+  получает шапку с кнопкой «назад», в широком она скрыта;
+- карточка сайдбара перенесена с `viewport` на `ScrolledWindow`, поэтому
+  длинный список больше не уезжает за нижний край окна.
+
+Проверено: `make check-control-center` — 12/12, CSS-ошибок нет, предупреждений
+`AdwToolbarView exceeds` нет; снимки — `screenshots/2026-12-11-stage2-overview.png`
+и `...-stage2-collapsed.png`.
 
 **Этап 3.** «Дисплей»: перекомпоновка `panels/display/cc-display-panel.ui`
 (превью, ключевые списки, масштаб, ночной свет), заголовок и подзаголовок
@@ -971,7 +993,7 @@ center <panel>` и для возврата. В сайдбар добавляет
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 11/11; этапы добавляют маркеры).
+- `make check-control-center` (сейчас 12/12; этапы добавляют маркеры).
 - Скриншоты только окна: `xwininfo -root -tree | grep -E '"Настройки"|gnome-control-center'`,
   затем `import -window <id>`.
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
@@ -984,13 +1006,12 @@ center <panel>` и для возврата. В сайдбар добавляет
 ### Состояние на 2026-12-11
 
 - Этап 0: раздел, внешняя карточка и задачи написаны (коммит `ce024e0`).
-- Этап 1: пакет `+our5` собран и установлен, hold возвращён; `make
-  check-control-center` — 11/11. `[settings]` + `theme/settings.{css,py}` +
-  `06-header-help.patch`; «⋯» заменён на «?», типографика и карточки окна
-  приведены к токенам. CSS-ошибок нет, Nautilus не задет.
-- Следующий шаг — этап 2: `CcOverview`, главная «Обзор» по умолчанию,
-  строка «Обзор» в сайдбаре. Сборка после правки C/UI, установка — после
-  подтверждения.
+- Этап 1: `+our5`, `[settings]` + `theme/settings.{css,py}` +
+  `06-header-help.patch`; «⋯» → «?», типографика и карточки окна.
+- Этап 2: `+our6`, `CcOverview`, строка «Обзор», `07-overview` +
+  `07-po-ru-overview`; 12/12, снимки `stage2-overview` и `stage2-collapsed`.
+- Следующий шаг — этап 3: перекомпоновка «Дисплея» и диалог ночного света.
+  Сборка после правки `.ui`, установка — после подтверждения.
 
 ## Где что искать
 

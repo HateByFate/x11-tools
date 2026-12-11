@@ -81,6 +81,37 @@ navigation-split-view preferencesgroup .boxed-list {
   box-shadow: inset 0 0 0 1px alpha(@cc_border, 0.5);
 }
 
+/* Карточка сайдбара — на самом ScrolledWindow, а не на viewport: тогда
+   она не уезжает вниз вместе с длинным списком и не обрезается по краю
+   окна. Содержимое (обзор + панели) прокручивается внутри карточки. */
+navigation-split-view .sidebar-pane scrolledwindow {
+  background-color: alpha(@cc_text, 0.045);
+  background-image: none;
+  border: none;
+  border-radius: {{card_radius}};
+  margin: 6px 10px 10px 8px;
+}
+
+navigation-split-view .sidebar-pane viewport {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+}
+
+navigation-split-view list.overview-list {
+  background-color: transparent;
+  padding-bottom: 0;
+}
+
+navigation-split-view .cc-sidebar-sep {
+  min-height: 1px;
+  margin: 2px 12px 6px;
+  background-color: alpha(@cc_text, 0.08);
+}
+
 navigation-split-view list.navigation-sidebar > row,
 navigation-split-view preferencesgroup row {
   transition: background-color {{motion_fast}}ms {{motion_ease}},
@@ -194,7 +225,104 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
   font-size: {{font_small}};
 }
 
-/* ── 6. Состояния и доступность ─────────────────────────────────── */
+/* ── 6. Главная «Обзор» ─────────────────────────────────────────── */
+.cc-status-card {
+  padding: 18px 20px;
+}
+
+.cc-device-icon {
+  color: @cc_accent;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px;
+  border-radius: 999px;
+  background-color: alpha(@cc_accent, 0.10);
+}
+
+.cc-status-name {
+  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-size: 16px;
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+.cc-status-meta,
+.cc-metric-label,
+.cc-tile-value {
+  font-size: {{font_small}};
+  color: @cc_text_muted;
+}
+
+.cc-metric-value {
+  font-size: {{font_body}};
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+.cc-metric-label {
+  font-size: 11px;
+}
+
+.cc-tile-title {
+  font-size: {{font_body}};
+  font-weight: {{weight_medium}};
+  color: @cc_text;
+}
+
+.cc-category-card {
+  padding: 16px 16px 12px;
+}
+
+.cc-category-title {
+  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-size: {{font_body}};
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+  margin-bottom: 4px;
+}
+
+.cc-category-row {
+  padding: 5px 2px;
+  border-radius: {{control_radius}};
+  color: @cc_text_dim;
+}
+
+.cc-category-row:hover {
+  background-color: alpha(@cc_text, 0.055);
+  color: @cc_text;
+}
+
+.cc-more {
+  padding: 2px 4px;
+  font-size: {{font_small}};
+  color: @cc_text_muted;
+}
+
+.cc-more:hover {
+  color: @cc_accent;
+}
+
+/* кнопка «О системе» — та же пилюля, но кликабельная */
+button.cc-pill {
+  background-color: alpha(@cc_text, 0.06);
+  border: none;
+  box-shadow: none;
+}
+
+button.cc-pill:hover {
+  background-color: alpha(@cc_text, 0.10);
+}
+
+/* узкая шапка «Обзора» нужна только в свёрнутом окне: в широком её
+   скрывает CcWindow по сигналу collapsed, здесь — оформление */
+.overview-header {
+  background-color: transparent;
+  box-shadow: none;
+  border: none;
+  min-height: 40px;
+}
+
+/* ── 7. Состояния и доступность ─────────────────────────────────── */
 /* disabled — не исчезает, но теряет контраст; ошибка — красная кромка. */
 .cc-card:disabled,
 .cc-tile:disabled {

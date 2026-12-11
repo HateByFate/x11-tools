@@ -1,0 +1,55 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -12706,3 +12706,52 @@
+ 
+ msgid "Accounts"
+ msgstr "Учётные записи"
++
++# Главная «Обзор» (X-7, этап 2)
++msgid "Overview"
++msgstr "Обзор"
++
++msgid "About system"
++msgstr "О системе"
++
++msgid "Quick access"
++msgstr "Быстрый доступ"
++
++msgid "Categories"
++msgstr "Категории"
++
++msgid "Good morning"
++msgstr "Доброе утро"
++
++msgid "Good afternoon"
++msgstr "Добрый день"
++
++msgid "Good evening"
++msgstr "Добрый вечер"
++
++msgid "Good night"
++msgstr "Доброй ночи"
++
++msgid "Linux"
++msgstr "Linux"
++
++msgid "Performance"
++msgstr "Производительность"
++
++msgid "Power saver"
++msgstr "Экономия энергии"
++
++msgid "Balanced"
++msgstr "Сбалансированный"
++
++msgid "Disk"
++msgstr "Диск"
++
++msgid "Display"
++msgstr "Дисплей"
++
++msgid "More"
++msgstr "Ещё"
++
++msgid "Collapse"
++msgstr "Свернуть"

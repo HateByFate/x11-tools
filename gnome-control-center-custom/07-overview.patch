@@ -1,0 +1,1185 @@
+--- a/shell/cc-window.c
++++ b/shell/cc-window.c
+@@ -40,6 +40,7 @@
+ #include "cc-shell-model.h"
+ #include "cc-panel-list.h"
+ #include "cc-panel-loader.h"
++#include "cc-overview.h"
+ #include "cc-util.h"
+ 
+ #define MOUSE_BACK_BUTTON 8
+@@ -55,9 +56,14 @@
+   AdwDialog         *development_warning_dialog;
+   AdwNavigationSplitView *split_view;
+   CcPanelList       *panel_list;
++  GtkListBox        *overview_list;
++  GtkListBoxRow     *overview_row;
+   GtkSearchBar      *search_bar;
+   GtkSearchEntry    *search_entry;
+ 
++  CcOverview        *overview;
++  AdwNavigationPage *overview_page;
++
+   GtkWidget  *old_panel;
+   GtkWidget  *current_panel;
+   char       *current_panel_id;
+@@ -74,6 +80,8 @@
+   CcPanelListView previous_list_view;
+ };
+ 
++static void show_overview (CcWindow *self);
++
+ static void     cc_shell_iface_init         (CcShellInterface      *iface);
+ 
+ G_DEFINE_TYPE_WITH_CODE (CcWindow, cc_window, ADW_TYPE_APPLICATION_WINDOW,
+@@ -406,7 +414,10 @@
+   CC_ENTRY;
+ 
+   if (g_queue_get_length (self->previous_panels) == 0)
+-    CC_RETURN ();
++    {
++      show_overview (self);
++      CC_RETURN ();
++    }
+ 
+   previous_panel_id = g_queue_pop_head (self->previous_panels);
+ 
+@@ -432,6 +443,11 @@
+   selection_mode = collapsed ? GTK_SELECTION_NONE : GTK_SELECTION_SINGLE;
+   cc_panel_list_set_selection_mode (self->panel_list, selection_mode);
+ 
++  /* В свёрнутом окне «Обзор» — обычная страница navigation view: ему
++   * нужна шапка с кнопкой «назад». В широком окне шапку не показываем. */
++  if (self->overview)
++    gtk_widget_set_visible (cc_overview_get_header (self->overview), collapsed);
++
+   g_object_notify (G_OBJECT (self), "collapsed");
+ }
+ 
+@@ -461,6 +477,24 @@
+ }
+ 
+ static void
++on_overview_panel_selected_cb (CcWindow   *self,
++                               const char *panel_id)
++{
++  if (!panel_id)
++    return;
++
++  set_active_panel_from_id (self, panel_id, NULL, TRUE, TRUE, NULL);
++}
++
++static void
++on_overview_row_activated_cb (GtkListBox    *list_box,
++                              GtkListBoxRow *row,
++                              CcWindow      *self)
++{
++  show_overview (self);
++}
++
++static void
+ search_entry_activate_cb (CcWindow *self)
+ {
+   gboolean changed;
+@@ -629,22 +663,36 @@
+ }
+ 
+ static void
+-maybe_load_last_panel (CcWindow *self)
++show_overview (CcWindow *self)
+ {
+-  g_autofree char *id = NULL;
++  if (self->current_panel)
++    {
++      g_signal_handlers_disconnect_by_data (self->current_panel, self);
++      cc_panel_deactivate (CC_PANEL (self->current_panel));
++      self->current_panel = NULL;
++    }
++
++  self->old_panel = NULL;
++  g_clear_pointer (&self->current_panel_id, g_free);
++  cc_panel_list_unselect_all (self->panel_list);
++  cc_shell_set_active_panel (CC_SHELL (self), NULL);
++
++  if (self->overview_page)
++    adw_navigation_split_view_set_content (self->split_view, self->overview_page);
+ 
+-  id = g_settings_get_string (self->settings, "last-panel");
+-  if (cc_panel_list_get_current_panel (self->panel_list))
++  adw_navigation_split_view_set_show_content (self->split_view, TRUE);
++}
++
++static void
++maybe_show_initial_page (CcWindow *self)
++{
++  /* If a panel was activated from the command line or D-Bus before this
++   * idle handler ran, keep it. Otherwise open the overview, not the last
++   * panel: the sidebar is one click away. */
++  if (self->current_panel_id != NULL)
+     return;
+ 
+-  /* select the last used panel, if any, or the first visible panel */
+-  if (id != NULL && cc_shell_model_has_panel (self->store, id))
+-    {
+-      cc_panel_list_center_activated_row (self->panel_list, TRUE);
+-      cc_panel_list_set_active_panel (self->panel_list, id);
+-    }
+-  else
+-    cc_panel_list_activate (self->panel_list);
++  show_overview (self);
+ }
+ 
+ static void
+@@ -657,11 +705,19 @@
+   /* Add the panels */
+   setup_model (self);
+ 
+-  /* After everything is loaded, select the last used panel, if any,
+-   * or the first visible panel. We do that in an idle handler so we
+-   * have a chance to skip it when another panel has been explicitly
+-   * activated from commandline parameter or from DBus method */
+-  g_idle_add_once ((GSourceOnceFunc) maybe_load_last_panel, self);
++  /* Overview is the initial content. A panel activated from the command
++   * line or D-Bus replaces it; the idle handler only makes sure we do not
++   * fall back to the last panel. */
++  self->overview = cc_overview_new ();
++  cc_overview_set_model (self->overview, self->store);
++  g_signal_connect_object (self->overview, "panel-selected",
++                           G_CALLBACK (on_overview_panel_selected_cb), self,
++                           G_CONNECT_SWAPPED);
++  self->overview_page = adw_navigation_page_new (GTK_WIDGET (self->overview),
++                                                 _("Overview"));
++  adw_navigation_split_view_set_content (self->split_view, self->overview_page);
++
++  g_idle_add_once ((GSourceOnceFunc) maybe_show_initial_page, self);
+ 
+   G_OBJECT_CLASS (cc_window_parent_class)->constructed (object);
+ }
+@@ -755,6 +811,8 @@
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, break_point);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, development_warning_dialog);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, split_view);
++  gtk_widget_class_bind_template_child (widget_class, CcWindow, overview_list);
++  gtk_widget_class_bind_template_child (widget_class, CcWindow, overview_row);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, panel_list);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, search_bar);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, search_entry);
+@@ -774,6 +832,7 @@
+   gtk_widget_class_add_binding_action (widget_class, GDK_KEY_W, GDK_CONTROL_MASK, "window.close", NULL);
+ 
+   g_type_ensure (CC_TYPE_PANEL_LIST);
++  g_type_ensure (CC_TYPE_OVERVIEW);
+ }
+ 
+ static void
+@@ -784,6 +843,8 @@
+   self->settings = g_settings_new ("org.gnome.Settings");
+   self->previous_panels = g_queue_new ();
+   self->previous_list_view = cc_panel_list_get_view (self->panel_list);
++  g_signal_connect (self->overview_list, "row-activated",
++                    G_CALLBACK (on_overview_row_activated_cb), self);
+ 
+   /* Add a custom CSS class on development builds */
+   if (in_flatpak_sandbox ())
+--- a/shell/cc-window.ui
++++ b/shell/cc-window.ui
+@@ -1,11 +1,11 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <interface>
+   <template class="CcWindow" parent="AdwApplicationWindow">
+-    <property name="default-width">980</property>
+-    <property name="default-height">640</property>
++    <property name="default-width">1120</property>
++    <property name="default-height">720</property>
+     <child>
+       <object class="AdwBreakpoint" id="break_point">
+-        <condition>max-width: 550sp</condition>
++        <condition>max-width: 780sp</condition>
+         <setter object="split_view" property="collapsed">True</setter>
+       </object>
+     </child>
+@@ -87,10 +87,59 @@
+                   <object class="GtkScrolledWindow">
+                     <property name="hscrollbar-policy">never</property>
+                     <child>
+-                      <object class="CcPanelList" id="panel_list">
+-                        <property name="search-mode" bind-source="search_bar" bind-property="search-mode-enabled" bind-flags="bidirectional" />
+-                        <property name="search-query" bind-source="search_entry" bind-property="text" bind-flags="default" />
+-                        <signal name="show-panel" handler="show_panel_cb" object="CcWindow" swapped="yes" />
++                      <object class="GtkBox">
++                        <property name="orientation">vertical</property>
++                        <child>
++                          <object class="GtkListBox" id="overview_list">
++                            <property name="selection-mode">none</property>
++                            <style>
++                              <class name="navigation-sidebar"/>
++                              <class name="overview-list"/>
++                            </style>
++                            <child>
++                              <object class="GtkListBoxRow" id="overview_row">
++                                <property name="activatable">True</property>
++                                <style>
++                                  <class name="overview-row"/>
++                                </style>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="spacing">12</property>
++                                    <property name="margin-start">10</property>
++                                    <property name="margin-end">10</property>
++                                    <child>
++                                      <object class="GtkImage">
++                                        <property name="icon-name">go-home-symbolic</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel">
++                                        <property name="label" translatable="yes">Overview</property>
++                                        <property name="xalign">0</property>
++                                        <property name="hexpand">True</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <style>
++                              <class name="cc-sidebar-sep"/>
++                            </style>
++                          </object>
++                        </child>
++                        <child>
++                          <object class="CcPanelList" id="panel_list">
++                            <property name="vexpand">True</property>
++                            <property name="search-mode" bind-source="search_bar" bind-property="search-mode-enabled" bind-flags="bidirectional" />
++                            <property name="search-query" bind-source="search_entry" bind-property="text" bind-flags="default" />
++                            <signal name="show-panel" handler="show_panel_cb" object="CcWindow" swapped="yes" />
++                          </object>
++                        </child>
+                       </object>
+                     </child>
+                   </object>
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -1088,6 +1088,25 @@
+ }
+ 
+ /**
++ * cc_panel_list_unselect_all:
++ * @self: a #CcPanelList
++ *
++ * Снимает выбор со всех строк (обеих вкладок стека) и забывает текущую
++ * панель. Нужно «Обзору»: когда контентом снова становится главная,
++ * подсветка последней панели в сайдбаре не должна оставаться.
++ */
++void
++cc_panel_list_unselect_all (CcPanelList *self)
++{
++  g_return_if_fail (CC_IS_PANEL_LIST (self));
++
++  gtk_list_box_unselect_all (GTK_LIST_BOX (self->main_listbox));
++  gtk_list_box_unselect_all (GTK_LIST_BOX (self->search_listbox));
++
++  g_clear_pointer (&self->current_panel_id, g_free);
++}
++
++/**
+  * cc_panel_list_set_panel_visibility:
+  * @self: a #CcPanelList
+  * @id: the id of the panel
+--- a/shell/cc-panel-list.h
++++ b/shell/cc-panel-list.h
+@@ -61,6 +61,8 @@
+ void                 cc_panel_list_set_active_panel               (CcPanelList       *self,
+                                                                    const gchar       *id);
+ 
++void                 cc_panel_list_unselect_all                   (CcPanelList       *self);
++
+ void                 cc_panel_list_set_panel_visibility          (CcPanelList        *self,
+                                                                   const gchar        *id,
+                                                                   CcPanelVisibility   visibility);
+--- a/shell/meson.build
++++ b/shell/meson.build
+@@ -46,6 +46,7 @@
+   'cc-panel.c',
+   'cc-shell.c',
+   'cc-panel-list.c',
++  'cc-overview.c',
+   'cc-window.c',
+ )
+ 
+--- a/shell/gnome-control-center.gresource.xml.in
++++ b/shell/gnome-control-center.gresource.xml.in
+@@ -3,6 +3,7 @@
+   <gresource prefix="/org/gnome/Settings/gtk">
+     <file preprocess="xml-stripblanks">cc-panel.ui</file>
+     <file preprocess="xml-stripblanks">cc-panel-list.ui</file>
++    <file preprocess="xml-stripblanks">cc-overview.ui</file>
+     <file preprocess="xml-stripblanks">cc-window.ui</file>
+     <file preprocess="xml-stripblanks">help-overlay.ui</file>
+     <file>style.css</file>
+--- /dev/null
++++ b/shell/cc-overview.h
+@@ -0,0 +1,25 @@
++/*
++ * cc-overview.h — главная страница «Настроек» (X-7).
++ *
++ * Отдельный виджет, а не панель: не участвует в cc-panel-loader и не
++ * попадает в список панелей. Строится из CcShellModel, поэтому скрытые
++ * панели (Wi-Fi без адаптера, планшет) не ломают карточки категорий.
++ */
++
++#pragma once
++
++#include <adwaita.h>
++
++#include "cc-shell-model.h"
++
++G_BEGIN_DECLS
++
++#define CC_TYPE_OVERVIEW (cc_overview_get_type ())
++G_DECLARE_FINAL_TYPE (CcOverview, cc_overview, CC, OVERVIEW, AdwBin)
++
++CcOverview *cc_overview_new        (void);
++void        cc_overview_set_model  (CcOverview   *self,
++                                    CcShellModel *model);
++GtkWidget  *cc_overview_get_header (CcOverview   *self);
++
++G_END_DECLS
+--- /dev/null
++++ b/shell/cc-overview.c
+@@ -0,0 +1,641 @@
++/*
++ * cc-overview.c — главная страница «Настроек» (X-7).
++ *
++ * Не панель и не часть cc-panel-loader: отдельный виджет, который окно
++ * ставит контентом AdwNavigationSplitView до выбора панели. Ссылки идут
++ * через сигнал panel-selected; CcWindow открывает панель существующим
++ * путём, поэтому история и кнопка «назад» работают как раньше.
++ *
++ * Данные устройства читаются без новых зависимостей: GLib, sysinfo,
++ * statvfs и два вызова pactl/powerprofilesctl.
++ */
++
++#define G_LOG_DOMAIN "cc-overview"
++
++#include <glib/gi18n.h>
++#include <gtk/gtk.h>
++#include <adwaita.h>
++
++#include <sys/statvfs.h>
++#include <sys/sysinfo.h>
++
++#include "cc-overview.h"
++#include "cc-shell-model.h"
++
++struct _CcOverview
++{
++  AdwBin parent;
++
++  GtkWidget *header;
++  GtkWidget *greeting;
++  GtkWidget *device_name;
++  GtkWidget *device_os;
++  GtkWidget *device_subtitle;
++  GtkWidget *metrics_box;
++  GtkWidget *about_button;
++  GtkWidget *quick_box;
++  GtkWidget *categories_box;
++
++  GtkWidget *network_value;
++  GtkWidget *sound_value;
++  GtkWidget *display_value;
++  GtkWidget *power_value;
++
++  CcShellModel *model;
++};
++
++G_DEFINE_TYPE (CcOverview, cc_overview, ADW_TYPE_BIN)
++
++enum
++{
++  PANEL_SELECTED,
++  N_SIGNALS
++};
++
++static guint signals[N_SIGNALS];
++
++/* ── мелкие помощники ─────────────────────────────────────────────── */
++
++static GtkWidget *
++make_label (const char *text, const char *css)
++{
++  GtkWidget *label = gtk_label_new (text);
++
++  gtk_label_set_xalign (GTK_LABEL (label), 0);
++  if (css)
++    gtk_widget_add_css_class (label, css);
++
++  return label;
++}
++
++static char *
++format_gib (guint64 bytes, guint64 total)
++{
++  if (total == 0)
++    return g_strdup ("—");
++
++  return g_strdup_printf ("%.1f / %.1f GB",
++                          bytes / (1024.0 * 1024.0 * 1024.0),
++                          total / (1024.0 * 1024.0 * 1024.0));
++}
++
++static char *
++get_os_name (void)
++{
++  char *name = g_get_os_info (G_OS_INFO_KEY_PRETTY_NAME);
++
++  if (name && *name)
++    return name;
++
++  g_free (name);
++  return g_strdup (_("Linux"));
++}
++
++static char *
++get_power_profile (void)
++{
++  char *out = NULL;
++  char *result = NULL;
++
++  if (g_spawn_command_line_sync ("powerprofilesctl get", &out, NULL, NULL, NULL) &&
++      out && *out)
++    {
++      g_strstrip (out);
++      if (g_str_equal (out, "performance"))
++        result = g_strdup (_("Performance"));
++      else if (g_str_equal (out, "power-saver"))
++        result = g_strdup (_("Power saver"));
++      else if (g_str_equal (out, "balanced"))
++        result = g_strdup (_("Balanced"));
++      else
++        result = g_strdup (out);
++    }
++
++  g_free (out);
++  return result ? result : g_strdup ("—");
++}
++
++static char *
++get_volume (void)
++{
++  char *out = NULL;
++  char *result = NULL;
++  GRegex *regex;
++  GMatchInfo *match = NULL;
++
++  if (!g_spawn_command_line_sync ("pactl get-sink-volume @DEFAULT_SINK@",
++                                  &out, NULL, NULL, NULL) || !out)
++    {
++      g_free (out);
++      return g_strdup ("—");
++    }
++
++  regex = g_regex_new ("([0-9]{1,3})%", 0, 0, NULL);
++  if (g_regex_match (regex, out, 0, &match))
++    {
++      char *value = g_match_info_fetch (match, 1);
++      result = g_strdup_printf ("%s%%", value);
++      g_free (value);
++    }
++
++  g_match_info_free (match);
++  g_regex_unref (regex);
++  g_free (out);
++
++  return result ? result : g_strdup ("—");
++}
++
++static char *
++get_resolution (void)
++{
++  GdkDisplay *display = gdk_display_get_default ();
++  GListModel *monitors;
++  GdkMonitor *monitor;
++  GdkRectangle geometry;
++  char *result;
++
++  if (!display)
++    return g_strdup ("—");
++
++  monitors = gdk_display_get_monitors (display);
++  if (g_list_model_get_n_items (monitors) == 0)
++    return g_strdup ("—");
++
++  monitor = g_list_model_get_item (monitors, 0);
++  gdk_monitor_get_geometry (monitor, &geometry);
++  result = g_strdup_printf ("%d × %d", geometry.width, geometry.height);
++  g_object_unref (monitor);
++
++  return result;
++}
++
++static const char *
++get_network_status (void)
++{
++  GNetworkMonitor *monitor = g_network_monitor_get_default ();
++
++  if (g_network_monitor_get_connectivity (monitor) == G_NETWORK_CONNECTIVITY_FULL)
++    return _("Connected");
++
++  return _("Offline");
++}
++
++static void
++update_greeting (CcOverview *self)
++{
++  g_autoptr(GDateTime) now = g_date_time_new_now_local ();
++  int hour = g_date_time_get_hour (now);
++  const char *greeting;
++
++  if (hour >= 5 && hour < 12)
++    greeting = _("Good morning");
++  else if (hour >= 12 && hour < 18)
++    greeting = _("Good afternoon");
++  else if (hour >= 18 && hour < 23)
++    greeting = _("Good evening");
++  else
++    greeting = _("Good night");
++
++  gtk_label_set_text (GTK_LABEL (self->greeting), greeting);
++}
++
++static void
++update_device_card (CcOverview *self)
++{
++  g_autofree char *os = get_os_name ();
++  g_autofree char *subtitle = NULL;
++  struct sysinfo info;
++  struct statvfs stat;
++  g_autofree char *memory = NULL;
++  g_autofree char *disk = NULL;
++  g_autofree char *power = NULL;
++
++  gtk_label_set_text (GTK_LABEL (self->device_name), g_get_host_name ());
++  gtk_label_set_text (GTK_LABEL (self->device_os), os);
++
++  subtitle = g_strdup_printf ("%s · %s", g_get_host_name (), os);
++  gtk_label_set_text (GTK_LABEL (self->device_subtitle), subtitle);
++
++  if (sysinfo (&info) == 0)
++    {
++      guint64 total = (guint64) info.totalram * info.mem_unit;
++      guint64 free = (guint64) info.freeram * info.mem_unit;
++      memory = format_gib (total - free, total);
++    }
++  else
++    memory = g_strdup ("—");
++
++  if (statvfs ("/", &stat) == 0)
++    {
++      guint64 total = (guint64) stat.f_blocks * stat.f_frsize;
++      guint64 free = (guint64) stat.f_bavail * stat.f_frsize;
++      disk = format_gib (total - free, total);
++    }
++  else
++    disk = g_strdup ("—");
++
++  power = get_power_profile ();
++
++  gtk_label_set_text (GTK_LABEL (self->network_value), get_network_status ());
++  gtk_label_set_text (GTK_LABEL (self->power_value), power);
++
++  /* Метрики создаются один раз в set_model; здесь только значения. */
++  GtkWidget *metric = gtk_widget_get_first_child (self->metrics_box);
++  const char *values[] = { memory, disk, power };
++  guint i = 0;
++
++  while (metric && i < G_N_ELEMENTS (values))
++    {
++      GtkWidget *value = g_object_get_data (G_OBJECT (metric), "value-label");
++      if (value)
++        gtk_label_set_text (GTK_LABEL (value), values[i]);
++      metric = gtk_widget_get_next_sibling (metric);
++      i++;
++    }
++}
++
++static void
++update_quick_values (CcOverview *self)
++{
++  g_autofree char *volume = get_volume ();
++  g_autofree char *resolution = get_resolution ();
++  g_autofree char *power = get_power_profile ();
++
++  gtk_label_set_text (GTK_LABEL (self->network_value), get_network_status ());
++  gtk_label_set_text (GTK_LABEL (self->sound_value), volume);
++  gtk_label_set_text (GTK_LABEL (self->display_value), resolution);
++  gtk_label_set_text (GTK_LABEL (self->power_value), power);
++}
++
++/* ── сигналы кнопок ───────────────────────────────────────────────── */
++
++static void
++on_panel_button_clicked (GtkButton  *button,
++                         CcOverview *self)
++{
++  const char *panel_id = g_object_get_data (G_OBJECT (button), "panel-id");
++
++  if (panel_id)
++    g_signal_emit (self, signals[PANEL_SELECTED], 0, panel_id);
++}
++
++static void
++on_more_clicked (GtkButton  *button,
++                 GtkRevealer *revealer)
++{
++  gboolean revealed = gtk_revealer_get_reveal_child (revealer);
++  GtkWidget *label = gtk_button_get_child (button);
++
++  gtk_revealer_set_reveal_child (revealer, !revealed);
++  if (GTK_IS_LABEL (label))
++    gtk_label_set_text (GTK_LABEL (label), revealed ? _("More") : _("Collapse"));
++}
++
++/* ── сборка карточек ──────────────────────────────────────────────── */
++
++static GtkWidget *
++create_metric (const char *title,
++               const char *value)
++{
++  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
++  GtkWidget *value_label = make_label (value, "cc-metric-value");
++  GtkWidget *title_label = make_label (title, "cc-metric-label");
++
++  gtk_widget_add_css_class (box, "cc-metric");
++  gtk_box_append (GTK_BOX (box), value_label);
++  gtk_box_append (GTK_BOX (box), title_label);
++  g_object_set_data (G_OBJECT (box), "value-label", value_label);
++
++  return box;
++}
++
++static GtkWidget *
++create_tile (CcOverview *self,
++             const char *icon_name,
++             const char *title,
++             const char *value,
++             const char *panel_id,
++             GtkWidget **value_out)
++{
++  GtkWidget *button = gtk_button_new ();
++  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
++  GtkWidget *icon_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
++  GtkWidget *image = gtk_image_new_from_icon_name (icon_name);
++  GtkWidget *title_label = make_label (title, "cc-tile-title");
++  GtkWidget *value_label = make_label (value, "cc-tile-value");
++
++  gtk_widget_add_css_class (button, "cc-tile");
++  gtk_widget_set_hexpand (button, TRUE);
++  gtk_widget_set_halign (button, GTK_ALIGN_FILL);
++  gtk_widget_set_hexpand (box, TRUE);
++  gtk_label_set_ellipsize (GTK_LABEL (title_label), PANGO_ELLIPSIZE_END);
++  gtk_label_set_ellipsize (GTK_LABEL (value_label), PANGO_ELLIPSIZE_END);
++  gtk_label_set_max_width_chars (GTK_LABEL (title_label), 18);
++  gtk_label_set_max_width_chars (GTK_LABEL (value_label), 16);
++
++  gtk_widget_add_css_class (icon_box, "cc-tile-icon");
++  gtk_widget_set_halign (icon_box, GTK_ALIGN_START);
++  gtk_image_set_pixel_size (GTK_IMAGE (image), 20);
++  gtk_box_append (GTK_BOX (icon_box), image);
++
++  gtk_box_append (GTK_BOX (box), icon_box);
++  gtk_box_append (GTK_BOX (box), title_label);
++  gtk_box_append (GTK_BOX (box), value_label);
++  gtk_button_set_child (GTK_BUTTON (button), box);
++
++  g_object_set_data_full (G_OBJECT (button), "panel-id", g_strdup (panel_id), g_free);
++  g_signal_connect (button, "clicked", G_CALLBACK (on_panel_button_clicked), self);
++  gtk_flow_box_append (GTK_FLOW_BOX (self->quick_box), button);
++
++  if (value_out)
++    *value_out = value_label;
++
++  return button;
++}
++
++static GtkWidget *
++create_category_row (CcOverview *self,
++                     const char *icon_name,
++                     const char *title,
++                     const char *panel_id)
++{
++  GtkWidget *button = gtk_button_new ();
++  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
++  GtkWidget *image = gtk_image_new_from_icon_name (icon_name);
++  GtkWidget *label = make_label (title, NULL);
++
++  gtk_widget_add_css_class (button, "flat");
++  gtk_widget_add_css_class (button, "cc-category-row");
++  gtk_widget_set_hexpand (button, TRUE);
++  gtk_widget_set_halign (button, GTK_ALIGN_FILL);
++  gtk_widget_set_hexpand (label, TRUE);
++  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
++
++  gtk_box_append (GTK_BOX (box), image);
++  gtk_box_append (GTK_BOX (box), label);
++  gtk_button_set_child (GTK_BUTTON (button), box);
++
++  g_object_set_data_full (G_OBJECT (button), "panel-id", g_strdup (panel_id), g_free);
++  g_signal_connect (button, "clicked", G_CALLBACK (on_panel_button_clicked), self);
++
++  return button;
++}
++
++static int
++category_to_group (CcPanelCategory category)
++{
++  switch (category)
++    {
++    case CC_CATEGORY_CONNECTIVITY:
++      return 0;
++    case CC_CATEGORY_DEVICES:
++    case CC_CATEGORY_HARDWARE:
++      return 1;
++    case CC_CATEGORY_PERSONALIZATION:
++      return 2;
++    case CC_CATEGORY_ACCOUNT:
++    case CC_CATEGORY_PRIVACY:
++      return 3;
++    case CC_CATEGORY_SYSTEM:
++    case CC_CATEGORY_DETAILS:
++      return 4;
++    default:
++      return -1;
++    }
++}
++
++static const char *
++group_title (int group)
++{
++  switch (group)
++    {
++    case 0: return _("Connectivity");
++    case 1: return _("Devices");
++    case 2: return _("Personalization");
++    case 3: return _("Accounts");
++    case 4: return _("System");
++    default: return NULL;
++    }
++}
++
++static void
++clear_flow_box (GtkWidget *flow_box)
++{
++  GtkWidget *child;
++
++  while ((child = gtk_widget_get_first_child (flow_box)) != NULL)
++    gtk_flow_box_remove (GTK_FLOW_BOX (flow_box), child);
++}
++
++static void
++build_categories (CcOverview *self)
++{
++  GtkWidget *cards[5] = { NULL, };
++  GtkWidget *rows[5] = { NULL, };
++  GtkWidget *more_rows[5] = { NULL, };
++  guint shown[5] = { 0, };
++  guint hidden[5] = { 0, };
++  GtkTreeIter iter;
++  gboolean valid;
++
++  if (!self->model)
++    return;
++
++  for (int group = 0; group < 5; group++)
++    {
++      GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
++      GtkWidget *title = make_label (group_title (group), "cc-category-title");
++
++      gtk_widget_add_css_class (card, "cc-card");
++      gtk_widget_add_css_class (card, "cc-category-card");
++      gtk_widget_set_hexpand (card, TRUE);
++      gtk_widget_set_visible (card, FALSE);
++
++      gtk_box_append (GTK_BOX (card), title);
++
++      cards[group] = card;
++      rows[group] = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
++      more_rows[group] = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
++      gtk_box_append (GTK_BOX (card), rows[group]);
++
++      gtk_flow_box_append (GTK_FLOW_BOX (self->categories_box), card);
++    }
++
++  valid = gtk_tree_model_get_iter_first (GTK_TREE_MODEL (self->model), &iter);
++  while (valid)
++    {
++      g_autoptr(GIcon) icon = NULL;
++      g_autofree char *name = NULL;
++      g_autofree char *id = NULL;
++      CcPanelVisibility visibility;
++      CcPanelCategory category;
++      int group;
++      const char *icon_name = "application-x-executable-symbolic";
++
++      gtk_tree_model_get (GTK_TREE_MODEL (self->model), &iter,
++                          COL_NAME, &name,
++                          COL_ID, &id,
++                          COL_GICON, &icon,
++                          COL_CATEGORY, &category,
++                          COL_VISIBILITY, &visibility,
++                          -1);
++
++      if (visibility != CC_PANEL_VISIBLE || !name || !id)
++        {
++          valid = gtk_tree_model_iter_next (GTK_TREE_MODEL (self->model), &iter);
++          continue;
++        }
++
++      group = category_to_group (category);
++      if (group < 0)
++        {
++          valid = gtk_tree_model_iter_next (GTK_TREE_MODEL (self->model), &iter);
++          continue;
++        }
++
++      if (G_IS_THEMED_ICON (icon))
++        {
++          const char * const *names = g_themed_icon_get_names (G_THEMED_ICON (icon));
++          if (names && names[0])
++            icon_name = names[0];
++        }
++
++      if (shown[group] < 4)
++        {
++          gtk_box_append (GTK_BOX (rows[group]),
++                          create_category_row (self, icon_name, name, id));
++          shown[group]++;
++        }
++      else
++        {
++          gtk_box_append (GTK_BOX (more_rows[group]),
++                          create_category_row (self, icon_name, name, id));
++          hidden[group]++;
++        }
++
++      gtk_widget_set_visible (cards[group], TRUE);
++      valid = gtk_tree_model_iter_next (GTK_TREE_MODEL (self->model), &iter);
++    }
++
++  for (int group = 0; group < 5; group++)
++    {
++      if (hidden[group] == 0)
++        continue;
++
++      GtkWidget *revealer = gtk_revealer_new ();
++      GtkWidget *more_button = gtk_button_new_with_label (_("More"));
++      GtkWidget *label = gtk_button_get_child (GTK_BUTTON (more_button));
++
++      gtk_revealer_set_transition_type (GTK_REVEALER (revealer),
++                                        GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
++      gtk_revealer_set_transition_duration (GTK_REVEALER (revealer), 160);
++      gtk_revealer_set_child (GTK_REVEALER (revealer), more_rows[group]);
++      gtk_widget_add_css_class (more_button, "flat");
++      gtk_widget_add_css_class (more_button, "cc-more");
++      gtk_widget_set_halign (more_button, GTK_ALIGN_START);
++      if (GTK_IS_LABEL (label))
++        gtk_widget_add_css_class (label, "cc-muted");
++
++      gtk_box_append (GTK_BOX (cards[group]), revealer);
++      gtk_box_append (GTK_BOX (cards[group]), more_button);
++      g_signal_connect (more_button, "clicked", G_CALLBACK (on_more_clicked), revealer);
++    }
++}
++
++/* ── публичный API ────────────────────────────────────────────────── */
++
++CcOverview *
++cc_overview_new (void)
++{
++  return g_object_new (CC_TYPE_OVERVIEW, NULL);
++}
++
++void
++cc_overview_set_model (CcOverview   *self,
++                       CcShellModel *model)
++{
++  g_return_if_fail (CC_IS_OVERVIEW (self));
++
++  g_set_object (&self->model, model);
++
++  clear_flow_box (self->quick_box);
++  clear_flow_box (self->categories_box);
++
++  update_greeting (self);
++
++  create_tile (self, "network-wireless-symbolic", _("Network"),
++               get_network_status (), "network", &self->network_value);
++  create_tile (self, "audio-volume-high-symbolic", _("Sound"),
++               "—", "sound", &self->sound_value);
++  create_tile (self, "video-display-symbolic", _("Display"),
++               "—", "display", &self->display_value);
++  create_tile (self, "power-profile-balanced-symbolic", _("Power"),
++               "—", "power", &self->power_value);
++
++  update_quick_values (self);
++
++  /* Метрики: память, диск, питание. Значения проставит update_device_card. */
++  {
++    GtkWidget *child;
++
++    while ((child = gtk_widget_get_first_child (self->metrics_box)) != NULL)
++      adw_wrap_box_remove (ADW_WRAP_BOX (self->metrics_box), child);
++  }
++
++  adw_wrap_box_append (ADW_WRAP_BOX (self->metrics_box),
++                       create_metric (_("Memory"), "—"));
++  adw_wrap_box_append (ADW_WRAP_BOX (self->metrics_box),
++                       create_metric (_("Disk"), "—"));
++  adw_wrap_box_append (ADW_WRAP_BOX (self->metrics_box),
++                       create_metric (_("Power"), "—"));
++  update_device_card (self);
++
++  build_categories (self);
++}
++
++GtkWidget *
++cc_overview_get_header (CcOverview *self)
++{
++  g_return_val_if_fail (CC_IS_OVERVIEW (self), NULL);
++  return self->header;
++}
++
++/* ── GObject ──────────────────────────────────────────────────────── */
++
++static void
++cc_overview_class_init (CcOverviewClass *klass)
++{
++  GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
++
++  gtk_widget_class_set_template_from_resource (widget_class,
++                                               "/org/gnome/Settings/gtk/cc-overview.ui");
++
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, header);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, greeting);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_name);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_os);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_subtitle);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, metrics_box);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, about_button);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, quick_box);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, categories_box);
++
++  signals[PANEL_SELECTED] =
++    g_signal_new ("panel-selected",
++                  G_OBJECT_CLASS_TYPE (klass),
++                  G_SIGNAL_RUN_LAST,
++                  0, NULL, NULL,
++                  g_cclosure_marshal_VOID__STRING,
++                  G_TYPE_NONE, 1, G_TYPE_STRING);
++}
++
++static void
++cc_overview_init (CcOverview *self)
++{
++  gtk_widget_init_template (GTK_WIDGET (self));
++
++  g_object_set_data_full (G_OBJECT (self->about_button), "panel-id",
++                          g_strdup ("system"), g_free);
++  g_signal_connect (self->about_button, "clicked",
++                    G_CALLBACK (on_panel_button_clicked), self);
++}
+--- /dev/null
++++ b/shell/cc-overview.ui
+@@ -0,0 +1,187 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<interface>
++  <template class="CcOverview" parent="AdwBin">
++    <child>
++      <object class="AdwToolbarView">
++        <child type="top">
++          <object class="AdwHeaderBar" id="header">
++            <property name="show-title">False</property>
++            <property name="show-back-button">True</property>
++            <property name="visible">False</property>
++            <style>
++              <class name="overview-header"/>
++            </style>
++          </object>
++        </child>
++        <property name="content">
++          <object class="GtkScrolledWindow">
++            <property name="hscrollbar-policy">never</property>
++            <property name="vexpand">True</property>
++            <child>
++              <object class="AdwClamp">
++                <property name="maximum-size">840</property>
++                <property name="tightening-threshold">720</property>
++                <property name="valign">start</property>
++                <property name="child">
++                  <object class="GtkBox">
++                    <property name="orientation">vertical</property>
++                    <property name="spacing">24</property>
++                    <property name="margin-start">28</property>
++                    <property name="margin-end">28</property>
++                    <property name="margin-top">28</property>
++                    <property name="margin-bottom">32</property>
++
++                    <child>
++                      <object class="GtkBox">
++                        <property name="orientation">horizontal</property>
++                        <property name="spacing">16</property>
++                        <child>
++                          <object class="GtkBox">
++                            <property name="orientation">vertical</property>
++                            <property name="spacing">4</property>
++                            <property name="hexpand">True</property>
++                            <property name="valign">center</property>
++                            <child>
++                              <object class="GtkLabel" id="greeting">
++                                <property name="xalign">0</property>
++                                <style>
++                                  <class name="cc-page-title"/>
++                                </style>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkLabel" id="device_subtitle">
++                                <property name="xalign">0</property>
++                                <style>
++                                  <class name="cc-page-subtitle"/>
++                                </style>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
++                        <child>
++                          <object class="GtkButton" id="about_button">
++                            <property name="label" translatable="yes">About system</property>
++                            <property name="valign">center</property>
++                            <style>
++                              <class name="cc-pill"/>
++                            </style>
++                          </object>
++                        </child>
++                      </object>
++                    </child>
++
++                    <child>
++                      <object class="GtkBox" id="status_card">
++                        <property name="orientation">vertical</property>
++                        <style>
++                          <class name="cc-card"/>
++                          <class name="cc-status-card"/>
++                        </style>
++                        <child>
++                          <object class="AdwWrapBox">
++                            <property name="justify">spread</property>
++                            <property name="child-spacing">24</property>
++                            <property name="line-spacing">16</property>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">horizontal</property>
++                                <property name="spacing">14</property>
++                                <property name="valign">center</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">computer-symbolic</property>
++                                    <property name="pixel-size">24</property>
++                                    <style>
++                                      <class name="cc-device-icon"/>
++                                    </style>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">vertical</property>
++                                    <property name="spacing">2</property>
++                                    <property name="valign">center</property>
++                                    <child>
++                                      <object class="GtkLabel" id="device_name">
++                                        <property name="xalign">0</property>
++                                        <style>
++                                          <class name="cc-status-name"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="device_os">
++                                        <property name="xalign">0</property>
++                                        <style>
++                                          <class name="cc-status-meta"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="AdwWrapBox" id="metrics_box">
++                                <property name="child-spacing">32</property>
++                                <property name="line-spacing">12</property>
++                                <property name="valign">center</property>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
++                      </object>
++                    </child>
++
++                    <child>
++                      <object class="GtkLabel">
++                        <property name="label" translatable="yes">Quick access</property>
++                        <property name="xalign">0</property>
++                        <style>
++                          <class name="cc-section-title"/>
++                        </style>
++                      </object>
++                    </child>
++
++                    <child>
++                      <object class="GtkFlowBox" id="quick_box">
++                        <property name="selection-mode">none</property>
++                        <property name="homogeneous">True</property>
++                        <property name="min-children-per-line">1</property>
++                        <property name="max-children-per-line">4</property>
++                        <property name="column-spacing">12</property>
++                        <property name="row-spacing">12</property>
++                      </object>
++                    </child>
++
++                    <child>
++                      <object class="GtkLabel">
++                        <property name="label" translatable="yes">Categories</property>
++                        <property name="xalign">0</property>
++                        <style>
++                          <class name="cc-section-title"/>
++                        </style>
++                      </object>
++                    </child>
++
++                    <child>
++                      <object class="GtkFlowBox" id="categories_box">
++                        <property name="selection-mode">none</property>
++                        <property name="homogeneous">False</property>
++                        <property name="min-children-per-line">1</property>
++                        <property name="max-children-per-line">2</property>
++                        <property name="column-spacing">16</property>
++                        <property name="row-spacing">16</property>
++                      </object>
++                    </child>
++                  </object>
++                </property>
++              </object>
++            </child>
++          </object>
++        </property>
++      </object>
++    </child>
++  </template>
++</interface>

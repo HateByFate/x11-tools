@@ -51,6 +51,12 @@ else
     bad "help-browser-symbolic не найдена — в шапке «⋯»"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'cc-overview.ui'; then
+    ok "главная «Обзор» в шаблоне (X-7 этап 2)"
+else
+    bad "cc-overview.ui не найдена — главной страницы нет"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Связь'; then
     ok "перевод заголовков секций («Связь» и др.)"
