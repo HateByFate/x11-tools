@@ -87,6 +87,19 @@ else
     bad "night_light_dialog не найдена — ночной свет подстраницей"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'loopback, mic monitoring, listen'; then
+    ok "поиск: индекс конкретных строк настроек (X-7 этап 4)"
+else
+    bad "индекса поиска нет — ищутся только категории"
+fi
+
+if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
+        | grep -q 'Профиль питания'; then
+    ok "перевод строк индекса поиска («Профиль питания» и др.)"
+else
+    bad "в ru .mo нет перевода строк индекса поиска"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Связь'; then
     ok "перевод заголовков секций («Связь» и др.)"

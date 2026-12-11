@@ -117,6 +117,18 @@
 при сворачивании окна в узкий режим (воспроизведено под Xvfb и подтверждено
 backtrace).
 
+Двенадцатый патч — `13-search-index.patch` (X-7 этап 4):
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-panel-list.c` | статическая таблица `search_index_items` «строка → панель» (~26 записей: ночной свет, яркость, масштаб, частота, профиль питания, громкость, микрофон, обои, раскладка, …); строки добавляются в поисковый список и показываются под категориями с заголовком «Настройки»; клик активирует строку родительской панели |
+
+Индекс статический, 51 `.ui` на лету не сканируется. Строки индекса проходят
+через тот же фильтр «все слова совпали» и ту же сортировку (категории всегда
+выше), а переход использует существующий `search_row_activated_cb` — через
+новое поле `parent_panel_id` у `RowData`. `13-po-ru-search-index.patch` —
+перевод новых строк и ключевых слов.
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
@@ -146,7 +158,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 17 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 19 проверок, код 1 при провале
 make -C ~/x11-tools theme                       # CSS-слой Настроек (X-7)
 ```
 
@@ -188,13 +200,14 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our15
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our16
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 strings /usr/bin/gnome-control-center | grep 'Overview page kept alive'  # фикс «Обзора»
 strings /usr/bin/gnome-control-center | grep display_status_chip   # X-7 этап 3
 strings /usr/bin/gnome-control-center | grep monitor_preview       # X-7 этап 3, шаг B
 strings /usr/bin/gnome-control-center | grep scale_listbox        # «Масштаб» карточкой
 strings /usr/bin/gnome-control-center | grep night_light_dialog   # ночной свет диалогом
+strings /usr/bin/gnome-control-center | grep 'loopback, mic monitoring, listen'  # индекс поиска
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
 apt-mark showhold | grep gnome-control-center
@@ -229,9 +242,9 @@ GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
 ## Дальше — X-7
 
 Полный UX/UI-редизайн: главная «Обзор», дизайн-токены, «?» вместо «⋯»,
-перекомпоновка «Дисплея» и поиск по конкретным строкам. Сделаны этапы 1–2
-и весь этап 3: шаг A (`06-header-help`, `07-overview`, `08-display`), шаг B —
-превью монитора (`09-display-preview`), «Масштаб» карточкой (`10-display-scale`)
-и ночной свет диалогом (`11-night-light-dialog`). Остался этап 4 — поиск по
-конкретным строкам настроек. План, этапы 0–4 и открытые решения —
+перекомпоновка «Дисплея» и поиск по конкретным строкам. Сделаны этапы 1–2,
+весь этап 3 (шаг A — `06-header-help`, `07-overview`, `08-display`; шаг B —
+превью монитора `09-display-preview`, «Масштаб» карточкой `10-display-scale`,
+ночной свет диалогом `11-night-light-dialog`) и этап 4 — индекс поиска
+`13-search-index`. План, этапы 0–4 и открытые решения —
 `../AGENTS.md` → раздел «X-7».

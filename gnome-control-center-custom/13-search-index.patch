@@ -1,0 +1,253 @@
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -39,6 +39,11 @@
+   gchar              *description;
+   gchar             **keywords;
+   CcPanelVisibility   visibility;
++
++  /* Пункт индекса поиска (X-7 этап 4): id панели, в которую он ведёт.
++     У обычной строки панели — NULL. */
++  gchar              *parent_panel_id;
++  guint               is_index_item : 1;
+ } RowData;
+ 
+ struct _CcPanelList
+@@ -232,6 +237,7 @@
+   g_free (data->description);
+   g_free (data->name);
+   g_free (data->id);
++  g_free (data->parent_panel_id);
+   g_free (data);
+ }
+ 
+@@ -242,7 +248,9 @@
+               const gchar        *description,
+               const GStrv         keywords,
+               const gchar        *icon,
+-              CcPanelVisibility   visibility)
++              CcPanelVisibility   visibility,
++              gboolean            is_index_item,
++              const gchar        *parent_panel_id)
+ {
+   GtkWidget *label, *grid, *image;
+   RowData *data;
+@@ -254,6 +262,8 @@
+   data->name = g_strdup (name);
+   data->description = g_strdup (description);
+   data->keywords = g_strdupv (keywords);
++  data->is_index_item = is_index_item;
++  data->parent_panel_id = g_strdup (parent_panel_id);
+ 
+   /* Setup the row */
+   grid = gtk_grid_new ();
+@@ -316,6 +326,104 @@
+   return data;
+ }
+ 
++typedef struct
++{
++  const gchar *panel_id;
++  const gchar *name;
++  const gchar *keywords;
++} SearchIndexItem;
++
++/* Статический индекс конкретных настроек (X-7 этап 4). Строки показываются
++   в результатах поиска под категориями и ведут в свою панель; 51 .ui на
++   лету не сканируем. keywords — через запятую, переводятся целиком. */
++static const SearchIndexItem search_index_items[] = {
++  { "display", N_("Night Light"), N_("night light, blue light, warm colors") },
++  { "display", N_("Brightness"), N_("brightness, screen brightness") },
++  { "display", N_("Scale"), N_("scale, scaling, ui scale, zoom") },
++  { "display", N_("Refresh Rate"), N_("refresh rate, hz, frequency") },
++  { "display", N_("Resolution"), N_("resolution, screen size") },
++
++  { "sound", N_("Volume"), N_("volume, sound level, output") },
++  { "sound", N_("Microphone"), N_("microphone, input") },
++  { "sound", N_("Listen to Microphone"), N_("loopback, mic monitoring, listen") },
++
++  { "power", N_("Power Profile"), N_("power profile, performance, balanced, saver") },
++  { "power", N_("Automatic Brightness"), N_("auto brightness, ambient light") },
++  { "power", N_("Screen Blank"), N_("screen blank, sleep, timeout") },
++
++  { "background", N_("Wallpaper"), N_("wallpaper, background, picture") },
++
++  { "keyboard", N_("Keyboard Layout"), N_("layout, input source, language") },
++  { "keyboard", N_("Keyboard Shortcuts"), N_("shortcuts, hotkeys") },
++
++  { "mouse", N_("Pointer Speed"), N_("pointer speed, mouse, acceleration") },
++  { "mouse", N_("Natural Scrolling"), N_("scrolling, scroll direction") },
++
++  { "notifications", N_("Do Not Disturb"), N_("do not disturb, dnd, notifications") },
++
++  { "privacy", N_("Location"), N_("location, geolocation") },
++  { "privacy", N_("Camera"), N_("camera, webcam") },
++
++  { "applications", N_("Default Applications"), N_("default apps, browser, mail") },
++
++  { "system", N_("Date & Time"), N_("date, time, timezone, clock") },
++  { "system", N_("Users"), N_("users, accounts, login") },
++  { "system", N_("Software Updates"), N_("updates, software update, upgrade") },
++  { "system", N_("About"), N_("about, version, hardware, system info") },
++
++  { "universal-access", N_("Large Text"), N_("large text, font size") },
++  { "universal-access", N_("Screen Reader"), N_("screen reader, orca") },
++};
++
++/*
++ * Добавляет в поисковый список строки конкретных настроек панели @panel_id
++ * (X-7 этап 4). Строка ведёт в родительскую панель через parent_panel_id,
++ * активацию обрабатывает тот же search_row_activated_cb.
++ */
++static void
++add_search_index_rows (CcPanelList      *self,
++                       const gchar      *panel_id,
++                       const gchar      *panel_title,
++                       const gchar      *icon,
++                       CcPanelVisibility visibility)
++{
++  guint i;
++
++  /* Скрытые навсегда панели (нет адаптера, нет планшета) в поиске не нужны. */
++  if (visibility == CC_PANEL_HIDDEN)
++    return;
++
++  for (i = 0; i < G_N_ELEMENTS (search_index_items); i++)
++    {
++      const SearchIndexItem *item = &search_index_items[i];
++      g_autofree gchar *name = NULL;
++      g_autofree gchar *keywords_text = NULL;
++      g_auto(GStrv) keywords = NULL;
++      RowData *data;
++
++      if (!g_str_equal (item->panel_id, panel_id))
++        continue;
++
++      name = g_strdup (_(item->name));
++      keywords_text = g_strdup (_(item->keywords));
++      keywords = g_strsplit (keywords_text, ",", -1);
++      for (guint j = 0; keywords != NULL && keywords[j] != NULL; j++)
++        g_strstrip (keywords[j]);
++
++      data = row_data_new (CC_CATEGORY_LAST,
++                           item->name,
++                           name,
++                           panel_title,
++                           (const GStrv) keywords,
++                           icon,
++                           visibility,
++                           TRUE,
++                           panel_id);
++
++      gtk_list_box_append (GTK_LIST_BOX (self->search_listbox), data->row);
++    }
++}
++
+ /*
+  * GtkListBox functions
+  */
+@@ -471,6 +579,10 @@
+   a_data = g_object_get_data (G_OBJECT (a), "data");
+   b_data = g_object_get_data (G_OBJECT (b), "data");
+ 
++  /* Категории — всегда выше пунктов индекса. */
++  if (a_data->is_index_item != b_data->is_index_item)
++    return a_data->is_index_item ? 1 : -1;
++
+   a_distance = b_distance = G_MAXINT;
+ 
+   a_name = cc_util_normalize_casefold_and_unaccent (a_data->name);
+@@ -568,6 +680,32 @@
+     gtk_list_box_row_set_header (row, NULL);
+ }
+ 
++/* Заголовок «Настройки» над пунктами индекса в результатах поиска. */
++static void
++search_header_func (GtkListBoxRow *row,
++                    GtkListBoxRow *before,
++                    gpointer       user_data)
++{
++  RowData *data, *before_data = NULL;
++
++  (void) user_data;
++
++  data = g_object_get_data (G_OBJECT (row), "data");
++  if (!data || !data->is_index_item)
++    {
++      gtk_list_box_row_set_header (row, NULL);
++      return;
++    }
++
++  if (before)
++    before_data = g_object_get_data (G_OBJECT (before), "data");
++
++  if (!before_data || !before_data->is_index_item)
++    gtk_list_box_row_set_header (row, section_heading_new (_("Settings")));
++  else
++    gtk_list_box_row_set_header (row, NULL);
++}
++
+ /*
+  * Callbacks
+  */
+@@ -607,11 +745,15 @@
+ {
+   GtkWidget *child;
+   RowData *data;
++  const gchar *panel_id;
+ 
+   CC_ENTRY;
+ 
+   data = g_object_get_data (G_OBJECT (row), "data");
+ 
++  /* Пункт индекса ведёт в родительскую панель, обычная строка — сама по себе. */
++  panel_id = data->parent_panel_id != NULL ? data->parent_panel_id : data->id;
++
+   /* Select the correct row */
+   for (child = gtk_widget_get_first_child (self->main_listbox);
+        child != NULL;
+@@ -629,7 +771,7 @@
+       if (!real_row_data)
+         continue;
+ 
+-      if (g_strcmp0 (real_row_data->id, data->id) == 0)
++      if (g_strcmp0 (real_row_data->id, panel_id) == 0)
+         {
+           GtkListBoxRow *real_row;
+ 
+@@ -817,6 +959,11 @@
+                               self,
+                               NULL);
+ 
++  gtk_list_box_set_header_func (GTK_LIST_BOX (self->search_listbox),
++                                search_header_func,
++                                self,
++                                NULL);
++
+   gtk_list_box_set_filter_func (GTK_LIST_BOX (self->search_listbox),
+                                 filter_func,
+                                 self,
+@@ -945,17 +1092,22 @@
+   g_return_if_fail (CC_IS_PANEL_LIST (self));
+ 
+   /* Add the panel to the proper listbox */
+-  data = row_data_new (category, id, title, description, keywords, icon, visibility);
++  data = row_data_new (category, id, title, description, keywords, icon,
++                       visibility, FALSE, NULL);
+   gtk_widget_set_visible (data->row, visibility == CC_PANEL_VISIBLE);
+ 
+   gtk_list_box_append (GTK_LIST_BOX (self->main_listbox), data->row);
+ 
+   /* And add to the search listbox too */
+-  search_data = row_data_new (category, id, title, description, keywords, icon, visibility);
++  search_data = row_data_new (category, id, title, description, keywords, icon,
++                              visibility, FALSE, NULL);
+   gtk_widget_set_visible (search_data->row, visibility != CC_PANEL_HIDDEN);
+ 
+   gtk_list_box_append (GTK_LIST_BOX (self->search_listbox), search_data->row);
+ 
++  /* Конкретные настройки панели — отдельными строками в поиске. */
++  add_search_index_rows (self, id, title, icon, visibility);
++
+   g_hash_table_insert (self->id_to_data, data->id, data);
+   g_hash_table_insert (self->id_to_search_data, search_data->id, search_data);
+ }

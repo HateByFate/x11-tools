@@ -1,0 +1,150 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -10973,9 +10973,6 @@
+ #~ msgid "Select how other media should be handled"
+ #~ msgstr "Выберите способ обработки другого носителя"
+ 
+-#~ msgid "Pointer Speed"
+-#~ msgstr "Скорость курсора"
+-
+ #~ msgid "Test Mouse and Touchpad Settings"
+ #~ msgstr "Проверить настройки мыши и сенсорной панели"
+ 
+@@ -11782,9 +11779,6 @@
+ #~ msgid "Mouse speed"
+ #~ msgstr "Скорость указателя мыши"
+ 
+-#~ msgid "Natural Scrolling"
+-#~ msgstr "Естественная прокрутка"
+-
+ #~ msgid "Touchpad Speed"
+ #~ msgstr "Скорость указателя сенсорной панели"
+ 
+@@ -12762,3 +12756,127 @@
+ 
+ msgid "Monitor"
+ msgstr "Монитор"
++
++# Поиск по конкретным строкам настроек (X-7, этап 4)
++msgid "Brightness"
++msgstr "Яркость"
++
++msgid "Scale"
++msgstr "Масштаб"
++
++msgid "Refresh Rate"
++msgstr "Частота обновления"
++
++msgid "Power Profile"
++msgstr "Профиль питания"
++
++msgid "Automatic Brightness"
++msgstr "Автоматическая яркость"
++
++msgid "Screen Blank"
++msgstr "Отключение экрана"
++
++msgid "Wallpaper"
++msgstr "Обои"
++
++msgid "Keyboard Layout"
++msgstr "Раскладка клавиатуры"
++
++msgid "Pointer Speed"
++msgstr "Скорость указателя"
++
++msgid "Natural Scrolling"
++msgstr "Естественная прокрутка"
++
++msgid "Do Not Disturb"
++msgstr "Не беспокоить"
++
++msgid "Default Applications"
++msgstr "Приложения по умолчанию"
++
++msgid "Software Updates"
++msgstr "Обновления"
++
++msgid "Large Text"
++msgstr "Крупный текст"
++
++msgid "Screen Reader"
++msgstr "Экранный чтец"
++
++msgid "night light, blue light, warm colors"
++msgstr "ночной свет, синий свет, тёплые цвета"
++
++msgid "brightness, screen brightness"
++msgstr "яркость, яркость экрана"
++
++msgid "scale, scaling, ui scale, zoom"
++msgstr "масштаб, масштабирование, увеличение"
++
++msgid "refresh rate, hz, frequency"
++msgstr "частота обновления, герцы, частота"
++
++msgid "resolution, screen size"
++msgstr "разрешение, размер экрана"
++
++msgid "volume, sound level, output"
++msgstr "громкость, уровень звука, вывод"
++
++msgid "microphone, input"
++msgstr "микрофон, вход"
++
++msgid "loopback, mic monitoring, listen"
++msgstr "прослушивание, мониторинг микрофона"
++
++msgid "power profile, performance, balanced, saver"
++msgstr "профиль питания, производительность, сбалансированный, экономия"
++
++msgid "auto brightness, ambient light"
++msgstr "автояркость, датчик освещённости"
++
++msgid "screen blank, sleep, timeout"
++msgstr "отключение экрана, сон, тайм-аут"
++
++msgid "wallpaper, background, picture"
++msgstr "обои, фон, изображение"
++
++msgid "layout, input source, language"
++msgstr "раскладка, источник ввода, язык"
++
++msgid "shortcuts, hotkeys"
++msgstr "сочетания клавиш, горячие клавиши"
++
++msgid "pointer speed, mouse, acceleration"
++msgstr "скорость указателя, мышь, ускорение"
++
++msgid "scrolling, scroll direction"
++msgstr "прокрутка, направление прокрутки"
++
++msgid "do not disturb, dnd, notifications"
++msgstr "не беспокоить, уведомления"
++
++msgid "location, geolocation"
++msgstr "местоположение, геолокация"
++
++msgid "camera, webcam"
++msgstr "камера, веб-камера"
++
++msgid "default apps, browser, mail"
++msgstr "приложения по умолчанию, браузер, почта"
++
++msgid "date, time, timezone, clock"
++msgstr "дата, время, часовой пояс, часы"
++
++msgid "users, accounts, login"
++msgstr "пользователи, учётные записи, вход"
++
++msgid "updates, software update, upgrade"
++msgstr "обновления, обновление системы"
++
++msgid "about, version, hardware, system info"
++msgstr "о системе, версия, оборудование"
++
++msgid "large text, font size"
++msgstr "крупный текст, размер шрифта"
++
++msgid "screen reader, orca"
++msgstr "экранный чтец, orca"

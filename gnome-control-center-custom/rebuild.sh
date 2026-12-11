@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our15
+OUR=+our16
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -123,6 +123,17 @@ fi
 # Маркер — трасса при создании страницы.
 if ! grep -q 'Overview page kept alive' shell/cc-window.c; then
     patch -p1 --forward < "$HERE/12-overview-lifecycle.patch"
+fi
+
+# Поиск по конкретным строкам настроек (X-7 этап 4): статический индекс
+# «строка → панель» показывается в результатах поиска под категориями,
+# клик открывает панель. Маркер — таблица search_index_items.
+if ! grep -q 'search_index_items' shell/cc-panel-list.c; then
+    patch -p1 --forward < "$HERE/13-search-index.patch"
+fi
+
+if ! grep -q '^msgid "Power Profile"$' po/ru.po; then
+    patch -p1 --forward < "$HERE/13-po-ru-search-index.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.
