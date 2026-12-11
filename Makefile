@@ -218,6 +218,23 @@ uninstall-qs:
 check-qs:
 	@./qs-control-center/check.sh
 
+# midmove на Wayland: то же перетаскивание kitty средней кнопкой, но через
+# расширение Shell (compositor), а не XTest. Ставится рядом с X11-бинарником,
+# они не конфликтуют: на X11 расширение просто не загрузится.
+MIDMOVE_EXT := $(HOME)/.local/share/gnome-shell/extensions/midmove@hatebyfate
+
+install-midmove-wayland:
+	@mkdir -p $(MIDMOVE_EXT)
+	cp midmove/wayland/midmove@hatebyfate/metadata.json \
+	   midmove/wayland/midmove@hatebyfate/*.js $(MIDMOVE_EXT)/
+	-gnome-extensions enable midmove@hatebyfate
+	@echo "расширение: $(MIDMOVE_EXT)"
+	@echo "откат: gnome-extensions disable midmove@hatebyfate"
+
+uninstall-midmove-wayland:
+	-gnome-extensions disable midmove@hatebyfate
+	rm -rf $(MIDMOVE_EXT)
+
 # Тема Vesper: один источник цветов (theme/tokens.toml) -> kitty, GTK4/GTK3,
 # Qt5/Qt6, Firefox. Shell-тему только проверяет. См. theme/README.md.
 THEME := theme

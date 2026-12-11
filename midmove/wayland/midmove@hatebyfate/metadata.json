@@ -1,0 +1,8 @@
+{
+  "uuid": "midmove@hatebyfate",
+  "name": "Midmove (Wayland)",
+  "description": "Перетаскивание окна kitty средней кнопкой мыши на Wayland: голое нажатие перехватывается, движение мыши начинает перемещение окна через mutter, короткий клик остаётся вставкой. Часть проекта x11-tools.",
+  "version": 1,
+  "shell-version": ["48"],
+  "url": "https://github.com/HateByFate/x11-tools"
+}

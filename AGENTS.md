@@ -17,8 +17,8 @@ X11-only — см. «Статус в Wayland» ниже. Подробности 
 
 | Утилита | Wayland | Комментарий |
 | --- | --- | --- |
-| `midmove` | **не работает** | XTest/Xlib; нужен аналог на уровне compositor (GNOME-расширение) |
-| `nautilus-refresh` | **не работает** | XTest — жмёт Ctrl+R через X |
+| `midmove` | **расширение Shell** | XTest/Xlib-бинарник — только X11; для Wayland написано `midmove/wayland/midmove@hatebyfate` (grab-op через compositor). Включено в `enabled-extensions`, грузится при следующем входе в сессию |
+| `nautilus-refresh` | **работает** | с 2026-12-09 пункт меню вызывает GAction `slot.reload` прямо в процессе Nautilus; XTest-бинарник остался запасным путём для старых версий |
 | `headbat` | работает | HID + appindicator, от типа сессии не зависит |
 | `micmon` | работает | PulseAudio/PipeWire |
 | `evshot` | сам выходит | на Wayland Print обрабатывает Shell; хоткей отдан родному скриншоту GNOME |
@@ -26,6 +26,25 @@ X11-only — см. «Статус в Wayland» ниже. Подробности 
 
 **Скриншоты:** Print → родной GNOME (область/экран/окно, файл в `~/Pictures/Снимки экрана`
 + буфер). Задержки и разметки у него нет.
+
+### midmove на Wayland (расширение Shell)
+
+`midmove/wayland/midmove@hatebyfate` — то же поведение, что у X11-бинарника, но
+на уровне compositor: голое нажатие средней кнопки над kitty перехватывается
+(`global.stage` → `captured-event`), сдвиг больше 3 px вызывает
+`Meta.Window.begin_grab_op(Meta.GrabOp.MOVING, device, sequence, time, null)`,
+дальше окно двигает mutter (прилипание к краям, тайлинг). Короткий клик
+«переигрывается» через `Clutter.VirtualInputDevice` — в kitty остаётся вставка
+средней кнопкой. Отпускание средней мутер завершает сам: в `meta-window-drag.c`
+для `MOVING` срабатывает `button == meta_prefs_get_mouse_button_resize()`,
+по умолчанию это 2 (middle). Установка — `make install-midmove-wayland`,
+откат — `gnome-extensions disable midmove@hatebyfate`.
+
+**Грабли:** новый каталог расширения Shell не видит до перезахода в сессию —
+каталог сканируется при старте (проверено: `gnome-extensions list` не показывает
+и копию qs-control-center под другим UUID). UUID добавлен в
+`org.gnome.shell enabled-extensions`, расширение загрузится при следующем входе.
+Проверка руками — `midmove/wayland/midmove@hatebyfate/README.md`.
 
 ## Два разных типа артефактов
 
