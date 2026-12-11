@@ -31,6 +31,13 @@ compositor и видит события до того, как они уйдут 
    `Clutter.VirtualInputDevice` (синтетические press/release средней кнопки на
    том же месте). В kitty остаётся вставка средней кнопкой, как раньше.
 
+**Грабли (проверено):** `global.stage.get_actor_at_pos(PickMode.REACTIVE, …)`
+на Wayland возвращает не `Meta.WindowActor`, а дочерний surface-актор — либо
+саму сцену. Проверка `picked instanceof Meta.WindowActor` поэтому всегда давала
+«интерфейс Shell» и нажатие уходило в kitty (вставка работала, окно не ехало).
+Окно теперь ищется по цепочке предков, а интерфейсом Shell считается только
+актор, который не сцена и не содержит окна.
+
 ## Установка
 
 ```sh
@@ -50,13 +57,26 @@ make uninstall-midmove-wayland
 
 ## Отладка
 
-В `extension.js` есть флаг `DEBUG` (по умолчанию `false`). С `true` в журнал
-пишутся события «нажатие над …», «перемещение начато», «клик переигран»:
+**Код расширения кэшируется на всю сессию.** `extensionSystem.js` в Shell 48
+грузит модуль через `await import(extensionJs.get_uri())` без cache-busting,
+поэтому `gnome-extensions disable/enable` выполняет уже загруженный код:
+«A different version was loaded previously. You need to log out for changes
+to take effect». Правка `extension.js` начинает действовать только после
+перезахода в сессию.
+
+Поэтому отладка включается не правкой кода, а файлом-флагом; он проверяется на
+каждой записи, перезаход не нужен:
 
 ```sh
-journalctl --user -f -o cat | grep midmove
-gnome-extensions disable midmove@hatebyfate && gnome-extensions enable midmove@hatebyfate
+touch $XDG_RUNTIME_DIR/midmove-debug      # включить
+tail -f  $XDG_RUNTIME_DIR/midmove.log     # смотреть
+rm       $XDG_RUNTIME_DIR/midmove-debug   # выключить
 ```
+
+Пишется: первое полученное нажатие и первое движение (доходят ли события до
+расширения вообще), `press 2` с координатами и состоянием модификаторов,
+результат `get_actor_at_pos`, окно и его `WM_CLASS`, перехват, `begin_grab_op`
+и его возврат, отпускание, переигрывание клика.
 
 ## Что проверить руками
 

@@ -18,8 +18,14 @@
 // а это по умолчанию 2 (middle), пока не включён resize-with-right-button.
 // Поэтому отпускание средней мы просто пропускаем дальше.
 //
-// Отладка: смотреть журнал сессии — `journalctl --user -f -o cat`
-// (сообщения с префиксом midmove:).
+// Отладка: код расширения кэшируется на всю сессию (`extensionSystem.js`
+// грузит модуль через import() без cache-busting, disable/enable его не
+// перечитывает), поэтому отладка включается файлом-флагом, а не правкой кода:
+//
+//   touch $XDG_RUNTIME_DIR/midmove-debug   → писать $XDG_RUNTIME_DIR/midmove.log
+//   rm    $XDG_RUNTIME_DIR/midmove-debug   → молчать
+//
+// Флаг проверяется на каждой записи, так что перезаход в сессию не нужен.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -28,7 +34,9 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const WM_CLASS = 'kitty';
 const THRESHOLD = 3; // px, как DEFAULT_THRESHOLD в midmove.c
-const DEBUG = false;
+
+const DEBUG_FLAG = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'midmove-debug']);
+const LOGFILE = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'midmove.log']);
 
 // Голое нажатие: ни одного «настоящего» модификатора. Кнопки и Lock-маски
 // в state тоже приходят, их не трогаем.
@@ -37,9 +45,20 @@ const MODIFIERS = Clutter.ModifierType.SHIFT_MASK |
                   Clutter.ModifierType.MOD1_MASK |
                   Clutter.ModifierType.SUPER_MASK;
 
+let logBuf = '';
+
 function log(msg) {
-    if (DEBUG)
-        console.debug(`midmove: ${msg}`);
+    if (!GLib.file_test(DEBUG_FLAG, GLib.FileTest.EXISTS))
+        return;
+    const t = GLib.DateTime.new_now_local().format('%H:%M:%S');
+    logBuf += `${t} ${msg}\n`;
+    if (logBuf.length > 20000)
+        logBuf = logBuf.slice(-10000);
+    try {
+        GLib.file_set_contents(LOGFILE, logBuf);
+    } catch (e) {
+        // писать некуда — молчим
+    }
 }
 
 export default class MidmoveExtension extends Extension {
@@ -48,8 +67,11 @@ export default class MidmoveExtension extends Extension {
         this._press = null;
         this._injecting = false;
         this._vdev = null;
+        this._sawPress = false;
+        this._sawMotion = false;
         this._handlerId = global.stage.connect(
             'captured-event', (_stage, event) => this._onEvent(event));
+        log(`включено (флаг отладки ${DEBUG_FLAG})`);
     }
 
     disable() {
@@ -60,12 +82,23 @@ export default class MidmoveExtension extends Extension {
         this._destroyVdev();
         this._press = null;
         this._injecting = false;
+        log('выключено');
     }
 
     _onEvent(event) {
         // Свою же инъекцию не перехватываем — иначе получится рекурсия.
         if (this._injecting)
             return Clutter.EVENT_PROPAGATE;
+
+        // Один раз пишем в журнал, что события до расширения вообще доходят.
+        if (!this._sawPress && event.type() === Clutter.EventType.BUTTON_PRESS) {
+            this._sawPress = true;
+            log(`первое нажатие получено, button=${event.get_button()}`);
+        }
+        if (!this._sawMotion && event.type() === Clutter.EventType.MOTION) {
+            this._sawMotion = true;
+            log('первое движение получено');
+        }
 
         switch (event.type()) {
         case Clutter.EventType.BUTTON_PRESS:
@@ -82,11 +115,17 @@ export default class MidmoveExtension extends Extension {
     _onPress(event) {
         if (event.get_button() !== 2)
             return Clutter.EVENT_PROPAGATE;
-        if (event.get_state() & MODIFIERS)
-            return Clutter.EVENT_PROPAGATE;
 
         const [x, y] = event.get_coords();
+        log(`press 2 @${x},${y} state=${event.get_state()}`);
+        if (event.get_state() & MODIFIERS) {
+            log('зажат модификатор — не вмешиваемся');
+            return Clutter.EVENT_PROPAGATE;
+        }
+
         const win = this._windowAt(x, y);
+        const cls = win ? win.get_wm_class() : null;
+        log(`окно: ${win ? `class=${cls} title=«${win.get_title()}»` : 'нет'}`);
         if (!win || !this._isKitty(win))
             return Clutter.EVENT_PROPAGATE;
 
@@ -100,7 +139,7 @@ export default class MidmoveExtension extends Extension {
             sequence: event.get_event_sequence(),
             dragging: false,
         };
-        log(`нажатие над ${win.get_title()}`);
+        log('нажатие перехвачено');
         return Clutter.EVENT_STOP;
     }
 
@@ -116,6 +155,7 @@ export default class MidmoveExtension extends Extension {
         press.dragging = true;
         const ok = press.win.begin_grab_op(
             Meta.GrabOp.MOVING, press.device, press.sequence, press.time, null);
+        log(`begin_grab_op(MOVING) -> ${ok}`);
         if (!ok) {
             console.error('midmove: begin_grab_op не сработал');
             this._press = null;
@@ -123,7 +163,6 @@ export default class MidmoveExtension extends Extension {
             this._replayClick(press);
             return Clutter.EVENT_PROPAGATE;
         }
-        log('перемещение начато');
         // Дальше всё делает мутер: движение и отпускание пропускаем.
         return Clutter.EVENT_PROPAGATE;
     }
@@ -134,6 +173,7 @@ export default class MidmoveExtension extends Extension {
             return Clutter.EVENT_PROPAGATE;
 
         this._press = null;
+        log(`release 2, dragging=${press.dragging}`);
         if (press.dragging) {
             // Отпускание нужно мутеру — он по нему заканчивает перемещение.
             return Clutter.EVENT_PROPAGATE;
@@ -182,13 +222,26 @@ export default class MidmoveExtension extends Extension {
     }
 
     // Верхнее окно под указателем. Интерфейс Shell (меню, панель, OSD) всегда
-    // выше окон, поэтому сначала спрашиваем у сцены, не лежит ли над окном
-    // что-то интерактивное и не оконное.
+    // выше окон, поэтому сначала спрашиваем у сцены, что лежит под курсором.
+    //
+    // Важно: get_actor_at_pos() на Wayland возвращает не Meta.WindowActor, а
+    // дочерний surface-актор — или саму сцену, если реактивных оконных акторов
+    // нет. Поэтому окно ищем по цепочке предков, а «интерфейсом Shell» считаем
+    // только актор, который не сцена и не содержит окна.
     _windowAt(x, y) {
-        const uiActor = global.stage.get_actor_at_pos(
+        const picked = global.stage.get_actor_at_pos(
             Clutter.PickMode.REACTIVE, x, y);
-        if (uiActor && !(uiActor instanceof Meta.WindowActor))
+        log(`pick @${x},${y}: ${picked ? picked.constructor.name : 'null'}`);
+
+        for (let actor = picked; actor; actor = actor.get_parent()) {
+            if (actor instanceof Meta.WindowActor)
+                return actor.meta_window;
+        }
+
+        if (picked && picked !== global.stage) {
+            log('под курсором интерфейс Shell — не трогаем');
             return null;
+        }
 
         const ws = global.workspace_manager.get_active_workspace();
         const windows = global.get_window_actors()
@@ -207,6 +260,11 @@ export default class MidmoveExtension extends Extension {
 
     _isKitty(win) {
         const wmClass = win.get_wm_class();
-        return !!wmClass && wmClass.toLowerCase() === WM_CLASS;
+        if (!wmClass)
+            return false;
+        const low = wmClass.toLowerCase();
+        // kitty на Wayland отдаёт app_id в WM_CLASS; на всякий случай
+        // принимаем и вариант вида «чего-то.kitty».
+        return low === WM_CLASS || low.endsWith(`.${WM_CLASS}`);
     }
 }
