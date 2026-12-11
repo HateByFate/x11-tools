@@ -89,7 +89,8 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 10 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 12 проверок, код 1 при провале
+make -C ~/x11-tools theme                       # CSS-слой Настроек (X-7)
 ```
 
 Или напрямую:
