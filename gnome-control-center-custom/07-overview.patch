@@ -194,7 +194,7 @@
      <child>
        <object class="AdwBreakpoint" id="break_point">
 -        <condition>max-width: 550sp</condition>
-+        <condition>max-width: 780sp</condition>
++        <condition>max-width: 900sp</condition>
          <setter object="split_view" property="collapsed">True</setter>
        </object>
      </child>
