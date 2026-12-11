@@ -884,10 +884,11 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
 
 ### Что есть сейчас (факты)
 
-- Установлен `gnome-control-center 1:48.4-1~deb13u1+our13`, оба пакета на hold.
+- Установлен `gnome-control-center 1:48.4-1~deb13u1+our14`, оба пакета на hold.
   Патчи: `01-mic-monitor`, `02-po-ru`, `03-single-topbar`, `04-panel-sections`,
   `04-po-ru-sections`, `05-search-pill`, `06-header-help`, `07-overview`,
-  `07-po-ru-overview`, `08-display`.
+  `07-po-ru-overview`, `08-display`, `09-display-preview`, `10-display-scale`,
+  `11-night-light-dialog`.
 - Окно: `AdwApplicationWindow` 980×640 → `AdwToolbarView` → одна `AdwHeaderBar`
   (пилюля «Настройки», лупа, «⋯» `open-menu-symbolic`, кнопки окна) →
   `AdwNavigationSplitView`; сайдбар — карточка с 5 секциями, 51 панель со своими
@@ -987,7 +988,7 @@ selected 13 % + линия 3 px, disabled 40 %, ошибка — красная 
 | 0 | документация, карточка, задачи | `AGENTS.md`, внешняя карточка, Taskwarrior | нет |
 | 1 | токены, компонентный CSS, «?» вместо «⋯» | `theme/tokens.toml`, `theme/settings.{css,py}`, `Makefile`, `06-header-help.patch` — ✅ `+our5` | низкий |
 | 2 | главная «Обзор» по умолчанию | `07-overview.patch` + `07-po-ru-overview.patch`: `shell/cc-overview.{c,h,ui}`, `shell/meson.build`, `shell/cc-window.{c,ui}`, `po/ru.po` — ✅ `+our6` | средний |
-| 3 | «Дисплей»: шапка страницы, статус, группы — ✅ `+our7`; превью монитора — ✅ `+our13`; остались «Масштаб» карточкой и ночной свет диалогом — шаг B | `08-display.patch`, `09-display-preview.patch` + CSS | средний |
+| 3 | «Дисплей»: шапка страницы, статус, группы — ✅ `+our7`; превью монитора — ✅ `+our13`; «Масштаб» карточкой и ночной свет диалогом — ✅ `+our14` | `08-display.patch`, `09-display-preview.patch`, `10-display-scale.patch`, `11-night-light-dialog.patch` + CSS | средний |
 | 4 | поиск по строкам настроек | `09-search-index.patch` | низкий |
 
 **Этап 1 — сделано 2026-12-11, пакет `+our5`.** В `theme/tokens.toml`
@@ -1107,6 +1108,59 @@ stderr нет, Nautilus не задет; снимок —
   на `+our10`, на `+our11`/`+our12` — нет; повторный запуск не воспроизвёл).
   Заведена отдельная задача, к превью отношения не имеет.
 
+### Этап 3, шаг B, части 2–3 (масштаб карточкой, ночной свет диалогом) — сделано 2026-12-11, пакет `+our14`
+
+- Патч `10-display-scale.patch` (67 строк, `cc-display-settings.ui/.c`):
+  строки масштаба вынесены из общего `listbox` в свой `GtkListBox.boxed-list`
+  (`scale_listbox`) — это вторая карточка внутри группы «Монитор». У этого
+  монитора шесть поддерживаемых масштабов (100/125/150/175/200/250 %), поэтому
+  `MAX_SCALE_BUTTONS` поднят с 5 до 6 — сегменты видны в обычном окне, combo
+  остаётся для свёрнутого (`collapsed && num_scales > 2`). Карточка скрывается
+  целиком при `num_scales <= 1`.
+- Патч `11-night-light-dialog.patch` (146 строк, `cc-display-panel.ui/.c`):
+  подстраница `tag="night-light"` удалена; в `<interface>` объявлен `AdwDialog`
+  `night_light_dialog` (title «Ночной свет», `content-width` 560,
+  `content-height` 460) с `CcNightLightPage` внутри `AdwToolbarView`/`AdwHeaderBar`
+  — как у `cc-datetime-page.ui`, заголовок и × рисует libadwaita. Строка
+  «Ночной свет» вместо `navigation.push` шлёт `activated`; в C —
+  `on_night_light_row_activated_cb` → `adw_dialog_present (…, GTK_WIDGET (self))`
+  и `gtk_widget_class_bind_template_callback` (без него шаблон колбэк не найдёт).
+  Настройки применяются сразу, «Отмена/Применить» нет по существу.
+- **Грабли (важно):** `AdwPreferencesPage` сообщает натуральную высоту меньше
+  реальной (418 px против ~470), поэтому без `content-height` последняя строка
+  «Цветовая температура» обрезалась краем диалога. 420 — мало, 460 — влезает и
+  в 1220 px, и в 520 px ширины; в узком окне `content-width` ужимается сам.
+- **Проверка вида — только Xvfb, не XWayland.** На живой сессии окно под
+  XWayland часто перекрыто (браузер, Hiddify), а `import -window` в этом случае
+  отдаёт затемнённый кадр; клики XTest уходят в верхнее окно, и кажется, что
+  диалог «не открывается». Рабочий стенд:
+
+  ```sh
+  Xvfb :99 -screen 0 1600x1000x24 &
+  DISPLAY=:99 GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
+  DISPLAY=:99 import -window <id> out.png     # окно целиком, без перекрытий
+  ```
+
+  Окно на Xvfb — 1120×720 по умолчанию, `XResizeWindow` из ctypes меняет размер;
+  клики — `XTestFakeMotionEvent`/`ButtonEvent` по координатам относительно
+  верхнего левого угла окна (`xwininfo`/`XTranslateCoordinates`). Приложение
+  одно на сессию (GApplication), поэтому перед запуском гасить прежний процесс
+  (`pkill -x gnome-control-c`; `pkill -f` по пути бьёт и по собственной
+  командной строке — использовать `-x` или `gnome[-]control-center`).
+- **Найдено попутно (к задаче 40):** CRITICAL
+  `cc_overview_get_header: assertion 'CC_IS_OVERVIEW (self)' failed` +
+  `gtk_widget_set_visible: assertion 'GTK_IS_WIDGET'` воспроизводится
+  **при ресайзе** окна в свёрнутый режим — и на `+our14`, и на стоковом
+  `+our13`; один раз под gdb это привело к SIGSEGV в `show_overview`
+  (`cc-window.c:681`). Не связано с «Дисплеем», но задачу 40 стоит
+  переформулировать: это не «2 запуска из 10», а путь сворачивания окна.
+- Проверено: `make check-control-center` — **16/16** (маркеры `scale_listbox`,
+  `night_light_dialog`); снимки `screenshots/2026-12-11-stage3b2-scale.png`,
+  `...-stage3b3-night-light-dialog.png`, `...-stage3b2-narrow.png`,
+  `...-stage3b3-narrow.png` (1220×820 и 520×700): сегменты и combo, диалог
+  целиком, CSS-ошибок нет, 13 патчей применяются на чистое дерево без `.rej`.
+- **BUILT:** `gnome-control-center 1:48.4-1~deb13u1+our14 2026-12-11`.
+
 **Этап 4.** Индекс конкретных настроек: таблица «строка → панель» (ночной свет,
 масштаб, частота обновления, профиль питания, громкость микрофона, …),
 показывается в результатах поиска рядом с панелями; клик открывает панель.
@@ -1125,7 +1179,7 @@ stderr нет, Nautilus не задет; снимок —
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 14/14; этапы добавляют маркеры).
+- `make check-control-center` (сейчас 16/16; этапы добавляют маркеры).
 - Снимки окон — только через XWayland: раздел «Проверка вида на Wayland» выше
   (`GDK_BACKEND=x11 GSK_RENDERER=cairo` + `tools/shot.sh`).
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
@@ -1148,9 +1202,11 @@ stderr нет, Nautilus не задет; снимок —
 - Этап 3, шаг B, часть 1: `+our13`, `09-display-preview.patch` — превью
   монитора в карточке «Монитор» (безeль, экран 21:9, LED, подпись); 14/14,
   снимки `stage3b-preview` и `stage3b-narrow`.
-- Следующий шаг — этап 3, шаг B, части 2–3: «Масштаб» отдельной карточкой и
-  ночной свет как `AdwDialog` вместо подстраницы. Сборка после правки `.ui`,
-  установка — после подтверждения.
+- Этап 3, шаг B, части 2–3: `+our14`, `10-display-scale.patch` и
+  `11-night-light-dialog.patch` — «Масштаб» отдельной карточкой, ночной свет
+  диалогом; 16/16, снимки `stage3b2-*` и `stage3b3-*`.
+- Следующий шаг — этап 4: поиск по конкретным строкам настроек
+  (`09-search-index.patch` по плану; имя файла свободно, 09 занят превью).
 
 ## Где что искать
 
@@ -1179,7 +1235,8 @@ stderr нет, Nautilus не задет; снимок —
   синих `#3281ea/#1a73e8` быть не должно, янтарь `#ffc799` — быть.
 - X-7 (редизайн «Настроек»): план, токены, этапы и открытые решения — раздел
   «X-7» выше. Новые патчи — `06-header-help`, `07-overview`, `08-display`,
-  `09-search-index`; новый виджет — `shell/cc-overview.*`; токены — секция
+  `09-display-preview`, `10-display-scale`, `11-night-light-dialog`; новый
+  виджет — `shell/cc-overview.*`; токены — секция
   `[settings]` в `theme/tokens.toml` и блок `@theme:settings-*` в `gtk.css`.
 - Патчи Debian лежат в `debian/patches` внутри этого дерева — сначала смотреть, не
   правит ли Debian уже то же место.

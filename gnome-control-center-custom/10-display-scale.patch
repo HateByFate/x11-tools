@@ -1,0 +1,67 @@
+--- a/panels/display/cc-display-settings.ui
++++ b/panels/display/cc-display-settings.ui
+@@ -116,6 +116,19 @@
+             <signal name="notify::active" handler="on_underscanning_row_active_changed_cb" swapped="yes"/>
+           </object>
+         </child>
++      </object>
++    </child>
++
++    <!-- X-7 этап 3, шаг B, часть 2: «Масштаб» — отдельной карточкой под
++         карточкой монитора, а не строкой в ней. Набор сегментов строит C
++         (по поддерживаемым масштабам режима), в свёрнутом окне — combo. -->
++    <child>
++      <object class="GtkListBox" id="scale_listbox">
++        <property name="hexpand">True</property>
++        <property name="selection_mode">none</property>
++        <style>
++          <class name="boxed-list" />
++        </style>
+         <child>
+           <object class="AdwActionRow" id="scale_buttons_row">
+             <property name="width_request">100</property>
+--- a/panels/display/cc-display-settings.c
++++ b/panels/display/cc-display-settings.c
+@@ -28,7 +28,7 @@
+ #include "cc-display-config-manager.h"
+ #include "cc-display-panel.h"
+ 
+-#define MAX_SCALE_BUTTONS 5
++#define MAX_SCALE_BUTTONS 6
+ 
+ struct _CcDisplaySettings
+ {
+@@ -60,6 +60,7 @@
+   AdwComboRow      *preferred_refresh_rate_row;
+   GtkWidget        *resolution_row;
+   AdwToggleGroup   *scale_toggle_group;
++  GtkWidget        *scale_listbox;
+   GtkWidget        *scale_buttons_row;
+   GtkWidget        *scale_combo_row;
+   AdwSwitchRow     *hdr_row;
+@@ -435,8 +436,7 @@
+       gtk_widget_set_visible (self->refresh_rate_row, FALSE);
+       gtk_widget_set_visible (GTK_WIDGET (self->refresh_rate_expander_row), FALSE);
+       gtk_widget_set_visible (self->resolution_row, FALSE);
+-      gtk_widget_set_visible (self->scale_combo_row, FALSE);
+-      gtk_widget_set_visible (self->scale_buttons_row, FALSE);
++      gtk_widget_set_visible (self->scale_listbox, FALSE);
+       gtk_widget_set_visible (GTK_WIDGET (self->hdr_row), FALSE);
+       gtk_widget_set_visible (GTK_WIDGET (self->luminance_row), FALSE);
+       gtk_widget_set_visible (GTK_WIDGET (self->underscanning_row), FALSE);
+@@ -1058,6 +1058,7 @@
+   gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, preferred_refresh_rate_row);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, resolution_row);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, scale_toggle_group);
++  gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, scale_listbox);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, scale_buttons_row);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, scale_combo_row);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplaySettings, hdr_row);
+@@ -1235,6 +1236,7 @@
+ 
+   gtk_widget_set_visible (self->scale_combo_row, use_combo);
+   gtk_widget_set_visible (self->scale_buttons_row, self->num_scales > 1 && !use_combo);
++  gtk_widget_set_visible (self->scale_listbox, self->num_scales > 1);
+ }
+ 
+ void

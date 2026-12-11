@@ -69,6 +69,18 @@ else
     bad "monitor_preview не найдена — карточка «Монитор» без превью"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'scale_listbox'; then
+    ok "«Дисплей»: «Масштаб» отдельной карточкой (X-7 этап 3, шаг B)"
+else
+    bad "scale_listbox не найдена — масштаб строкой в карточке монитора"
+fi
+
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'night_light_dialog'; then
+    ok "«Дисплей»: ночной свет диалогом, а не подстраницей (X-7 этап 3, шаг B)"
+else
+    bad "night_light_dialog не найдена — ночной свет подстраницей"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Связь'; then
     ok "перевод заголовков секций («Связь» и др.)"

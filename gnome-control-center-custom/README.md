@@ -85,6 +85,25 @@
 В режиме нескольких мониторов карточка «Монитор» живёт на подстранице,
 поэтому превью видно только при одном мониторе.
 
+Девятый патч — `10-display-scale.patch` (X-7 этап 3, шаг B, часть 2):
+
+| Файл | Что делает |
+| --- | --- |
+| `panels/display/cc-display-settings.ui` | строки масштаба (`scale_buttons_row` и `scale_combo_row`) вынесены из общего `listbox` в отдельный `GtkListBox.boxed-list` (`scale_listbox`) — это вторая карточка внутри группы «Монитор», а не строка первой |
+| `panels/display/cc-display-settings.c` | `MAX_SCALE_BUTTONS` 5 → 6: у этого монитора шесть поддерживаемых масштабов (100/125/150/175/200/250 %), и сегменты теперь видны; карточка скрывается целиком, когда выбора нет (`num_scales <= 1`), а в свёрнутом окне остаётся прежний combo |
+
+Десятый патч — `11-night-light-dialog.patch` (X-7 этап 3, шаг B, часть 3):
+
+| Файл | Что делает |
+| --- | --- |
+| `panels/display/cc-display-panel.ui` | подстраница `night-light` заменена на `AdwDialog` (`night_light_dialog`, 560×460, `CcNightLightPage` в `AdwToolbarView`); строка «Ночной свет» больше не делает `navigation.push`, а шлёт `activated` |
+| `panels/display/cc-display-panel.c` | привязка `night_light_dialog` и колбэк `on_night_light_row_activated_cb` (`adw_dialog_present`) |
+
+Ночной свет применяется сразу, как и раньше, — в диалоге нет «Отмена/Применить»,
+закрывает его × в шапке. `content-height` задан явно: `AdwPreferencesPage`
+сообщает натуральную высоту меньше реальной (418 против ~470), и без него
+последняя строка «Цветовая температура» обрезалась краем диалога.
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
@@ -114,7 +133,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 14 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 16 проверок, код 1 при провале
 make -C ~/x11-tools theme                       # CSS-слой Настроек (X-7)
 ```
 
@@ -156,10 +175,12 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our13
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our14
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 strings /usr/bin/gnome-control-center | grep display_status_chip   # X-7 этап 3
 strings /usr/bin/gnome-control-center | grep monitor_preview       # X-7 этап 3, шаг B
+strings /usr/bin/gnome-control-center | grep scale_listbox        # «Масштаб» карточкой
+strings /usr/bin/gnome-control-center | grep night_light_dialog   # ночной свет диалогом
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
 apt-mark showhold | grep gnome-control-center
@@ -194,8 +215,9 @@ GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
 ## Дальше — X-7
 
 Полный UX/UI-редизайн: главная «Обзор», дизайн-токены, «?» вместо «⋯»,
-перекомпоновка «Дисплея» и поиск по конкретным строкам. Сделаны этапы 1–2,
-шаг A этапа 3 (`06-header-help`, `07-overview`, `08-display`) и шаг B в части
-превью монитора (`09-display-preview`); остались «Масштаб» отдельной карточкой
-и ночной свет как диалог, затем этап 4 (`09-search-index`). План, этапы 0–4 и
-открытые решения — `../AGENTS.md` → раздел «X-7».
+перекомпоновка «Дисплея» и поиск по конкретным строкам. Сделаны этапы 1–2
+и весь этап 3: шаг A (`06-header-help`, `07-overview`, `08-display`), шаг B —
+превью монитора (`09-display-preview`), «Масштаб» карточкой (`10-display-scale`)
+и ночной свет диалогом (`11-night-light-dialog`). Остался этап 4 — поиск по
+конкретным строкам настроек. План, этапы 0–4 и открытые решения —
+`../AGENTS.md` → раздел «X-7».
