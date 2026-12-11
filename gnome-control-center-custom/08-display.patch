@@ -1,0 +1,364 @@
+--- a/panels/display/cc-display-panel.ui
++++ b/panels/display/cc-display-panel.ui
+@@ -58,105 +58,171 @@
+             <child type="top">
+               <object class="AdwHeaderBar" id="displays_titlebar">
+                 <property name="visible" bind-source="CcDisplayPanel" bind-property="showing-apply-titlebar" bind-flags="sync-create|invert-boolean"/>
++                <!-- Заголовок страницы — в контенте (крупно, X-7 этап 3),
++                     шапка остаётся полосой с кнопкой «назад». -->
++                <property name="show-title">False</property>
+               </object>
+             </child>
+ 
+             <property name="content">
+-              <object class="AdwPreferencesPage">
+-
++              <!-- X-7 этап 3: страница как в дизайн-системе — крупный
++                   заголовок, подзаголовок и пилюля состояния в контенте,
++                   ниже группы-карточки. Заголовок шапки скрыт выше. -->
++              <object class="GtkScrolledWindow">
++                <property name="hscrollbar-policy">never</property>
++                <property name="vexpand">True</property>
+                 <child>
+-                  <object class="AdwPreferencesGroup" id="display_settings_disabled_group">
+-                    <property name="visible">False</property>
+-                    <child>
+-                      <object class="AdwStatusPage">
+-                        <property name="vexpand">True</property>
+-                        <property name="icon-name">computer-symbolic</property>
+-                        <property name="title" translatable="yes">Display Settings Disabled</property>
+-                      </object>
+-                    </child>
+-                  </object>
+-                </child>
++                  <object class="AdwClamp">
++                    <property name="maximum-size">760</property>
++                    <property name="tightening-threshold">680</property>
++                    <property name="valign">start</property>
++                    <property name="child">
++                      <object class="GtkBox">
++                        <property name="orientation">vertical</property>
++                        <property name="spacing">24</property>
++                        <property name="margin-start">28</property>
++                        <property name="margin-end">28</property>
++                        <property name="margin-top">24</property>
++                        <property name="margin-bottom">32</property>
+ 
+-                <child>
+-                  <object class="AdwPreferencesGroup" id="display_multiple_displays">
+-                    <!-- Config Type -->
+-                    <child>
+-                      <object class="AdwActionRow" id="config_type_switcher_row">
+-                        <property name="title" translatable="yes">Multiple Displays</property>
+-                        <child type="suffix">
+-                          <object class="AdwToggleGroup" id="display_config_type">
+-                            <property name="valign">center</property>
+-                            <property name="homogeneous">True</property>
+-                            <signal name="notify::active" handler="on_config_type_toggled_cb" object="CcDisplayPanel" swapped="yes"/>
+-                            <child>
+-                              <object class="AdwToggle">
+-                                <property name="name">join</property>
+-                                <property name="label" translatable="yes" comments="'Join' as in 'Join displays'">_Join</property>
+-                                <property name="use-underline">True</property>
++                        <child>
++                          <object class="GtkBox" id="display_page_header">
++                            <property name="orientation">vertical</property>
++                            <property name="spacing">6</property>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">horizontal</property>
++                                <property name="spacing">12</property>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="label" translatable="yes">Displays</property>
++                                    <property name="xalign">0</property>
++                                    <style>
++                                      <class name="cc-page-title" />
++                                    </style>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel" id="display_status_chip">
++                                    <property name="valign">center</property>
++                                    <property name="visible">False</property>
++                                    <style>
++                                      <class name="cc-pill" />
++                                    </style>
++                                  </object>
++                                </child>
+                               </object>
+                             </child>
+                             <child>
+-                              <object class="AdwToggle">
+-                                <property name="name">clone</property>
+-                                <property name="label" translatable="yes">_Mirror</property>
+-                                <property name="use-underline">True</property>
++                              <object class="GtkLabel">
++                                <property name="label" translatable="yes">Resolution, refresh rate, scale and night light</property>
++                                <property name="xalign">0</property>
++                                <style>
++                                  <class name="cc-page-subtitle" />
++                                </style>
+                               </object>
+                             </child>
+                           </object>
+                         </child>
+-                      </object>
+-                    </child>
+-                  </object>
+-                </child>
+ 
+-                <child>
+-                  <object class="AdwPreferencesGroup" id="display_settings_group">
+-                    <!-- Display Arrangement -->
+-                    <child>
+-                      <object class="AdwPreferencesRow" id="arrangement_row">
+-                        <property name="activatable">False</property>
+                         <child>
+-                          <object class="AdwBin" id="arrangement_bin">
++                          <object class="AdwPreferencesGroup" id="display_settings_disabled_group">
++                            <property name="visible">False</property>
++                            <child>
++                              <object class="AdwStatusPage">
++                                <property name="vexpand">True</property>
++                                <property name="icon-name">computer-symbolic</property>
++                                <property name="title" translatable="yes">Display Settings Disabled</property>
++                              </object>
++                            </child>
+                           </object>
+                         </child>
+-                      </object>
+-                    </child>
+ 
+-                    <!-- Primary Display -->
+-                    <child>
+-                      <object class="AdwComboRow" id="primary_display_row">
+-                        <property name="subtitle" translatable="yes">Contains top bar and Activities</property>
+-                        <property name="title" translatable="yes">_Primary Display</property>
+-                        <property name="use-underline">True</property>
+-                        <signal name="notify::selected-item" handler="on_primary_display_selected_item_changed_cb" swapped="yes"/>
+-                      </object>
+-                    </child>
+-                  </object>
++                        <child>
++                          <object class="AdwPreferencesGroup" id="display_multiple_displays">
++                            <!-- Config Type -->
++                            <child>
++                              <object class="AdwActionRow" id="config_type_switcher_row">
++                                <property name="title" translatable="yes">Multiple Displays</property>
++                                <child type="suffix">
++                                  <object class="AdwToggleGroup" id="display_config_type">
++                                    <property name="valign">center</property>
++                                    <property name="homogeneous">True</property>
++                                    <signal name="notify::active" handler="on_config_type_toggled_cb" object="CcDisplayPanel" swapped="yes"/>
++                                    <child>
++                                      <object class="AdwToggle">
++                                        <property name="name">join</property>
++                                        <property name="label" translatable="yes" comments="'Join' as in 'Join displays'">_Join</property>
++                                        <property name="use-underline">True</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="AdwToggle">
++                                        <property name="name">clone</property>
++                                        <property name="label" translatable="yes">_Mirror</property>
++                                        <property name="use-underline">True</property>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
+ 
+-                </child>
++                        <child>
++                          <object class="AdwPreferencesGroup" id="display_settings_group">
++                            <!-- Display Arrangement -->
++                            <child>
++                              <object class="AdwPreferencesRow" id="arrangement_row">
++                                <property name="activatable">False</property>
++                                <child>
++                                  <object class="AdwBin" id="arrangement_bin">
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
+ 
+-                <!-- Single Display Settings -->
+-                <child>
+-                  <object class="AdwPreferencesGroup" id="single_display_settings_group">
+-                    <property name="visible">False</property>
+-                  </object>
+-                </child>
++                            <!-- Primary Display -->
++                            <child>
++                              <object class="AdwComboRow" id="primary_display_row">
++                                <property name="subtitle" translatable="yes">Contains top bar and Activities</property>
++                                <property name="title" translatable="yes">_Primary Display</property>
++                                <property name="use-underline">True</property>
++                                <signal name="notify::selected-item" handler="on_primary_display_selected_item_changed_cb" swapped="yes"/>
++                              </object>
++                            </child>
++                          </object>
++
++                        </child>
++
++                        <!-- Single Display Settings -->
++                        <child>
++                          <object class="AdwPreferencesGroup" id="single_display_settings_group">
++                            <property name="visible">False</property>
++                            <property name="title" translatable="yes">Monitor</property>
++                          </object>
++                        </child>
++
++                        <!-- Night Light -->
++                        <child>
++                          <object class="AdwPreferencesGroup">
++                            <child>
++                              <object class="CcListRow" id="night_light_row">
++                                <property name="title" translatable="yes" comments="This is the redshift functionality where we suppress blue light when the sun has gone down">_Night Light</property>
++                                <property name="icon-name">night-light-symbolic</property>
++                                <property name="show-arrow">True</property>
++                                <property name="action-name">navigation.push</property>
++                                <property name="action-target">'night-light'</property>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
+ 
+-                <!-- Night Light -->
+-                <child>
+-                  <object class="AdwPreferencesGroup">
+-                    <child>
+-                      <object class="CcListRow" id="night_light_row">
+-                        <property name="title" translatable="yes" comments="This is the redshift functionality where we suppress blue light when the sun has gone down">_Night Light</property>
+-                        <property name="icon-name">night-light-symbolic</property>
+-                        <property name="show-arrow">True</property>
+-                        <property name="action-name">navigation.push</property>
+-                        <property name="action-target">'night-light'</property>
+                       </object>
+-                    </child>
++                    </property>
+                   </object>
+                 </child>
+-
+               </object>
+             </property>
+           </object>
+--- a/panels/display/cc-display-panel.c
++++ b/panels/display/cc-display-panel.c
+@@ -94,6 +94,7 @@
+   GList          *monitor_rows;
+ 
+   GtkWidget      *display_settings_disabled_group;
++  GtkWidget      *display_status_chip;
+ 
+   GtkWidget      *arrangement_row;
+   AdwBin         *arrangement_bin;
+@@ -598,6 +599,7 @@
+   gtk_widget_class_bind_template_child (widget_class, CcDisplayPanel, apply_button);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplayPanel, apply_titlebar_title_widget);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplayPanel, display_settings_disabled_group);
++  gtk_widget_class_bind_template_child (widget_class, CcDisplayPanel, display_status_chip);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplayPanel, arrangement_bin);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplayPanel, arrangement_row);
+   gtk_widget_class_bind_template_child (widget_class, CcDisplayPanel, cancel_button);
+@@ -728,6 +730,58 @@
+   gtk_widget_set_visible (GTK_WIDGET (self->single_display_settings_group), FALSE);
+ }
+ 
++/* Пилюля состояния рядом с заголовком страницы (X-7 этап 3):
++ * «2560 × 1080 · 74,99 Гц» по текущему режиму выбранного монитора.
++ * Формат частоты — тот же перевод «%.2lf Hz», что у панели настроек. */
++static void
++update_page_status_chip (CcDisplayPanel *self)
++{
++  CcDisplayMonitor *monitor = NULL;
++  CcDisplayMode *mode;
++  GList *outputs, *l;
++  gint width, height;
++  g_autofree gchar *freq = NULL;
++  g_autofree gchar *text = NULL;
++
++  if (!self->display_status_chip)
++    return;
++
++  if (self->current_config)
++    {
++      if (self->current_output)
++        {
++          monitor = self->current_output;
++        }
++      else
++        {
++          outputs = cc_display_config_get_ui_sorted_monitors (self->current_config);
++          for (l = outputs; l; l = l->next)
++            {
++              CcDisplayMonitor *output = l->data;
++
++              if (cc_display_monitor_is_usable (output) &&
++                  cc_display_monitor_is_active (output))
++                {
++                  monitor = output;
++                  break;
++                }
++            }
++        }
++    }
++
++  if (!monitor || !(mode = cc_display_monitor_get_mode (monitor)))
++    {
++      gtk_widget_set_visible (self->display_status_chip, FALSE);
++      return;
++    }
++
++  freq = g_strdup_printf (_("%.2lf Hz"), cc_display_mode_get_freq_f (mode));
++  cc_display_mode_get_resolution (mode, &width, &height);
++  text = g_strdup_printf ("%d × %d · %s", width, height, freq);
++  gtk_label_set_label (GTK_LABEL (self->display_status_chip), text);
++  gtk_widget_set_visible (self->display_status_chip, TRUE);
++}
++
+ static void
+ rebuild_ui (CcDisplayPanel *self)
+ {
+@@ -740,6 +794,7 @@
+       gtk_widget_set_visible (self->display_settings_disabled_group, TRUE);
+       gtk_widget_set_visible (self->display_settings_group, FALSE);
+       gtk_widget_set_visible (self->arrangement_row, FALSE);
++      gtk_widget_set_visible (self->display_status_chip, FALSE);
+       return;
+     }
+ 
+@@ -757,6 +812,7 @@
+ 
+   if (!self->current_config)
+     {
++      gtk_widget_set_visible (self->display_status_chip, FALSE);
+       self->rebuilding_counter--;
+       return;
+     }
+@@ -830,6 +886,8 @@
+ 
+   cc_panel_set_selected_type (self, type);
+ 
++  update_page_status_chip (self);
++
+   self->rebuilding_counter--;
+   update_apply_button (self);
+ }
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -12755,3 +12755,10 @@
+ 
+ msgid "Collapse"
+ msgstr "Свернуть"
++
++# Панель «Дисплей» (X-7, этап 3)
++msgid "Resolution, refresh rate, scale and night light"
++msgstr "Разрешение, частота обновления, масштаб и ночной свет"
++
++msgid "Monitor"
++msgstr "Монитор"

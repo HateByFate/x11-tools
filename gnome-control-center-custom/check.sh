@@ -57,6 +57,12 @@ else
     bad "cc-overview.ui не найдена — главной страницы нет"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'display_status_chip'; then
+    ok "«Дисплей»: заголовок страницы и пилюля состояния (X-7 этап 3)"
+else
+    bad "display_status_chip не найдена — панель «Дисплей» без заголовка страницы"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Связь'; then
     ok "перевод заголовков секций («Связь» и др.)"

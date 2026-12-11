@@ -60,6 +60,17 @@
 `07-po-ru-overview.patch` добавляет переводы новых строк. В свёрнутом окне
 «Обзор» получает шапку с кнопкой «назад»; в широком она скрыта.
 
+Седьмой патч — `08-display.patch` (X-7 этап 3, панель «Дисплей»):
+
+| Файл | Что делает |
+| --- | --- |
+| `panels/display/cc-display-panel.ui` | страница получила каркас дизайн-системы: `GtkScrolledWindow` → `AdwClamp` (760) → `GtkBox` с заголовком «Дисплеи» (`.cc-page-title`), подзаголовком (`.cc-page-subtitle`) и пилюлей состояния `display_status_chip` (`.cc-pill`). У `displays_titlebar` — `show-title=False`: заголовок живёт в контенте, в шапке остаётся кнопка «назад». Группа одиночного монитора получила заголовок «Monitor» |
+| `panels/display/cc-display-panel.c` | `update_page_status_chip()` — «2560 × 1080 · 74,99 Гц» по текущему режиму выбранного (или первого активного) монитора; вызов из `rebuild_ui()` и скрытие пилюли, когда конфига нет или настройки дисплея запрещены |
+| `po/ru.po` | подзаголовок страницы и «Monitor» → «Монитор» |
+
+Частота форматируется тем же переводом `"%.2lf Hz"`, что и панель настроек
+монитора, поэтому локаль не дублируется в C.
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
@@ -131,8 +142,9 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our6
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our7
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
+strings /usr/bin/gnome-control-center | grep display_status_chip   # X-7 этап 3
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
 apt-mark showhold | grep gnome-control-center
@@ -141,6 +153,19 @@ apt-mark showhold | grep gnome-control-center
 Окно: `gnome-control-center sound` → «Вход» → строка «Прослушивать микрофон».
 Переключатель → `micmon status` (код 0) → `pactl list short modules | grep loopback`
 (модуль с `source_output_name=mic-monitor`) → выключить.
+
+Снимок окна **на Wayland**: Wayland-клиента снять нечем (DBus-скриншот Shell
+отвечает «Screenshot is not allowed», портал отдаёт только весь экран), поэтому
+окно поднимается через XWayland и снимается `import`'ом:
+
+```sh
+GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
+../tools/shot.sh Настройки /tmp/opencode/gcc.png
+```
+
+`GSK_RENDERER=cairo` обязателен: под XWayland на NVIDIA GL-контекст не
+поднимается (`libEGL warning: egl: failed to create dri2 screen`) и окно
+исчезает. Подробности — `../tools/shot.sh` и `../AGENTS.md` → «Проверка вида на Wayland».
 
 ## Известные мелочи
 
@@ -154,6 +179,8 @@ apt-mark showhold | grep gnome-control-center
 ## Дальше — X-7
 
 Полный UX/UI-редизайн: главная «Обзор», дизайн-токены, «?» вместо «⋯»,
-перекомпоновка «Дисплея» и поиск по конкретным строкам. План, этапы 0–4,
-новые патчи `06-header-help` … `09-search-index` и открытые решения —
-`../AGENTS.md` → раздел «X-7».
+перекомпоновка «Дисплея» и поиск по конкретным строкам. Сделаны этапы 1–2 и
+шаг A этапа 3 (`06-header-help`, `07-overview`, `08-display`); остались шаг B
+этапа 3 (превью монитора, «Масштаб», ночной свет как диалог) и этап 4
+(`09-search-index`). План, этапы 0–4 и открытые решения — `../AGENTS.md` →
+раздел «X-7».
