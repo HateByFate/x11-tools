@@ -1,0 +1,7 @@
+# Доступ к клавиатурам для evshot без root.
+# TAG+="uaccess" выдаёт ACL активному локальному пользователю сессии
+# (systemd-logind) — без добавления в группу input и без root-демона.
+# Ограничиваемся клавиатурами: мыши и прочее не трогаем.
+# Установка: sudo install -Dm644 71-evshot.rules /etc/udev/rules.d/71-evshot.rules
+#            sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"

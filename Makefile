@@ -11,7 +11,8 @@ NAUTILUS_MO := /usr/share/locale/ru/LC_MESSAGES/nautilus.mo
 TEMPLATES := $(HOME)/Templates
 DIST    := dist
 
-TOOLS := $(BIN)/midmove $(BIN)/headbat $(BIN)/nautilus-refresh $(BIN)/micmon
+TOOLS := $(BIN)/midmove $(BIN)/headbat $(BIN)/nautilus-refresh $(BIN)/micmon \
+         $(BIN)/evshot
 TESTS := $(BIN)/midmove-test $(BIN)/drag-end-test $(BIN)/drag-stress \
          $(BIN)/headbat-protocol-test $(BIN)/nautilus-refresh-test
 
@@ -56,6 +57,12 @@ $(BIN)/micmon: micmon/micmon.c
 	@mkdir -p $(BIN)
 	$(CC) $(CFLAGS) -o $@ $< -lpulse
 
+# evshot: Print через evdev — срабатывает, даже когда открыто меню и хоткей
+# X до обработчика не доходит (см. evshot/README.md). Зависимостей нет.
+$(BIN)/evshot: evshot/evshot.c
+	@mkdir -p $(BIN)
+	$(CC) $(CFLAGS) -o $@ $<
+
 tests: $(TESTS)
 
 test: all $(TESTS)
@@ -72,10 +79,12 @@ install: all install-templates install-scripts
 	install -Dm755 $(BIN)/headbat $(PREFIX)/bin/headbat
 	install -Dm755 $(BIN)/nautilus-refresh $(PREFIX)/bin/nautilus-refresh
 	install -Dm755 $(BIN)/micmon $(PREFIX)/bin/micmon
+	install -Dm755 $(BIN)/evshot $(PREFIX)/bin/evshot
 	install -Dm644 nautilus-refresh/nautilus_refresh.py $(NAUTILUS_EXT)/nautilus_refresh.py
 	install -d $(AUTOSTART)
 	sed 's|@EXEC@|$(PREFIX)/bin/midmove|' midmove/midmove.desktop.in > $(AUTOSTART)/midmove.desktop
 	sed 's|@EXEC@|$(PREFIX)/bin/headbat|' headbat/headbat.desktop.in > $(AUTOSTART)/headbat.desktop
+	sed 's|@EXEC@|$(PREFIX)/bin/evshot|' evshot/evshot.desktop.in > $(AUTOSTART)/evshot.desktop
 	install -Dm644 headbat/icons/headbat.svg $(HOME)/.local/share/icons/hicolor/scalable/apps/headbat.svg
 	@echo "установлено: $(PREFIX)/bin/{midmove,headbat,nautilus-refresh}, расширение Nautilus,"
 	@echo "            автозапуск GNOME и иконка"
@@ -83,11 +92,17 @@ install: all install-templates install-scripts
 	@echo "для доступа к донглу G435 без root установите udev-rule (нужен sudo):"
 	@echo "  sudo install -Dm644 headbat/70-headbat.rules /etc/udev/rules.d/70-headbat.rules"
 	@echo "  sudo udevadm control --reload && sudo udevadm trigger"
+	@echo "evshot (Print при открытом меню) требует udev-rule и снятия Print с GNOME:"
+	@echo "  sudo install -Dm644 evshot/71-evshot.rules /etc/udev/rules.d/71-evshot.rules"
+	@echo "  sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input"
+	@echo "  подробности: evshot/README.md"
 
 uninstall:
 	rm -f $(PREFIX)/bin/midmove $(PREFIX)/bin/headbat $(PREFIX)/bin/nautilus-refresh
 	rm -f $(PREFIX)/bin/micmon
+	rm -f $(PREFIX)/bin/evshot
 	rm -f $(AUTOSTART)/midmove.desktop $(AUTOSTART)/headbat.desktop
+	rm -f $(AUTOSTART)/evshot.desktop
 	rm -f $(NAUTILUS_EXT)/nautilus_refresh.py
 	rm -f "$(NAUTILUS_SCRIPTS)/Копировать путь" "$(NAUTILUS_SCRIPTS)/Сделать исполняемым" \
 	      "$(NAUTILUS_SCRIPTS)/Сжать в tar.gz" "$(NAUTILUS_SCRIPTS)/Открыть в редакторе"
@@ -237,10 +252,12 @@ release: all
 	install -s -Dm755 $(BIN)/headbat release/usr/bin/headbat
 	install -s -Dm755 $(BIN)/nautilus-refresh release/usr/bin/nautilus-refresh
 	install -s -Dm755 $(BIN)/micmon release/usr/bin/micmon
+	install -s -Dm755 $(BIN)/evshot release/usr/bin/evshot
 	install -Dm644 nautilus-refresh/nautilus_refresh.py \
 	             release/usr/share/nautilus-python/extensions/nautilus_refresh.py
 	install -Dm644 headbat/icons/headbat.svg release/usr/share/icons/hicolor/scalable/apps/headbat.svg
 	install -Dm644 headbat/70-headbat.rules release/usr/lib/udev/rules.d/70-headbat.rules
+	install -Dm644 evshot/71-evshot.rules release/usr/lib/udev/rules.d/71-evshot.rules
 	install -Dm644 midmove/midmove.desktop.in release/usr/share/applications/midmove.desktop
 	sed -i 's|@EXEC@|/usr/bin/midmove|' release/usr/share/applications/midmove.desktop
 	install -Dm644 headbat/headbat.desktop.in release/usr/share/applications/headbat.desktop
@@ -249,6 +266,8 @@ release: all
 	sed -i 's|@EXEC@|/usr/bin/midmove|' release/etc/xdg/autostart/midmove.desktop
 	install -Dm644 headbat/headbat.desktop.in release/etc/xdg/autostart/headbat.desktop
 	sed -i -e 's|@EXEC@|/usr/bin/headbat|' -e 's|^Icon=.*|Icon=headbat|' release/etc/xdg/autostart/headbat.desktop
+	install -Dm644 evshot/evshot.desktop.in release/etc/xdg/autostart/evshot.desktop
+	sed -i 's|@EXEC@|/usr/bin/evshot|' release/etc/xdg/autostart/evshot.desktop
 	cp packaging/x11-tools/DEBIAN/control release/DEBIAN/control
 	sed -i "s/^Version:.*/Version: $(VERSION)/" release/DEBIAN/control
 	cp packaging/x11-tools/DEBIAN/copyright release/DEBIAN/copyright
