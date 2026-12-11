@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our14
+OUR=+our15
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -113,6 +113,16 @@ fi
 # AdwDialog, строка открывает её колбэком. Маркер — id night_light_dialog.
 if ! grep -q 'night_light_dialog' panels/display/cc-display-panel.ui; then
     patch -p1 --forward < "$HERE/11-night-light-dialog.patch"
+fi
+
+# Жизненный цикл страницы «Обзора» (исправление X-7 этапа 2): страница из
+# adw_navigation_page_new() плавающая (GIR: transfer none), при смене контента
+# сплита она уничтожалась вместе с CcOverview, а указатели в окне становились
+# висячими — CRITICAL cc_overview_get_header и SIGSEGV в show_overview при
+# сворачивании окна. Окно держит свою ссылку и снимает её в dispose.
+# Маркер — трасса при создании страницы.
+if ! grep -q 'Overview page kept alive' shell/cc-window.c; then
+    patch -p1 --forward < "$HERE/12-overview-lifecycle.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

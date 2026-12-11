@@ -624,7 +624,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our13`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our15`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -884,11 +884,11 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
 
 ### Что есть сейчас (факты)
 
-- Установлен `gnome-control-center 1:48.4-1~deb13u1+our14`, оба пакета на hold.
+- Установлен `gnome-control-center 1:48.4-1~deb13u1+our15`, оба пакета на hold.
   Патчи: `01-mic-monitor`, `02-po-ru`, `03-single-topbar`, `04-panel-sections`,
   `04-po-ru-sections`, `05-search-pill`, `06-header-help`, `07-overview`,
   `07-po-ru-overview`, `08-display`, `09-display-preview`, `10-display-scale`,
-  `11-night-light-dialog`.
+  `11-night-light-dialog`, `12-overview-lifecycle`.
 - Окно: `AdwApplicationWindow` 980×640 → `AdwToolbarView` → одна `AdwHeaderBar`
   (пилюля «Настройки», лупа, «⋯» `open-menu-symbolic`, кнопки окна) →
   `AdwNavigationSplitView`; сайдбар — карточка с 5 секциями, 51 панель со своими
@@ -1161,6 +1161,30 @@ stderr нет, Nautilus не задет; снимок —
   целиком, CSS-ошибок нет, 13 патчей применяются на чистое дерево без `.rej`.
 - **BUILT:** `gnome-control-center 1:48.4-1~deb13u1+our14 2026-12-11`.
 
+### Исправление «Обзора» (жизненный цикл страницы) — сделано 2026-12-11, пакет `+our15`
+
+- Причина CRITICAL `cc_overview_get_header: assertion 'CC_IS_OVERVIEW (self)'`
+  и SIGSEGV в `show_overview`: `adw_navigation_page_new()` по GIR отдаёт
+  **плавающую** ссылку (transfer none), а не собственную. Когда контент
+  `AdwNavigationSplitView` заменялся панелью, страница «Обзора» уничтожалась
+  вместе с `CcOverview`, и `self->overview` / `self->overview_page` в
+  `CcWindow` оставались висячими. Воспроизведено под Xvfb (старт
+  `gnome-control-center display`, ресайз 1120→520), backtrace:
+  `g_object_setv` (сеттер `collapsed`) → `notify::collapsed` → наш колбэк →
+  `cc_overview_get_header`. В GIR — `return-value transfer-ownership="none"`
+  (`/usr/share/gir-1.0/Adw-1.gir`, `adw_navigation_page_new`).
+- Патч `12-overview-lifecycle.patch` (только `shell/cc-window.c`):
+  `g_object_ref_sink()` вокруг `adw_navigation_page_new()`, снятие ссылки
+  (`g_clear_object (&self->overview_page)` + `self->overview = NULL`) в
+  `cc_window_dispose`, проверка `CC_IS_OVERVIEW` в
+  `on_split_view_collapsed_changed_cb`, маркер-трасса
+  `Overview page kept alive` для `check.sh`.
+- Проверено: `make check-control-center` — **17/17**; под Xvfb ресайз
+  1120→520→900→1120 и обратно с открытым «Дисплеем» — в журнале пусто;
+  клик по строке «Обзор» возвращает главную (снимок `our15-overview`),
+  процесс жив; CSS-ошибок нет.
+- **BUILT:** `gnome-control-center 1:48.4-1~deb13u1+our15 2026-12-11`.
+
 **Этап 4.** Индекс конкретных настроек: таблица «строка → панель» (ночной свет,
 масштаб, частота обновления, профиль питания, громкость микрофона, …),
 показывается в результатах поиска рядом с панелями; клик открывает панель.
@@ -1179,7 +1203,7 @@ stderr нет, Nautilus не задет; снимок —
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 16/16; этапы добавляют маркеры).
+- `make check-control-center` (сейчас 17/17; этапы добавляют маркеры).
 - Снимки окон — только через XWayland: раздел «Проверка вида на Wayland» выше
   (`GDK_BACKEND=x11 GSK_RENDERER=cairo` + `tools/shot.sh`).
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
@@ -1205,6 +1229,9 @@ stderr нет, Nautilus не задет; снимок —
 - Этап 3, шаг B, части 2–3: `+our14`, `10-display-scale.patch` и
   `11-night-light-dialog.patch` — «Масштаб» отдельной карточкой, ночной свет
   диалогом; 16/16, снимки `stage3b2-*` и `stage3b3-*`.
+- Исправление «Обзора»: `+our15`, `12-overview-lifecycle.patch` — страница
+  держится ссылкой окна (причина CRITICAL и SIGSEGV — плавающая ссылка из
+  `adw_navigation_page_new`); 17/17, ресайз под Xvfb чист.
 - Следующий шаг — этап 4: поиск по конкретным строкам настроек
   (`09-search-index.patch` по плану; имя файла свободно, 09 занят превью).
 

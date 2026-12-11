@@ -104,6 +104,19 @@
 сообщает натуральную высоту меньше реальной (418 против ~470), и без него
 последняя строка «Цветовая температура» обрезалась краем диалога.
 
+Одиннадцатый патч — `12-overview-lifecycle.patch` (исправление X-7 этапа 2):
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-window.c` | окно держит собственную ссылку на страницу «Обзора» (`g_object_ref_sink`) и снимает её в `dispose`; в колбэке `notify::collapsed` добавлена проверка `CC_IS_OVERVIEW` |
+
+`adw_navigation_page_new()` по GIR отдаёт **плавающую** ссылку (transfer none):
+при открытии панели контент сплита меняется, страница уничтожается вместе с
+`CcOverview`, и `self->overview` / `self->overview_page` становятся висячими.
+Отсюда были `CRITICAL cc_overview_get_header` и `SIGSEGV` в `show_overview`
+при сворачивании окна в узкий режим (воспроизведено под Xvfb и подтверждено
+backtrace).
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
@@ -133,7 +146,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 16 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 17 проверок, код 1 при провале
 make -C ~/x11-tools theme                       # CSS-слой Настроек (X-7)
 ```
 
@@ -175,8 +188,9 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our14
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our15
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
+strings /usr/bin/gnome-control-center | grep 'Overview page kept alive'  # фикс «Обзора»
 strings /usr/bin/gnome-control-center | grep display_status_chip   # X-7 этап 3
 strings /usr/bin/gnome-control-center | grep monitor_preview       # X-7 этап 3, шаг B
 strings /usr/bin/gnome-control-center | grep scale_listbox        # «Масштаб» карточкой

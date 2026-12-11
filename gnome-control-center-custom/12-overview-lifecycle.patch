@@ -1,0 +1,40 @@
+--- a/shell/cc-window.c
++++ b/shell/cc-window.c
+@@ -445,7 +445,7 @@
+ 
+   /* В свёрнутом окне «Обзор» — обычная страница navigation view: ему
+    * нужна шапка с кнопкой «назад». В широком окне шапку не показываем. */
+-  if (self->overview)
++  if (self->overview && CC_IS_OVERVIEW (self->overview))
+     gtk_widget_set_visible (cc_overview_get_header (self->overview), collapsed);
+ 
+   g_object_notify (G_OBJECT (self), "collapsed");
+@@ -713,8 +713,14 @@
+   g_signal_connect_object (self->overview, "panel-selected",
+                            G_CALLBACK (on_overview_panel_selected_cb), self,
+                            G_CONNECT_SWAPPED);
+-  self->overview_page = adw_navigation_page_new (GTK_WIDGET (self->overview),
+-                                                 _("Overview"));
++  /* adw_navigation_page_new() отдаёт плавающую ссылку (GIR: transfer none):
++     при смене контента сплита страница уничтожается вместе с CcOverview, и
++     указатели ниже становятся висячими. Отсюда были CRITICAL
++     cc_overview_get_header и SIGSEGV в show_overview при сворачивании окна.
++     Sink даёт странице собственную ссылку окна. */
++  self->overview_page = g_object_ref_sink (adw_navigation_page_new (GTK_WIDGET (self->overview),
++                                                                   _("Overview")));
++  CC_TRACE_MSG ("Overview page kept alive");
+   adw_navigation_split_view_set_content (self->split_view, self->overview_page);
+ 
+   g_idle_add_once ((GSourceOnceFunc) maybe_show_initial_page, self);
+@@ -731,6 +737,11 @@
+   g_clear_object (&self->store);
+   g_clear_object (&self->active_panel);
+ 
++  /* Наша ссылка на страницу «Обзора» (см. constructed); вместе с ней уходит
++     и виджет, поэтому указатель на него обнуляем. */
++  g_clear_object (&self->overview_page);
++  self->overview = NULL;
++
+   G_OBJECT_CLASS (cc_window_parent_class)->dispose (object);
+ }
+ 

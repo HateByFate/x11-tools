@@ -57,6 +57,12 @@ else
     bad "cc-overview.ui не найдена — главной страницы нет"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'Overview page kept alive'; then
+    ok "«Обзор»: страница держится ссылкой окна (фикс CRITICAL)"
+else
+    bad "«Обзор»: страница не удерживается — CRITICAL при сворачивании"
+fi
+
 if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'display_status_chip'; then
     ok "«Дисплей»: заголовок страницы и пилюля состояния (X-7 этап 3)"
 else
