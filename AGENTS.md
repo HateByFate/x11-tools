@@ -604,7 +604,8 @@ projects edit gnome-tools        # карточка проекта в ~/debian-a
 | X-3 | питание как на десктопе | ✅ сделано 2026-12-11: батарейные строки стоковый код скрывает сам (`has_batteries`), убран автосон — `14-power-desktop.patch`, `+our17`; профиль PPD `balanced`, `power-saver-profile-on-low-battery false` | низкий–средний |
 | X-1 | прослушивание микрофона в Настройках | ✅ `micmon` (loopback) + строка «Прослушивать микрофон» в `cc-sound-panel`; пакет `+our1`, hold | высокий |
 | X-6 | «Настройки» GNOME в оформлении окна настроек Nautilus | ✅ сделано: патчи 03–05, пакет `+our6`; подробно — раздел «X-6» ниже | средний |
-| X-7 | полный UX/UI-редизайн «Настроек»: главная, дизайн-система, диалоги | этапы 0–4; подробно — раздел «X-7» ниже | средний |
+| X-7 | полный UX/UI-редизайн «Настроек»: главная, дизайн-система, диалоги | ✅ этапы 0–4, пакет `+our16`; подробно — раздел «X-7» ниже | средний |
+| X-8 | тема в Настройках: стекло, прозрачность | ✅ сделано 2026-12-11: helper `theme/tset.py` (`theme-tset`) + группа «Тема» в «Внешнем виде», `+our18` | средний |
 
 **X-2 (тема) — сделано 2026-12-10.** Каталог `theme/`: `tokens.toml` (единственный
 источник) + `gen.py` (stdlib, Python 3.11+) + README; цели `make theme`,
@@ -690,7 +691,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our17`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our18`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -955,7 +956,8 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
   `04-po-ru-sections`, `05-search-pill`, `06-header-help`, `07-overview`,
   `07-po-ru-overview`, `08-display`, `09-display-preview`, `10-display-scale`,
   `11-night-light-dialog`, `12-overview-lifecycle`, `13-search-index`,
-  `13-po-ru-search-index`, `14-power-desktop`.
+  `13-po-ru-search-index`, `14-power-desktop`, `15-appearance-glass`,
+  `15-po-ru-glass`.
 - Окно: `AdwApplicationWindow` 980×640 → `AdwToolbarView` → одна `AdwHeaderBar`
   (пилюля «Настройки», лупа, «⋯» `open-menu-symbolic`, кнопки окна) →
   `AdwNavigationSplitView`; сайдбар — карточка с 5 секциями, 51 панель со своими
@@ -1305,7 +1307,7 @@ stderr нет, Nautilus не задет; снимок —
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 20/20; этапы добавляют маркеры).
+- `make check-control-center` (сейчас 21/21; этапы добавляют маркеры).
 - Снимки окон — только через XWayland: раздел «Проверка вида на Wayland» выше
   (`GDK_BACKEND=x11 GSK_RENDERER=cairo` + `tools/shot.sh`).
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
@@ -1341,6 +1343,9 @@ stderr нет, Nautilus не задет; снимок —
   2026-12-11, `+our17`: батарейные строки стоковый код скрывает сам,
   `14-power-desktop.patch` убирает автосон; профиль PPD `balanced`,
   `power-saver-profile-on-low-battery false`.
+- X-8 (тема в «Настройках») — сделано 2026-12-11, `+our18`: `theme/tset.py`
+  (`theme-tset`) + группа «Тема» в «Внешнем виде» (свитч стекла, ползунки
+  окон/терминала/панели); 21/21, снимок `2026-12-11-x8-theme.png`.
 
 ## X-3 — «Питание» как на десктопе (сделано 2026-12-11, пакет `+our17`)
 
@@ -1382,6 +1387,44 @@ gnome-control-center power`): в «Питании» остались «Режи�
 выключение экрана» + задержка; автосна нет, CSS-ошибок и CRITICAL в stderr нет,
 янтарь на месте. Снимки: `screenshots/2026-12-11-x3-power-before.png` /
 `...-after.png`.
+
+## X-8 — тема в Настройках: стекло и прозрачность (сделано 2026-12-11, `+our18`)
+
+**Запрос:** «настройки темы — нужно ли стекло, какая прозрачность и т.д. —
+добавить в Настройки», а не только правкой `theme/tokens.toml`.
+
+**Как сделано** (по образцу `micmon`: панель только передаёт значения,
+логика — в утилите):
+
+1. `theme/tset.py`, ставится как `~/.local/bin/theme-tset` (имя `tset` занято
+   ncurses-утилитой из `/usr/bin`, поэтому `-tset`). Команды: `get`,
+   `glass on|off`, `set window|terminal|panel <процент>`. Правит **только**
+   секцию `[alpha]` в `tokens.toml` (заметки и выравнивание сохраняются),
+   запускает `gen.py --apply` и `settings.py --apply`; `glass` дополнительно
+   переключает `blur` у Blur my Shell (`applications`, `panel`, `dash-to-dock`)
+   через `gsettings --schemadir`; при смене панели — переключение
+   `user-theme name` туда-обратно, иначе Shell не перечитает CSS.
+   Каталог темы ищется по `GNOME_TOOLS_THEME`, рядом со скриптом и в
+   `~/x11-tools/theme` — установленный скрипт не зависит от своего места.
+2. Патчи `15-appearance-glass.patch` (`.`ui` + `.c`) и
+   `15-po-ru-glass.patch`: в «Внешнем виде» после «Акцентного цвета» —
+   группа «Тема»: свитч «Стеклянные поверхности» и три ползунка
+   (окна, терминал, панель, 50–100 %).
+   **Грабли:** `value-changed` у `GtkRange` в GTK4 без аргументов, поэтому в
+   `.ui` его не подключить `swapped="yes"` + `object="…"` — обработчик получает
+   только `self` и не знает, чей это ползунок; соединение сделано в C
+   (`g_signal_connect`), а ползунки живут детьми строки (как в «Дисплее»),
+   а не в `suffix`. Ход ползунка склеивается таймером 250 мс.
+3. `check.sh` — проверка по строке `theme-tset` в бинарнике (21 проверка).
+
+**Ограничения, известные и записанные в UI-подписи:** GTK4 не перечитывает
+`gtk.css` на лету (прозрачность окон — после перезапуска приложения), kitty —
+после перезапуска, состояние группы читается при открытии панели.
+
+**Проверено** под Xvfb: `theme-tset get` → 92/94/72; клик по свитчу →
+`glass=0`, окна и терминал 100 %, `blur=false`; клики по ползункам пишут
+`window=63`, `terminal=63`, `panel=54` в `tokens.toml` и перегенерируют
+`gtk.css`; `make theme-check` — 0. Снимок: `screenshots/2026-12-11-x8-theme.png`.
 
 
 ## Где что искать

@@ -93,6 +93,12 @@ else
     bad "индекса поиска нет — ищутся только категории"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'theme-tset'; then
+    ok "«Внешний вид»: группа «Тема» со стеклом и прозрачностью (X-8)"
+else
+    bad "theme-tset не найдена — группы «Тема» в «Внешнем виде» нет"
+fi
+
 if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'auto-suspend groups hidden'; then
     ok "«Питание»: на десктопе нет автосна (X-3)"
 else

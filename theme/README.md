@@ -9,7 +9,29 @@ tokens.toml   палитра: фон #101010, поверхности, текст
 gen.py        чтение токенов, перекраска и запись конфигов (Python 3.11+, stdlib)
 settings.css  шаблон компонентного слоя «Настроек» (X-7)
 settings.py   подстановка [settings] и блок @theme:settings-* в gtk.css
+tset.py       одно значение из GUI: стекло и прозрачности (ставится как theme-tset)
 ```
+
+## Быстрая правка из «Настроек»
+
+Группа «Тема» в «Внешнем виде» (патч `gnome-control-center-custom`) вызывает
+`theme-tset` — ту же утилиту, что и вручную:
+
+```sh
+theme-tset get                 # glass=1, window=92, terminal=94, panel=72
+theme-tset glass on|off        # стекло: alpha окон/терминала + blur в Blur my Shell
+theme-tset set window 88       # прозрачность окон и шапки, процент
+theme-tset set terminal 90     # kitty background_opacity
+theme-tset set panel 72        # панель GNOME Shell (тема перечитывается сама)
+```
+
+Утилита правит `tokens.toml` (только `[alpha]`, заметки сохраняются) и сразу
+запускает `gen.py --apply` + `settings.py --apply`. GTK4 не перечитывает
+`gtk.css` на лету — окна примут новую прозрачность после перезапуска
+приложения; тема Shell переключается туда-обратно сама; kitty — при
+перезапуске (или `kitty @ set-background-opacity` при включённом remote control).
+`make install` кладёт скрипт в `~/.local/bin/theme-tset` (имя `tset` занято
+ncurses).
 
 ## Запуск
 

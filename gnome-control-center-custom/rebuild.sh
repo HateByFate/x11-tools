@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our17
+OUR=+our18
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -142,6 +142,18 @@ fi
 # Маркер — трасса в cc_power_panel_constructed.
 if ! grep -q 'auto-suspend groups hidden' panels/power/cc-power-panel.c; then
     patch -p1 --forward < "$HERE/14-power-desktop.patch"
+fi
+
+# Тема в Настройках (X-8): группа «Тема» в «Внешнем виде» — стекло вкл/выкл,
+# прозрачность окон, терминала и панели. Значения пишет утилита theme-tset
+# (theme/tset.py) и перегенерирует тему; панель только передаёт число.
+# Маркер — путь к утилите в cc-background-panel.c.
+if ! grep -q 'theme-tset' panels/background/cc-background-panel.c; then
+    patch -p1 --forward < "$HERE/15-appearance-glass.patch"
+fi
+
+if ! grep -q '^msgid "Theme"$' po/ru.po; then
+    patch -p1 --forward < "$HERE/15-po-ru-glass.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

@@ -1,0 +1,33 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -1035,6 +1035,30 @@
+ msgid "Accent Color"
+ msgstr "Акцентный цвет"
+ 
++#: panels/background/cc-background-panel.ui:144
++msgid "Theme"
++msgstr "Тема"
++
++#: panels/background/cc-background-panel.ui:147
++msgid "_Glass Surfaces"
++msgstr "_Стеклянные поверхности"
++
++#: panels/background/cc-background-panel.ui:148
++msgid "Transparent windows with blur behind; takes effect after restarting apps"
++msgstr "Полупрозрачные окна с размытием фона; включится после перезапуска приложений"
++
++#: panels/background/cc-background-panel.ui:155
++msgid "_Window Opacity"
++msgstr "_Прозрачность окон"
++
++#: panels/background/cc-background-panel.ui:175
++msgid "_Terminal Opacity"
++msgstr "_Прозрачность терминала"
++
++#: panels/background/cc-background-panel.ui:195
++msgid "_Panel Opacity"
++msgstr "_Прозрачность панели"
++
+ #: panels/background/cc-background-panel.ui:142
+ msgid "Background"
+ msgstr "Фон"

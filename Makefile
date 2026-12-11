@@ -80,6 +80,7 @@ install: all install-templates install-scripts
 	install -Dm755 $(BIN)/nautilus-refresh $(PREFIX)/bin/nautilus-refresh
 	install -Dm755 $(BIN)/micmon $(PREFIX)/bin/micmon
 	install -Dm755 $(BIN)/evshot $(PREFIX)/bin/evshot
+	install -Dm755 theme/tset.py $(PREFIX)/bin/theme-tset
 	install -Dm644 nautilus-refresh/nautilus_refresh.py $(NAUTILUS_EXT)/nautilus_refresh.py
 	install -d $(AUTOSTART)
 	sed 's|@EXEC@|$(PREFIX)/bin/midmove|' midmove/midmove.desktop.in > $(AUTOSTART)/midmove.desktop
