@@ -63,6 +63,12 @@ else
     bad "display_status_chip не найдена — панель «Дисплей» без заголовка страницы"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'monitor_preview'; then
+    ok "«Дисплей»: превью монитора в карточке (X-7 этап 3, шаг B)"
+else
+    bad "monitor_preview не найдена — карточка «Монитор» без превью"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Связь'; then
     ok "перевод заголовков секций («Связь» и др.)"

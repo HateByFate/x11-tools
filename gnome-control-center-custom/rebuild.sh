@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our7
+OUR=+our13
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -94,6 +94,12 @@ fi
 # Маркер — id display_status_chip в шаблоне панели.
 if ! grep -q 'display_status_chip' panels/display/cc-display-panel.ui; then
     patch -p1 --forward < "$HERE/08-display.patch"
+fi
+
+# Превью монитора в карточке «Монитор» (X-7 этап 3, шаг B): виджет в
+# реальной пропорции режима, размер считает C. Маркер — id monitor_preview.
+if ! grep -q 'monitor_preview' panels/display/cc-display-panel.ui; then
+    patch -p1 --forward < "$HERE/09-display-preview.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

@@ -71,6 +71,20 @@
 Частота форматируется тем же переводом `"%.2lf Hz"`, что и панель настроек
 монитора, поэтому локаль не дублируется в C.
 
+Восьмой патч — `09-display-preview.patch` (X-7 этап 3, шаг B):
+
+| Файл | Что делает |
+| --- | --- |
+| `panels/display/cc-display-panel.ui` | в карточку «Монитор» (`single_display_settings_group`) первым ребёнком добавлен `GtkBox` `monitor_preview` с классом `cc-monitor-preview` и подписью `monitor_preview_label` |
+| `panels/display/cc-display-panel.c` | `update_monitor_preview()` — `GtkAspectFrame` получает пропорцию текущего режима выбранного (или первого активного) монитора, ширину берёт из карточки; подпись «название монитора / 21:9» (`make_aspect_ratio_string`), вызов из `rebuild_ui()` |
+| `theme/settings.css` | `.cc-monitor-bezel` — безель с подбородком, `.cc-monitor-screen` — экран с градиентом, `.cc-monitor-led` — янтарный индикатор, `.cc-monitor-preview-label` — подпись; всё из палитры `[settings]` |
+
+Превью — не картинка и не ассет: `GtkAspectFrame` с пропорцией режима
+(2560×1080 → 21:9), ширину задаёт карточка, поэтому в узком окне превью
+сжимается вместе с ней, а не вылезает за край. Фон и кромку рисует CSS.
+В режиме нескольких мониторов карточка «Монитор» живёт на подстранице,
+поэтому превью видно только при одном мониторе.
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
@@ -100,7 +114,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 12 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 14 проверок, код 1 при провале
 make -C ~/x11-tools theme                       # CSS-слой Настроек (X-7)
 ```
 
@@ -142,9 +156,10 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our7
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our13
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 strings /usr/bin/gnome-control-center | grep display_status_chip   # X-7 этап 3
+strings /usr/bin/gnome-control-center | grep monitor_preview       # X-7 этап 3, шаг B
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
 apt-mark showhold | grep gnome-control-center
@@ -179,8 +194,8 @@ GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
 ## Дальше — X-7
 
 Полный UX/UI-редизайн: главная «Обзор», дизайн-токены, «?» вместо «⋯»,
-перекомпоновка «Дисплея» и поиск по конкретным строкам. Сделаны этапы 1–2 и
-шаг A этапа 3 (`06-header-help`, `07-overview`, `08-display`); остались шаг B
-этапа 3 (превью монитора, «Масштаб», ночной свет как диалог) и этап 4
-(`09-search-index`). План, этапы 0–4 и открытые решения — `../AGENTS.md` →
-раздел «X-7».
+перекомпоновка «Дисплея» и поиск по конкретным строкам. Сделаны этапы 1–2,
+шаг A этапа 3 (`06-header-help`, `07-overview`, `08-display`) и шаг B в части
+превью монитора (`09-display-preview`); остались «Масштаб» отдельной карточкой
+и ночной свет как диалог, затем этап 4 (`09-search-index`). План, этапы 0–4 и
+открытые решения — `../AGENTS.md` → раздел «X-7».

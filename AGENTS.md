@@ -624,7 +624,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our7`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our13`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -884,7 +884,7 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
 
 ### Что есть сейчас (факты)
 
-- Установлен `gnome-control-center 1:48.4-1~deb13u1+our7`, оба пакета на hold.
+- Установлен `gnome-control-center 1:48.4-1~deb13u1+our13`, оба пакета на hold.
   Патчи: `01-mic-monitor`, `02-po-ru`, `03-single-topbar`, `04-panel-sections`,
   `04-po-ru-sections`, `05-search-pill`, `06-header-help`, `07-overview`,
   `07-po-ru-overview`, `08-display`.
@@ -987,7 +987,7 @@ selected 13 % + линия 3 px, disabled 40 %, ошибка — красная 
 | 0 | документация, карточка, задачи | `AGENTS.md`, внешняя карточка, Taskwarrior | нет |
 | 1 | токены, компонентный CSS, «?» вместо «⋯» | `theme/tokens.toml`, `theme/settings.{css,py}`, `Makefile`, `06-header-help.patch` — ✅ `+our5` | низкий |
 | 2 | главная «Обзор» по умолчанию | `07-overview.patch` + `07-po-ru-overview.patch`: `shell/cc-overview.{c,h,ui}`, `shell/meson.build`, `shell/cc-window.{c,ui}`, `po/ru.po` — ✅ `+our6` | средний |
-| 3 | «Дисплей»: шапка страницы, статус, группы — ✅ `+our7`; перекомпоновка и диалог ночного света — шаг B | `08-display.patch` + CSS диалогов | средний |
+| 3 | «Дисплей»: шапка страницы, статус, группы — ✅ `+our7`; превью монитора — ✅ `+our13`; остались «Масштаб» карточкой и ночной свет диалогом — шаг B | `08-display.patch`, `09-display-preview.patch` + CSS | средний |
 | 4 | поиск по строкам настроек | `09-search-index.patch` | низкий |
 
 **Этап 1 — сделано 2026-12-11, пакет `+our5`.** В `theme/tokens.toml`
@@ -1066,10 +1066,46 @@ stderr нет, Nautilus не задет; снимок —
   (1120×720) и `...-stage3-narrow.png` (520×640): заголовок в контенте,
   шапка без дубля, пилюля с реальным режимом монитора, синих `#3281ea` 0,
   янтарь есть; CSS-ошибок нет, предупреждений `AdwToolbarView exceeds` нет.
-- **Не сделано (шаг B):** превью монитора 16:9, отдельная карточка «Масштаб» и
-  ночной свет как `AdwDialog` вместо подстраницы. Причина: превью и масштаб
-  строит C (`CcDisplaySettings`, `CcDisplayArrangement`), а `AdwDialog` меняет
-  навигацию — это отдельный шаг с собственной проверкой.
+- **Не сделано из шага A:** — (шаг A закрыт полностью).
+- **Шаг B — в работе:** часть 1 (превью монитора) сделана, см. ниже; остались
+  «Масштаб» отдельной карточкой и ночной свет как `AdwDialog` вместо подстраницы.
+  Причина разделения: превью и масштаб строит C (`CcDisplaySettings`,
+  `CcDisplayArrangement`), а `AdwDialog` меняет навигацию — каждое со своей
+  проверкой.
+
+### Этап 3, шаг B, часть 1 (превью монитора) — сделано 2026-12-11, пакет `+our13`
+
+- Патч `09-display-preview.patch` (203 строки, `cc-display-panel.ui/.c`):
+  в карточку «Монитор» (`single_display_settings_group`) первым ребёнком
+  добавлен `GtkAspectFrame monitor_preview` → `GtkBox`-«экран» с
+  `height-request 190` и `GtkLabel monitor_preview_label` под ним.
+  `update_monitor_preview()` в C берёт режим выбранного (или первого активного)
+  монитора, ставит `ratio = width/height` и подпись «<имя монитора> · 21:9»
+  (`make_aspect_ratio_string`, допуск 0.06 по известным 32:9/21:9/16:9/16:10/5:4/4:3,
+  иначе `%.2f:1`); вызов из `rebuild_ui()` рядом с `update_page_status_chip()`.
+- **Грабли (важно):** `GtkAspectFrame` **не задаёт размер сам** — его `measure`
+  просто делегирует ребёнку (`gtk/gtkaspectframe.c`), поэтому в вертикальном
+  боксе он схлопывается в полоску по высоте текста. Рабочая схема: ребёнок
+  (пустой `GtkBox` с `height-request`) задаёт высоту, кадр растягивается по
+  ширине карточки (`hexpand`), а `obey-child=False` + `ratio` вписывают экран
+  в пропорцию через `compute_child_allocation()`: 21:9 при карточке 664 px →
+  экран 450×190, в свёрнутом окне 520 px → 339×143. Фиксированный
+  `size_request` не годится: 440 px не влезали в свёрнутое окно.
+- Внешний вид — только CSS в `theme/settings.css`: `.cc-monitor-bezel`
+  (чёрная рамка с подбородком, радиус 10), `.cc-monitor-screen` (градиент из
+  `@cc_text`), `.cc-monitor-led` (янтарная точка 5 px), `.cc-monitor-preview-label`
+  (12 px, `@cc_text_muted`). Ассетов нет, палитра из `[settings]`.
+- Проверено: `make check-control-center` — **14/14** (новый маркер
+  `monitor_preview`); снимки `screenshots/2026-12-11-stage3b-preview.png`
+  (1120×720) и `...-stage3b-narrow.png` (520×640): экран не вылезает за
+  карточку, строки не обрезаются; синих `#3281ea` 0, янтарь есть; CSS-ошибок
+  нет. **Мультимонитор:** карточка «Монитор» живёт на подстранице, превью там
+  не показывается — ограничение известно, на этой машине один монитор.
+- **Побочное наблюдение:** в двух запусках из десяти в журнале появляется пара
+  `CRITICAL cc_overview_get_header: assertion 'CC_IS_OVERVIEW (self)' failed` +
+  `gtk_widget_set_visible: assertion 'GTK_IS_WIDGET'` (этап 2, не B1; то же было
+  на `+our10`, на `+our11`/`+our12` — нет; повторный запуск не воспроизвёл).
+  Заведена отдельная задача, к превью отношения не имеет.
 
 **Этап 4.** Индекс конкретных настроек: таблица «строка → панель» (ночной свет,
 масштаб, частота обновления, профиль питания, громкость микрофона, …),
@@ -1089,7 +1125,7 @@ stderr нет, Nautilus не задет; снимок —
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 13/13; этапы добавляют маркеры).
+- `make check-control-center` (сейчас 14/14; этапы добавляют маркеры).
 - Снимки окон — только через XWayland: раздел «Проверка вида на Wayland» выше
   (`GDK_BACKEND=x11 GSK_RENDERER=cairo` + `tools/shot.sh`).
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
@@ -1109,8 +1145,12 @@ stderr нет, Nautilus не задет; снимок —
 - Этап 3, шаг A: `+our7`, `08-display.patch` — заголовок/подзаголовок/пилюля
   состояния в контенте «Дисплея», шапка без дубля, группа «Монитор»; 13/13,
   снимки `stage3-display` и `stage3-narrow`.
-- Следующий шаг — этап 3, шаг B: превью монитора, карточка «Масштаб», ночной
-  свет как диалог. Сборка после правки `.ui`, установка — после подтверждения.
+- Этап 3, шаг B, часть 1: `+our13`, `09-display-preview.patch` — превью
+  монитора в карточке «Монитор» (безeль, экран 21:9, LED, подпись); 14/14,
+  снимки `stage3b-preview` и `stage3b-narrow`.
+- Следующий шаг — этап 3, шаг B, части 2–3: «Масштаб» отдельной карточкой и
+  ночной свет как `AdwDialog` вместо подстраницы. Сборка после правки `.ui`,
+  установка — после подтверждения.
 
 ## Где что искать
 

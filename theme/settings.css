@@ -225,6 +225,43 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
   font-size: {{font_small}};
 }
 
+/* Превью монитора в карточке «Монитор» (X-7 этап 3, шаг B): «экран»
+   в реальной пропорции режима. Размер виджета считает C по разрешению,
+   здесь — безель с подбородком, экран и янтарный LED. */
+.cc-monitor-preview-box {
+  margin: 18px 16px 10px;
+}
+
+.cc-monitor-bezel {
+  padding: 6px 6px 5px;
+  border-radius: 10px;
+  background-color: alpha(#000000, 0.35);
+  box-shadow: inset 0 0 0 1px alpha(@cc_text, 0.12),
+              0 6px 18px alpha(#000000, 0.25);
+}
+
+.cc-monitor-screen {
+  border-radius: 4px;
+  background-image: linear-gradient(160deg,
+                                   alpha(@cc_text, 0.12),
+                                   alpha(@cc_text, 0.03));
+  box-shadow: inset 0 0 0 1px alpha(@cc_text, 0.06);
+}
+
+.cc-monitor-led {
+  min-width: 5px;
+  min-height: 5px;
+  border-radius: 999px;
+  background-color: alpha(@cc_accent, 0.75);
+  margin-top: 3px;
+}
+
+.cc-monitor-preview-label {
+  font-size: {{font_small}};
+  color: @cc_text_muted;
+  opacity: 0.9;
+}
+
 /* ── 6. Главная «Обзор» ─────────────────────────────────────────── */
 .cc-status-card {
   padding: 18px 20px;
