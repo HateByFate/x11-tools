@@ -15,8 +15,14 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 
+// Метка загрузки: GType нельзя зарегистрировать дважды, а модуль при
+// перезагрузке расширения импортируется заново — имена GType делаем
+// уникальными на каждую загрузку.
+const stamp = globalThis.__qsCcStamp ?? '0';
+
 /** Мета ребёнка: сколько колонок и рядов он занимает. */
 export const CcLayoutMeta = GObject.registerClass({
+    GTypeName: `QsCcLayoutMeta_${stamp}`,
     Properties: {
         'column-span': GObject.ParamSpec.int(
             'column-span', null, null,
@@ -30,6 +36,7 @@ export const CcLayoutMeta = GObject.registerClass({
 }, class CcLayoutMeta extends Clutter.LayoutMeta {});
 
 export const CcLayout = GObject.registerClass({
+    GTypeName: `QsCcLayout_${stamp}`,
     Properties: {
         'row-spacing': GObject.ParamSpec.int(
             'row-spacing', null, null,
@@ -107,8 +114,8 @@ export const CcLayout = GObject.registerClass({
         let rows = 1;
 
         if (meta) {
-            cols = meta.get_property('column-span') ?? 1;
-            rows = meta.get_property('row-span') ?? 1;
+            cols = meta.column_span ?? 1;
+            rows = meta.row_span ?? 1;
         }
 
         return [Math.clamp(cols, 1, this.nColumns), Math.max(1, rows)];

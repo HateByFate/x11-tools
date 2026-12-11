@@ -127,7 +127,8 @@ export class App {
         if (classes.includes('quick-slider')) {
             if (icon.startsWith('display-brightness'))
                 return 'brightness';
-            if (icon.startsWith('microphone'))
+            if (icon.startsWith('microphone') ||
+                icon.startsWith('audio-input-microphone'))
                 return 'volume-in';
             return 'volume-out';
         }

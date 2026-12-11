@@ -19,13 +19,25 @@ export default class QsControlCenterExtension extends Extension {
         const stamp = String(Date.now());
         globalThis.__qsCcStamp = stamp;
 
-        const {App} = await import(`./app.js?v=${stamp}`);
-        this._app = new App(this);
-        await this._app.enable();
+        // Ошибка в app.js не должна переводить расширение в состояние ERROR:
+        // из него disable/enable уже не выбирается, помогает только
+        // перезаход в сессию. Ловим и логируем — тогда достаточно
+        // переключить расширение ещё раз.
+        try {
+            const {App} = await import(`./app.js?v=${stamp}`);
+            this._app = new App(this);
+            await this._app.enable();
+        } catch (e) {
+            console.error(`qs-control-center: ${e.message}\n${e.stack ?? ''}`);
+        }
     }
 
     disable() {
-        this._app?.disable();
+        try {
+            this._app?.disable();
+        } catch (e) {
+            console.error(`qs-control-center: ${e.message}`);
+        }
         this._app = null;
     }
 }
