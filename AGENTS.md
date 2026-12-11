@@ -1,6 +1,8 @@
-# x11-tools — контекст для агента
+# gnome-tools — контекст для агента
 
-Проект: `~/x11-tools`, git, лицензия MIT. Небольшие утилиты и патчи для Debian 13 +
+Проект: **gnome-tools** (каталог `~/x11-tools`, git, лицензия MIT; переименован из
+`x11-tools` 2026-12-11, каталог и GitHub-репозиторий намеренно оставлены прежними).
+Небольшие утилиты и патчи для Debian 13 +
 GNOME 48.7 / mutter 48.7. **С 2026-12-11 сессия — Wayland** (NVIDIA 550,
 `nvidia-drm.modeset=1` + `NVreg_PreserveVideoMemoryAllocations=1`); X11 доступен
 переключением: `~/debian-assistant/scripts/gdm-session.sh x11`. Часть утилит
@@ -299,7 +301,7 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   по `Super+S` (нужен перезапуск сессии).
   **Не сделано:** мозаика, медиаплеер и круглые кнопки, как в референсе, —
   CSS этого не умеет, нужен QST или своё расширение (см. карточку проекта
-  `~/debian-assistant/projects/cards/x11-tools.md` → «X-4b»). Третья плитка
+  `~/debian-assistant/projects/cards/gnome-tools.md` → «X-4b»). Третья плитка
   («Тёмный стиль») оставляет пустую ячейку — вариант вернуть «Ночной свет».
   **В дереве:** незакоммиченные правки второй сессии (X-6 в `AGENTS.md`,
   `[gtk4.assets]` в `tokens.toml` и `accent_assets_rules` в `gen.py`) —
@@ -484,13 +486,14 @@ ls src/ | grep -E 'name-cell|list-view|grid-view|file\.c|rename'
 (каталог `cards/` удалён 2026-12-10).
 
 ```sh
-task project:x11-tools list      # задачи проекта
-projects add x11-tools "…"       # добавить задачу (Taskwarrior)
+task project:gnome-tools list    # задачи проекта
+projects add gnome-tools "…"     # добавить задачу (Taskwarrior)
 projects sync                    # Taskwarrior → Vikunja (или ждать таймер, 30 мин)
-projects edit x11-tools          # карточка проекта в ~/debian-assistant
+projects edit gnome-tools        # карточка проекта в ~/debian-assistant
 ```
 
-- Проект в Taskwarrior/Vikunja — `x11-tools`, синхронизация двусторонняя
+- Проект в Taskwarrior/Vikunja — `gnome-tools` (переименован из `x11-tools`
+  2026-12-11, задачи перенесены), синхронизация двусторонняя
   (`vikunja-sync.timer`).
 - Приоритет: `H` — мешает работе или сильно заметно, `M` — улучшение,
   `L` — вкусовое.
@@ -500,7 +503,7 @@ projects edit x11-tools          # карточка проекта в ~/debian-a
   правим.
 - **План** — этот файл: раздел «Что хотим сделать» (Nautilus) и «GNOME-окружение»
   ниже. **Единственная карточка проекта** — внешняя,
-  `~/debian-assistant/projects/cards/x11-tools.md` (`projects edit x11-tools`),
+  `~/debian-assistant/projects/cards/gnome-tools.md` (`projects edit gnome-tools`),
   в git она не входит.
 
 ### GNOME-окружение: задачи X-1…X-4 (2026-12-10)
@@ -542,7 +545,7 @@ projects edit x11-tools          # карточка проекта в ~/debian-a
 всех приложениях, где это возможно (фон окна/панели с alpha, сайдбар и карточки
 светлее, меню-стекло). Прозрачны только фоны: текст, списки файлов и поля ввода
 остаются плотными. Полный список вытекающих (14 пунктов) — во внешней карточке
-`~/debian-assistant/projects/cards/x11-tools.md` → «Направление: стекло».
+`~/debian-assistant/projects/cards/gnome-tools.md` → «Направление: стекло».
 Ключевое:
 
 - alpha добавляем в `theme/tokens.toml` (`[alpha]`), `gen.py` учим писать rgba;
@@ -1037,7 +1040,7 @@ stderr нет, Nautilus не задет; снимок —
 
 ## Где что искать
 
-- Задачи проекта — `task project:x11-tools list` (Vikunja: `projects sync`);
+- Задачи проекта — `task project:gnome-tools list` (Vikunja: `projects sync`);
   файлов-карточек в репозитории нет, план — раздел «GNOME-окружение» выше.
 - Тема окружения — `theme/tokens.toml` + `theme/gen.py` (`make theme`,
   `make theme-check`); конфиги kitty/GTK/Qt/Firefox только генерируются.
