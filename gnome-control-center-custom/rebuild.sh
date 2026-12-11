@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our3
+OUR=+our4
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -65,6 +65,12 @@ fi
 
 if ! grep -q '^msgid "Connectivity"$' po/ru.po; then
     patch -p1 --forward < "$HERE/04-po-ru-sections.patch"
+fi
+
+# Поиск-пилюля в шапке окна (X-6 этап 4): GtkSearchBar переехал в AdwHeaderBar.
+# Маркер — класс cc-search-bar.
+if ! grep -q 'cc-search-bar' shell/cc-window.ui; then
+    patch -p1 --forward < "$HERE/05-search-pill.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

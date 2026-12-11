@@ -32,6 +32,14 @@
 | `po/ru.po` | «Связь», «Персонализация», «Учётные записи» («Устройства» и «Система» уже были) |
 
 Заголовки: Связь → Устройства → Персонализация → Учётные записи → Система.
+
+Четвёртый патч — `05-search-pill.patch` (X-6, поиск):
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-window.ui` | `GtkSearchBar` переехал в `AdwHeaderBar` (правая группа): лупа, пилюля с полем (240 px), меню, кнопки окна. Бар обёрнут в `GtkRevealer` — иначе скрытый `GtkSearchBar` резервирует 256 px и лупа уезжает в середину |
+
+CSS пилюли — секция 6 `gtk.css` (`.cc-search-bar`), высота шапок панелей там же.
 Карточка сайдбара в gcc красится не на `GtkListBox` (у списка внутри
 `GtkViewport` фон в этом окне не рисуется), а на `viewport` — правило в секции 6
 `gtk.css`.
@@ -59,7 +67,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 9 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 10 проверок, код 1 при провале
 ```
 
 Или напрямую:
@@ -71,7 +79,7 @@ make -C ~/x11-tools check-control-center        # 9 проверок, код 1 �
 
 `rebuild.sh` ищет исходник в `$WORK` (`~/.cache/gnome-control-center-custom`),
 сам делает `apt-get source`, если его нет, переписывает версию в
-`debian/changelog` на `+our3`, применяет патчи (идемпотентно), падает при
+`debian/changelog` на `+our4`, применяет патчи (идемпотентно), падает при
 `*.rej`, собирает `dpkg-buildpackage -b -uc -us`, пишет `BUILT` (версия и дата).
 `WORKDIR=…` задаёт другой каталог.
 
@@ -100,7 +108,7 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our3
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our4
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
