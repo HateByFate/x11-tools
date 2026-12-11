@@ -1,0 +1,206 @@
+/* Компонентный слой «Настроек» (X-7).
+ *
+ * Это шаблон: theme/settings.py подставляет токены [settings] из
+ * tokens.toml и дописывает готовый блок @theme:settings-* в
+ * ~/.config/gtk-4.0/gtk.css. Руками gtk.css в этом блоке не правят.
+ *
+ * Область — окно gnome-control-center: navigation-split-view и классы
+ * cc-*. Остальные приложения (Nautilus и т. д.) не задеваются.
+ */
+
+/* ── 1. Палитра слоя ─────────────────────────────────────────────── */
+@define-color cc_surface {{surface}};
+@define-color cc_card {{card}};
+@define-color cc_hover {{hover}};
+@define-color cc_border {{border}};
+@define-color cc_border_strong {{border_strong}};
+@define-color cc_text {{text}};
+@define-color cc_text_dim {{text_dim}};
+@define-color cc_text_muted {{text_muted}};
+@define-color cc_accent {{accent}};
+@define-color cc_accent_soft {{accent_soft}};
+@define-color cc_on_accent {{on_accent}};
+@define-color cc_success {{success}};
+@define-color cc_danger {{danger}};
+
+/* ── 2. Типографика ─────────────────────────────────────────────── */
+/* SF Pro уже стоит в системе (font-name), но окно Настроек задаёт
+   шкалу явно: иначе заголовки, группы и строки одного размера. */
+navigation-split-view,
+.cc-title-pill,
+.cc-search-bar {
+  font-family: "{{font_text}}", "{{font_fallback}}";
+  font-size: {{font_body}};
+}
+
+.cc-title-pill > label {
+  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-size: {{font_title}};
+  font-weight: {{weight_semibold}};
+  letter-spacing: 0.01em;
+}
+
+navigation-split-view headerbar windowtitle label.title,
+navigation-split-view headerbar .title {
+  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-size: {{font_title}};
+  font-weight: {{weight_semibold}};
+}
+
+/* заголовок группы-карточки: тише, чем заголовок страницы */
+navigation-split-view preferencesgroup > box > box.header label.heading {
+  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-size: {{font_group}};
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+  opacity: 0.9;
+}
+
+navigation-split-view preferencesgroup > box > box.header label.dimmed {
+  font-size: {{font_small}};
+  color: @cc_text_muted;
+}
+
+/* строка настройки: название и пояснение — разные уровни */
+navigation-split-view preferencesgroup row label.title {
+  font-size: {{font_body}};
+  font-weight: {{weight_medium}};
+  color: @cc_text;
+}
+
+navigation-split-view preferencesgroup row label.subtitle {
+  font-size: {{font_small}};
+  color: @cc_text_muted;
+}
+
+/* ── 3. Карточки и группы ───────────────────────────────────────── */
+/* Заливка уже задана секцией 6; здесь — тонкая кромка, чтобы карточка
+   читалась на графите без тяжёлой тени. */
+navigation-split-view preferencesgroup list,
+navigation-split-view preferencesgroup .boxed-list {
+  box-shadow: inset 0 0 0 1px alpha(@cc_border, 0.5);
+}
+
+navigation-split-view list.navigation-sidebar > row,
+navigation-split-view preferencesgroup row {
+  transition: background-color {{motion_fast}}ms {{motion_ease}},
+              color {{motion_fast}}ms {{motion_ease}};
+}
+
+navigation-split-view preferencesgroup row:hover {
+  background-color: alpha(@cc_text, 0.055);
+}
+
+navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
+  box-shadow: inset 0 0 0 2px @cc_accent;
+}
+
+/* ── 4. Поиск-пилюля ───────────────────────────────────────────── */
+.cc-search-bar > revealer > box {
+  transition: background-color {{motion_fast}}ms {{motion_ease}},
+              box-shadow {{motion_fast}}ms {{motion_ease}};
+}
+
+.cc-search-bar entry {
+  font-size: {{font_small}};
+}
+
+/* ── 5. Переиспользуемые компоненты (для «Обзора», этап 2) ─────── */
+/* Это не оформление существующих виджетов libadwaita, а язык, на
+   котором собирается главная: карточка, плитка, заголовок страницы,
+   пилюля состояния. Все значения — из [settings]. */
+.cc-card {
+  background-color: @cc_card;
+  border-radius: {{card_radius}};
+  box-shadow: inset 0 0 0 1px alpha(@cc_border, 0.5);
+}
+
+.cc-card:hover {
+  background-color: @cc_hover;
+}
+
+.cc-tile {
+  background-color: alpha(@cc_text, 0.035);
+  border-radius: {{card_radius}};
+  box-shadow: inset 0 0 0 1px alpha(@cc_border, 0.45);
+  padding: {{space_4}};
+  transition: background-color {{motion_base}}ms {{motion_ease}},
+              box-shadow {{motion_base}}ms {{motion_ease}};
+}
+
+.cc-tile:hover {
+  background-color: alpha(@cc_text, 0.06);
+  box-shadow: inset 0 0 0 1px alpha(@cc_accent, 0.35);
+}
+
+.cc-tile:focus {
+  box-shadow: inset 0 0 0 2px @cc_accent;
+}
+
+.cc-tile-icon {
+  min-width: {{icon_circle}};
+  min-height: {{icon_circle}};
+  border-radius: 999px;
+  background-color: alpha(@cc_accent, 0.12);
+  color: @cc_accent;
+}
+
+.cc-page-title {
+  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-size: {{font_display_lg}};
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+.cc-page-subtitle {
+  font-size: {{font_small}};
+  color: @cc_text_muted;
+}
+
+.cc-section-title {
+  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-size: {{font_group}};
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+  opacity: 0.9;
+}
+
+.cc-value {
+  font-size: {{font_small}};
+  color: @cc_text_dim;
+}
+
+.cc-muted {
+  color: @cc_text_muted;
+}
+
+.cc-accent {
+  color: @cc_accent;
+}
+
+.cc-pill {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background-color: alpha(@cc_text, 0.06);
+  color: @cc_text_dim;
+  font-size: {{font_small}};
+}
+
+.cc-pill-accent {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background-color: @cc_accent_soft;
+  color: @cc_accent;
+  font-size: {{font_small}};
+}
+
+/* ── 6. Состояния и доступность ─────────────────────────────────── */
+/* disabled — не исчезает, но теряет контраст; ошибка — красная кромка. */
+.cc-card:disabled,
+.cc-tile:disabled {
+  opacity: 0.4;
+}
+
+.cc-invalid {
+  box-shadow: inset 0 0 0 1px @cc_danger;
+}

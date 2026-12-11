@@ -209,12 +209,15 @@ THEME := theme
 
 theme:
 	python3 $(THEME)/gen.py --apply
+	python3 $(THEME)/settings.py --apply
 
 theme-dry:
 	python3 $(THEME)/gen.py
+	python3 $(THEME)/settings.py
 
 theme-check:
 	python3 $(THEME)/gen.py --check
+	python3 $(THEME)/settings.py --check
 
 # Старые имена целей ведут в объединённую сборку: отдельные сборки затирали
 # друг друга (общий /usr/bin/nautilus и nautilus.mo).

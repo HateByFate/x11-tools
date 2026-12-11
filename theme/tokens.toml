@@ -118,6 +118,48 @@ qs_icon_pad      = "13px"   # кружок-подложка вокруг зна�
 qs_slider_height = "10px"   # высота полосы громкости/яркости
 qs_handle_radius = "8px"    # ползунок слайдера
 
+# ── «Настройки»: слой приложения (X-7) ──────────────────────────────
+# Не отдельная палитра: цвета ссылаются на [base], чтобы окно не
+# выпадало из темы. theme/settings.py подставляет эти значения в
+# theme/settings.css и дописывает блок @theme:settings-* в gtk.css.
+[settings.colors]
+surface       = "surface"
+card          = "card"
+hover         = "hover"
+border        = "border"
+border_strong = "border_strong"
+text          = "text"
+text_dim      = "text_dim"
+text_muted    = "text_muted"
+accent        = "accent"
+accent_soft   = "rgba(accent, 0.13)"
+on_accent     = "accent_fg"
+success       = "#9ad6b0"
+danger        = "#f08c8c"
+
+[settings.type]
+text        = "SF Pro Text"
+display     = "SF Pro Display"
+fallback    = "Cantarell"
+body        = "14px"
+small       = "12px"
+group       = "13px"
+title       = "17px"
+display_lg  = "26px"
+w_regular   = "400"
+w_medium    = "500"
+w_semibold  = "600"
+
+[settings.metrics]
+sidebar_width   = "248px"
+card_radius     = "16px"
+row_radius      = "12px"
+control_radius  = "8px"
+dialog_radius   = "20px"
+row_min_height  = "52px"
+space_4         = "16px"
+icon_circle     = "40px"
+
 # ── kitty ────────────────────────────────────────────────────────────
 # Значения — имя токена из [base]/[ansi] или готовый #hex.
 [kitty]
@@ -154,6 +196,18 @@ sidebar_bg_color         = "rgba(sidebar, alpha.sidebar)"
 accent_color             = "accent"
 accent_bg_color          = "accent"
 accent_fg_color          = "accent_fg"
+
+# ── GTK4: акцентные ассеты Fluent ────────────────────────────────────
+# Ползунки шкал, линия выбора в сайдбаре и рамка фокуса поля нарисованы
+# PNG в стоковом синем (ползунок #3281ea, линия #1a73e8) и CSS-цветом
+# не перекрашиваются. gen.py гасит картинку и рисует этими токенами.
+[gtk4.assets]
+slider          = "accent"
+slider_hover    = "accent_hover"
+slider_active   = "accent_pressed"
+slider_disabled = "border_strong"
+selected_line   = "accent"
+focus           = "accent"
 
 # Сине-серая рампа Fluent -> нейтральная (светлота сохранена, сдвиг
 # к якорю #101010). Применяется к fluent-dark.css, gtk.css и GTK3.

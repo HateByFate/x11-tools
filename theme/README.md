@@ -7,6 +7,8 @@
 ```
 tokens.toml   палитра: фон #101010, поверхности, текст, янтарь #ffc799, ANSI
 gen.py        чтение токенов, перекраска и запись конфигов (Python 3.11+, stdlib)
+settings.css  шаблон компонентного слоя «Настроек» (X-7)
+settings.py   подстановка [settings] и блок @theme:settings-* в gtk.css
 ```
 
 ## Запуск
@@ -44,6 +46,21 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 с `[base].accent`; расхождение печатается предупреждением. После `make theme`
 тему Shell нужно перечитать: переключить
 `org.gnome.shell.extensions.user-theme name` на пустое и обратно.
+
+## Слой «Настройки» (X-7)
+
+`settings.py` читает секцию `[settings]` (цвета ссылаются на `[base]`, чтобы
+окно не выпадало из темы) и подставляет их в `settings.css`. Готовый блок
+`@theme:settings-begin … @theme:settings-end` дописывается в конец
+`~/.config/gtk-4.0/gtk.css`; `gen.py` его не трогает. В блоке — типографика
+окна Настроек, карточки, состояния и переиспользуемые классы `cc-*` для
+будущей главной страницы. Область — `navigation-split-view` и `cc-*`,
+Nautilus не задевается.
+
+```sh
+make theme          # gen.py + settings.py
+make theme-check    # проверяет и блок Настроек
+```
 
 ## Параметры вида: `[alpha]`, `[rim]`, `[motion]`, `[metrics]`
 
