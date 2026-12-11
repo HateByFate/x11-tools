@@ -1,9 +1,29 @@
 # x11-tools — контекст для агента
 
-Проект: `~/x11-tools`, git, лицензия MIT. Небольшие утилиты и патчи для X11-сессии
-Debian 13 + GNOME 48.7 / mutter 48.7 (сессия X11, не Wayland). Подробности по каждой
+Проект: `~/x11-tools`, git, лицензия MIT. Небольшие утилиты и патчи для Debian 13 +
+GNOME 48.7 / mutter 48.7. **С 2026-12-11 сессия — Wayland** (NVIDIA 550,
+`nvidia-drm.modeset=1` + `NVreg_PreserveVideoMemoryAllocations=1`); X11 доступен
+переключением: `~/debian-assistant/scripts/gdm-session.sh x11`. Часть утилит
+X11-only — см. «Статус в Wayland» ниже. Подробности по каждой
 утилите — в `README.md` и в `README.md` внутри каталогов; здесь — то, что нельзя
 вывести из кода: состояние системы, принятые решения, критика и план.
+
+## Статус в Wayland
+
+Сессия — **Wayland** (GNOME 48.7, NVIDIA 550). X11 доступен:
+`~/debian-assistant/scripts/gdm-session.sh x11` (обратно — `wayland`).
+
+| Утилита | Wayland | Комментарий |
+| --- | --- | --- |
+| `midmove` | **не работает** | XTest/Xlib; нужен аналог на уровне compositor (GNOME-расширение) |
+| `nautilus-refresh` | **не работает** | XTest — жмёт Ctrl+R через X |
+| `headbat` | работает | HID + appindicator, от типа сессии не зависит |
+| `micmon` | работает | PulseAudio/PipeWire |
+| `evshot` | сам выходит | на Wayland Print обрабатывает Shell; хоткей отдан родному скриншоту GNOME |
+| `flameshot` | через портал | просит разрешение на захват; единственный путь к стрелкам/тексту |
+
+**Скриншоты:** Print → родной GNOME (область/экран/окно, файл в `~/Pictures/Снимки экрана`
++ буфер). Задержки и разметки у него нет.
 
 ## Два разных типа артефактов
 
@@ -106,7 +126,8 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
 - Каталог сборки по умолчанию `~/.cache/nautilus-custom` (был `/tmp/...`, чистился
   перезагрузкой). Там лежит исходник 48.3, патченный до `+our12`, и `.deb`;
   пересборка занимает ~10 мин без `apt source`.
-- Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=x11`.
+- Свободно на `/`: 46 ГБ. GNOME Shell 48.7, `XDG_SESSION_TYPE=wayland`
+  (с 2026-12-11; X11 — `scripts/gdm-session.sh x11` в `~/debian-assistant`).
 - **2026-12-10, вечер:** пересборка с `nautilus-toolbar-layout` (шапка: история и путь
   слева, поиск справа). Версия пакета та же `48.3-2+our1` — по `dpkg -l` эту пересборку
   от предыдущей не отличить, смотреть `nautilus-custom/BUILT` и дату файла `.deb`.
@@ -224,7 +245,7 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   `1.0` (плотная подложка под текстом). Окно, шапка и kitty полупрозрачны,
   под ними blur. **На X11 у Blur my Shell обязателен `static-blur=true`**
   в секции `applications`: без него blur-актёр остаётся за поверхностью и
-  текст под окном виден резко (проверено). В `whitelist` добавлен `kitty`
+  текст под окном виден резко (проверено на X11; на Wayland не проверялось). В `whitelist` добавлен `kitty`
   (было `org.gnome.Nautilus`, `TelegramDesktop`). Поповеры Shell приведены
   к токенам: `rgba(31, 31, 31, 0.95)` и кромка `rgba(255, 199, 153, 0.16)`
   (панель уже была `rgba(bg, 0.72)`); `check_shell` теперь сверяет и их.
@@ -245,7 +266,8 @@ gsettings get org.gnome.nautilus.list-view show-star-column          # ключ 
   `gnome-shell.css`, тема перечитывается переключением
   `org.gnome.shell.extensions.user-theme name` (туда-обратно).
   **Не работает:** `Alt+F2` → `r` в GNOME 48 — «Команда не найдена»;
-  `systemctl --user restart org.gnome.Shell@x11.service` — «dependency only».
+  `systemctl --user restart org.gnome.Shell@x11.service` — «dependency only»
+  (на Wayland это `org.gnome.Shell@wayland.service`).
   Осталось: подпись «Режим производительности» обрезается самой оболочкой —
   лечится только QST или отказом от переключателя (кандидат в X-3).
 
@@ -1064,6 +1086,7 @@ stderr нет, Nautilus не задет; снимок —
 - Правки вида — через `theme/tokens.toml`, не через `gtk.css` внутри блока
   `@theme:begin` и секции 4: `make theme` их перезапишет.
 - Не трогать `midmove`/`headbat` без прямой просьбы: они работают и не связаны с Nautilus.
-- Всё, что требует Wayland, здесь не работает: сессия X11, но проектировать X11-only
-  фичи не надо — Nautilus-патчи в коде GTK и от X11 не зависят.
+- Сессия с 2026-12-11 — **Wayland**: X11-only утилиты (`midmove`,
+  `nautilus-refresh`) там не работают, новые фичи проектировать под Wayland;
+  Nautilus-патчи в коде GTK и от типа сессии не зависят.
 - Секретов в проекте нет; но `~/.cache/nautilus-custom` и `/tmp/opencode` не коммитить.

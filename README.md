@@ -1,9 +1,15 @@
 # x11-tools
 
-Небольшие утилиты для X11-сессии (Debian + GNOME/mutter). Каждая утилита —
+Небольшие утилиты и патчи для Debian + GNOME/mutter. Каждая утилита —
 маленький C-бинарник: midmove зависит только от libX11, headbat грузит
 GTK/appindicator через `dlopen` (заголовки не нужны), nautilus-refresh —
 бинарник плюс расширение Nautilus на Python.
+
+> **Текущая сессия — Wayland** (с 2026-12-11, GNOME 48.7 + NVIDIA 550).
+> На Wayland `midmove` и `nautilus-refresh` не работают (XTest), `evshot`
+> сам выходит (хоткей там обрабатывает Shell). Подробно — в `AGENTS.md`,
+> раздел «Статус в Wayland». Вернуться на X11:
+> `~/debian-assistant/scripts/gdm-session.sh x11`.
 
 ## Утилиты
 
