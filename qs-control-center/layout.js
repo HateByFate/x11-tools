@@ -128,6 +128,9 @@ export const CcLayout = GObject.registerClass({
         const busy = new Map(); // ряд → занятые колонки
 
         const isFree = (row, col, rowSpan, colSpan) => {
+            if (col + colSpan > n)
+                return false;
+
             for (let r = row; r < row + rowSpan; r++) {
                 const line = busy.get(r);
                 if (!line)
@@ -259,6 +262,8 @@ export const CcLayout = GObject.registerClass({
     vfunc_get_preferred_width(container, _forHeight) {
         const [min, nat] = this._preferredWidth(container);
         const spacing = (this.nColumns - 1) * this._columnSpacing;
+        this._logDbg(`pref-width min=${min} nat=${nat} cols=${this.nColumns}` +
+            ` gap=${this._columnSpacing}`);
         return [
             this.nColumns * min + spacing,
             this.nColumns * nat + spacing,
@@ -275,10 +280,23 @@ export const CcLayout = GObject.registerClass({
         for (const h of heights)
             total += h;
 
+        this._logDbg(`pref-height rows=${nRows} total=${total} ` +
+            `overlay=${overlayNat} placed=${placed.length}`);
+
         return [overlayMin + total, overlayNat + total];
     }
 
+    /** Отладочный лог: не чаще раза в секунду. */
+    _logDbg(message) {
+        const now = GLib.get_monotonic_time();
+        if (this._lastLog && now - this._lastLog < 1000000)
+            return;
+        this._lastLog = now;
+        console.log(`qs-control-center/layout: ${message}`);
+    }
+
     vfunc_allocate(container, box) {
+        this._logDbg(`alloc ${box.get_width()}x${box.get_height()}`);
         const placed = this._place(container);
         const nRows = this._nRows(placed);
         const heights = this._rowHeights(placed, nRows);
