@@ -1,0 +1,31 @@
+--- a/src/core/window.c
++++ b/src/core/window.c
+@@ -7534,6 +7534,28 @@
+ 
+   clutter_event_get_coords (event, &x, &y);
+ 
++  /* [gnome-tools] Голая средняя кнопка над окном kitty начинает
++   * перемещение окна. На Wayland нажатие уходит клиенту напрямую
++   * (meta_wayland_seat_handle_event в конце этой функции), поэтому
++   * расширение Shell его уже не увидит — перехватываем здесь, до
++   * передачи события Wayland-клиенту. Отпускание средней кнопки
++   * завершает grab: в meta-window-drag.c операция MOVING заканчивается
++   * по button == mouse_button_resize (по умолчанию это 2, средняя).
++   */
++  if (unmodified && (int) button == 2 &&
++      window->has_move_func &&
++      meta_window_allows_move (window) &&
++      g_strcmp0 (window->res_class, "kitty") == 0)
++    {
++      if (meta_window_begin_grab_op (window,
++                                     META_GRAB_OP_MOVING,
++                                     clutter_event_get_device (event),
++                                     clutter_event_get_event_sequence (event),
++                                     time_ms,
++                                     NULL))
++        return CLUTTER_EVENT_STOP;
++    }
++
+   if (unmodified)
+     {
+       if (meta_prefs_get_raise_on_click ())

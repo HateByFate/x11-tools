@@ -153,6 +153,25 @@ hold-nautilus:
 unhold-nautilus:
 	sudo apt-mark unhold nautilus nautilus-data libnautilus-extension4
 
+# Локальная сборка mutter с правкой «голая средняя кнопка над kitty двигает
+# окно» — это midmove для Wayland (см. mutter-custom/README.md). Долго:
+# ~15 минут. Один раз нужен `sudo apt-get build-dep mutter`.
+mutter-custom:
+	./mutter-custom/rebuild.sh
+
+install-mutter-custom:
+	./mutter-custom/rebuild.sh install
+
+check-mutter:
+	@./mutter-custom/check.sh
+
+hold-mutter:
+	sudo apt-mark hold libmutter-16-0 mutter-common mutter-common-bin gir1.2-mutter-16
+	@apt-mark showhold | grep -E '^(libmutter-16-0|mutter-common|gir1.2-mutter)' || true
+
+unhold-mutter:
+	sudo apt-mark unhold libmutter-16-0 mutter-common mutter-common-bin gir1.2-mutter-16
+
 # Настройки GNOME с пунктом «Прослушивать микрофон» в панели «Звук»
 # (см. gnome-control-center-custom/README.md). Логика loopback — micmon.
 # Требует один раз: sudo apt-get build-dep gnome-control-center (~50 пакетов).
@@ -302,6 +321,8 @@ clean:
         places-hide install-places-hide \
         nautilus-custom install-nautilus-custom check-nautilus \
         hold-nautilus unhold-nautilus \
+        mutter-custom install-mutter-custom check-mutter \
+        hold-mutter unhold-mutter \
         control-center install-control-center check-control-center \
         hold-control-center unhold-control-center \
         theme theme-dry theme-check
