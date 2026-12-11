@@ -217,6 +217,16 @@ int main(int argc, char *argv[])
 
     signal(SIGCHLD, SIG_IGN); /* дети не нужны, зомби не плодим */
 
+    /* На Wayland клавиши доставляет compositor: Shell видит Print раньше
+     * клиента, и меню хоткей не блокирует. Обход через evdev там не нужен
+     * и только дал бы второй снимок. */
+    const char *sess = getenv("XDG_SESSION_TYPE");
+    if (sess && strcmp(sess, "wayland") == 0) {
+        fprintf(stderr,
+                "evshot: сессия Wayland — хоткей обрабатывает Shell, выходим\n");
+        return 0;
+    }
+
     rescan();
 
     /* Диагностика: показать устройства и выйти. */
