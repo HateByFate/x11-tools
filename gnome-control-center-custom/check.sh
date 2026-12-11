@@ -93,6 +93,12 @@ else
     bad "индекса поиска нет — ищутся только категории"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'auto-suspend groups hidden'; then
+    ok "«Питание»: на десктопе нет автосна (X-3)"
+else
+    bad "auto-suspend groups hidden не найдена — автосон показывается на десктопе"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Профиль питания'; then
     ok "перевод строк индекса поиска («Профиль питания» и др.)"

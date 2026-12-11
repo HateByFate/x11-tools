@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our16
+OUR=+our17
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -134,6 +134,14 @@ fi
 
 if ! grep -q '^msgid "Power Profile"$' po/ru.po; then
     patch -p1 --forward < "$HERE/13-po-ru-search-index.patch"
+fi
+
+# Питание как на десктопе (X-3): батарейные строки стоковый код и так прячет,
+# поэтому убираем единственный ноутбучный пункт — «Автоматический режим
+# ожидания». На машине без батарей группы автосна и подсказка не показываются.
+# Маркер — трасса в cc_power_panel_constructed.
+if ! grep -q 'auto-suspend groups hidden' panels/power/cc-power-panel.c; then
+    patch -p1 --forward < "$HERE/14-power-desktop.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

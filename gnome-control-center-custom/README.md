@@ -129,6 +129,18 @@ backtrace).
 новое поле `parent_panel_id` у `RowData`. `13-po-ru-search-index.patch` —
 перевод новых строк и ключевых слов.
 
+Тринадцатый патч — `14-power-desktop.patch` (X-3, «Питание как на десктопе»):
+
+| Файл | Что делает |
+| --- | --- |
+| `panels/power/cc-power-panel.c` | когда батарей нет (`has_batteries == FALSE`), группы «Автоматический режим ожидания» (`suspend_on_ac_group`, `suspend_on_battery_group`) и подсказка `suspend_notice_group` не показываются; `update_suspend_notice_visibility()` в этом режиме тоже всегда их прячет |
+
+Батарейные строки (`Battery Level`, `Battery Charging`, «Показывать заряд в
+процентах», «Автоматическая экономия при низком заряде») стоковый код скрывает
+сам — `up_client_changed()` и `setup_general_section()` проверяют
+`has_batteries`. Поэтому патч убирает только оставшийся ноутбучный пункт:
+автосон при бездействии. На машинах с батареей поведение не меняется.
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в

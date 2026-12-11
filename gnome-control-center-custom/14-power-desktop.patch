@@ -1,0 +1,43 @@
+--- a/panels/power/cc-power-panel.c
++++ b/panels/power/cc-power-panel.c
+@@ -520,9 +520,15 @@
+ update_suspend_notice_visibility (CcPowerPanel *self)
+ {
+   gboolean suspend = adw_switch_row_get_active (self->suspend_on_ac_switch_row);
+-  if (self->has_batteries) {
+-    suspend = suspend && adw_switch_row_get_active (self->suspend_on_battery_switch_row);
+-  }
++
++  /* X-3: на десктопе без батареи подсказка об автоматическом сне не нужна */
++  if (!self->has_batteries)
++    {
++      gtk_widget_set_visible (GTK_WIDGET (self->suspend_notice_group), FALSE);
++      return;
++    }
++
++  suspend = suspend && adw_switch_row_get_active (self->suspend_on_battery_switch_row);
+ 
+   gtk_widget_set_visible (GTK_WIDGET (self->suspend_notice_group), !suspend);
+ }
+@@ -786,9 +792,18 @@
+       g_settings_set_int (self->gsd_settings, "sleep-inactive-battery-timeout", 1800);
+     }
+ 
+-  /* Automatic suspend rows */
+-  if (can_suspend_or_hibernate (self, "CanSuspend") && 
+-      g_strcmp0 (self->chassis_type, "vm") != 0)
++  /* Automatic suspend rows. X-3: на десктопе без батареи автоматический сон —
++     ноутбучный пункт, групп и подсказки о повышенном потреблении не показываем.
++     На машинах с батареей всё остаётся стоковым. */
++  if (!self->has_batteries)
++    {
++      g_debug ("Power panel: no batteries, auto-suspend groups hidden");
++      gtk_widget_set_visible (GTK_WIDGET (self->suspend_on_ac_group), FALSE);
++      gtk_widget_set_visible (GTK_WIDGET (self->suspend_on_battery_group), FALSE);
++      gtk_widget_set_visible (GTK_WIDGET (self->suspend_notice_group), FALSE);
++    }
++  else if (can_suspend_or_hibernate (self, "CanSuspend") &&
++           g_strcmp0 (self->chassis_type, "vm") != 0)
+     {
+       gtk_widget_set_visible (GTK_WIDGET (self->suspend_on_ac_group), TRUE);
+ 

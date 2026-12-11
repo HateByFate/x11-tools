@@ -570,7 +570,7 @@ projects edit gnome-tools        # карточка проекта в ~/debian-a
 | X-2 | одна тема: kitty, GTK, Shell, Qt, Telegram | ✅ токены + генераторы `theme/`; база `#101010`, телеграм отдельно | низкий |
 | X-5 | стеклянная тема: полупрозрачные поверхности (alpha + blur) | alpha из токенов; blur — только Blur my Shell (mutter без blur); детали — в карточке проекта | средний |
 | X-4 | вид быстрых настроек | сначала `just-perfection` + CSS shell-темы, затем QST (Shell 48/49) | низкий |
-| X-3 | питание как на десктопе | `powerprofilesctl set balanced`, `power-saver-profile-on-low-battery false`; battery-строки прятать патчем `cc-power-panel` | низкий–средний |
+| X-3 | питание как на десктопе | ✅ сделано 2026-12-11: батарейные строки стоковый код скрывает сам (`has_batteries`), убран автосон — `14-power-desktop.patch`, `+our17`; профиль PPD `balanced`, `power-saver-profile-on-low-battery false` | низкий–средний |
 | X-1 | прослушивание микрофона в Настройках | ✅ `micmon` (loopback) + строка «Прослушивать микрофон» в `cc-sound-panel`; пакет `+our1`, hold | высокий |
 | X-6 | «Настройки» GNOME в оформлении окна настроек Nautilus | ✅ сделано: патчи 03–05, пакет `+our6`; подробно — раздел «X-6» ниже | средний |
 | X-7 | полный UX/UI-редизайн «Настроек»: главная, дизайн-система, диалоги | этапы 0–4; подробно — раздел «X-7» ниже | средний |
@@ -659,7 +659,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our16`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our17`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -924,7 +924,7 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
   `04-po-ru-sections`, `05-search-pill`, `06-header-help`, `07-overview`,
   `07-po-ru-overview`, `08-display`, `09-display-preview`, `10-display-scale`,
   `11-night-light-dialog`, `12-overview-lifecycle`, `13-search-index`,
-  `13-po-ru-search-index`.
+  `13-po-ru-search-index`, `14-power-desktop`.
 - Окно: `AdwApplicationWindow` 980×640 → `AdwToolbarView` → одна `AdwHeaderBar`
   (пилюля «Настройки», лупа, «⋯» `open-menu-symbolic`, кнопки окна) →
   `AdwNavigationSplitView`; сайдбар — карточка с 5 секциями, 51 панель со своими
@@ -1274,7 +1274,7 @@ stderr нет, Nautilus не задет; снимок —
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 19/19; этапы добавляют маркеры).
+- `make check-control-center` (сейчас 20/20; этапы добавляют маркеры).
 - Снимки окон — только через XWayland: раздел «Проверка вида на Wayland» выше
   (`GDK_BACKEND=x11 GSK_RENDERER=cairo` + `tools/shot.sh`).
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
@@ -1306,8 +1306,52 @@ stderr нет, Nautilus не задет; снимок —
 - Этап 4: `+our16`, `13-search-index.patch` + `13-po-ru-search-index.patch` —
   поиск по конкретным строкам настроек (26 записей, заголовок «Настройки»,
   переход в панель); 19/19, снимки `search-*` и `after-click-power`.
-- X-7 закрыт: этапы 0–4 сделаны. Следующее по «Настройкам» — X-3 (убрать
-  ноутбучные пункты «Питания»), задача 23.
+- X-7 закрыт: этапы 0–4 сделаны. X-3 («Питание» как на десктопе) — сделано
+  2026-12-11, `+our17`: батарейные строки стоковый код скрывает сам,
+  `14-power-desktop.patch` убирает автосон; профиль PPD `balanced`,
+  `power-saver-profile-on-low-battery false`.
+
+## X-3 — «Питание» как на десктопе (сделано 2026-12-11, пакет `+our17`)
+
+**Запрос:** убрать из Настроек ноутбучные пункты — машина настольная
+(`Chassis: desktop`, батареи нет).
+
+**Что выяснилось при чтении кода 48.4 (важно):** батарейные строки
+(`Battery Level`, `Battery Charging`, «Показывать заряд в процентах»,
+«Автоматическая экономия при низком заряде») **стоковый код уже прячет**:
+`up_client_changed()` и `setup_general_section()` смотрят на `has_batteries`
+(`devices_have_batteries()` по списку UPower), а `switch_to_single_page_layout()`
+сводит панель в одну страницу. На этой машине `upower -e` отдаёт только
+`DisplayDevice` — устройств-батарей нет вообще, поэтому патчить было нечего,
+план X-3 в этой части оказался устаревшим.
+
+**Что оставалось ноутбучным:** группа «Автоматический режим ожидания» —
+это `suspend_on_ac_group`, который на десктопе специально показывается под
+заголовком battery-группы (`set_ac_battery_ui_mode()`).
+
+**Сделано:**
+
+1. `gnome-control-center-custom/14-power-desktop.patch` (только
+   `panels/power/cc-power-panel.c`): при `!self->has_batteries` группы
+   `suspend_on_ac_group`, `suspend_on_battery_group` и `suspend_notice_group`
+   не показываются, ветка биндингов `sleep-inactive-*` пропускается;
+   `update_suspend_notice_visibility()` в этом режиме всегда прячет подсказку
+   (иначе `notify::active` от привязки gsettings показал бы баннер без
+   переключателя). Маркер для `check.sh` — `auto-suspend groups hidden`
+   (`g_debug`). На машинах с батареей поведение стоковое.
+2. `powerprofilesctl set balanced` (был `performance`) и
+   `gsettings set org.gnome.settings-daemon.plugins.power
+   power-saver-profile-on-low-battery false` — ключ без батареи мёртв,
+   но `true` в нём бессмыслен. `idle-dim` уже был `false`.
+3. `rebuild.sh` → `OUR=+our17`, `check.sh` — новая проверка (20 проверок, 20/20).
+
+**Проверено** под Xvfb (`Xvfb :99` + `GDK_BACKEND=x11 GSK_RENDERER=cairo
+gnome-control-center power`): в «Питании» остались «Режим питания»
+(сбалансированный выбран), «Действие кнопки питания», «Автоматическое
+выключение экрана» + задержка; автосна нет, CSS-ошибок и CRITICAL в stderr нет,
+янтарь на месте. Снимки: `screenshots/2026-12-11-x3-power-before.png` /
+`...-after.png`.
+
 
 ## Где что искать
 
