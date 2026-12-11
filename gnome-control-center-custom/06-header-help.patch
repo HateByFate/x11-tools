@@ -1,0 +1,28 @@
+--- a/shell/cc-window.ui
++++ b/shell/cc-window.ui
+@@ -35,10 +35,10 @@
+             </child>
+             <child type="end">
+               <object class="GtkMenuButton">
+-                <property name="icon-name">open-menu-symbolic</property>
++                <property name="icon-name">help-browser-symbolic</property>
+                 <property name="menu-model">primary_menu</property>
+                 <property name="primary">True</property>
+-                <property name="tooltip-text" translatable="yes">Main Menu</property>
++                <property name="tooltip-text" translatable="yes">Help</property>
+               </object>
+             </child>
+             <child type="end">
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -10311,6 +10311,10 @@
+ msgid "Main Menu"
+ msgstr "Главное меню"
+ 
++#: shell/cc-window.ui:38
++msgid "Help"
++msgstr "Справка"
++
+ #: shell/cc-window.ui:45
+ msgid "Search settings"
+ msgstr "Поиск настроек"

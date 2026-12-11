@@ -493,7 +493,7 @@ projects edit x11-tools          # карточка проекта в ~/debian-a
 | X-4 | вид быстрых настроек | сначала `just-perfection` + CSS shell-темы, затем QST (Shell 48/49) | низкий |
 | X-3 | питание как на десктопе | `powerprofilesctl set balanced`, `power-saver-profile-on-low-battery false`; battery-строки прятать патчем `cc-power-panel` | низкий–средний |
 | X-1 | прослушивание микрофона в Настройках | ✅ `micmon` (loopback) + строка «Прослушивать микрофон» в `cc-sound-panel`; пакет `+our1`, hold | высокий |
-| X-6 | «Настройки» GNOME в оформлении окна настроек Nautilus | ✅ сделано: патчи 03–05, пакет `+our4`; подробно — раздел «X-6» ниже | средний |
+| X-6 | «Настройки» GNOME в оформлении окна настроек Nautilus | ✅ сделано: патчи 03–05, пакет `+our5`; подробно — раздел «X-6» ниже | средний |
 | X-7 | полный UX/UI-редизайн «Настроек»: главная, дизайн-система, диалоги | этапы 0–4; подробно — раздел «X-7» ниже | средний |
 
 **X-2 (тема) — сделано 2026-12-10.** Каталог `theme/`: `tokens.toml` (единственный
@@ -580,7 +580,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our4`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our5`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -812,9 +812,9 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
 
 ### Что есть сейчас (факты)
 
-- Установлен `gnome-control-center 1:48.4-1~deb13u1+our4`, оба пакета на hold.
+- Установлен `gnome-control-center 1:48.4-1~deb13u1+our5`, оба пакета на hold.
   Патчи: `01-mic-monitor`, `02-po-ru`, `03-single-topbar`, `04-panel-sections`,
-  `04-po-ru-sections`, `05-search-pill`.
+  `04-po-ru-sections`, `05-search-pill`, `06-header-help`.
 - Окно: `AdwApplicationWindow` 980×640 → `AdwToolbarView` → одна `AdwHeaderBar`
   (пилюля «Настройки», лупа, «⋯» `open-menu-symbolic`, кнопки окна) →
   `AdwNavigationSplitView`; сайдбар — карточка с 5 секциями, 51 панель со своими
@@ -912,19 +912,29 @@ selected 13 % + линия 3 px, disabled 40 %, ошибка — красная 
 | Этап | Что | Патч/файлы | Риск |
 | --- | --- | --- | --- |
 | 0 | документация, карточка, задачи | `AGENTS.md`, внешняя карточка, Taskwarrior | нет |
-| 1 | токены, компонентный CSS, «?» вместо «⋯» | `theme/tokens.toml`, `theme/gen.py`, `06-header-help.patch` | низкий |
+| 1 | токены, компонентный CSS, «?» вместо «⋯» | `theme/tokens.toml`, `theme/settings.{css,py}`, `Makefile`, `06-header-help.patch` — ✅ `+our5` | низкий |
 | 2 | главная «Обзор» по умолчанию | `07-overview.patch`: `shell/cc-overview.{c,h,ui}`, `shell/meson.build`, `shell/cc-window.{c,ui}`, `po/ru.po` | средний |
 | 3 | «Дисплей» и диалог | `08-display.patch`, CSS диалогов | средний |
 | 4 | поиск по строкам настроек | `09-search-index.patch` | низкий |
 
-**Этап 1.** В `theme/tokens.toml` добавляется секция `[settings]` (цвета,
-радиусы, отступы, типографика, движение); `gen.py` пишет управляемый блок
-`@theme:settings-begin … @theme:settings-end` в `~/.config/gtk-4.0/gtk.css`
-рядом с секцией 6. Руками этот блок не правят. `06-header-help.patch` меняет
-у `GtkMenuButton` `open-menu-symbolic` → `help-about-symbolic` и tooltip на
-«Справка»; меню (горячие клавиши / справка / о программе) сохраняется.
-Проверка: `make check-control-center` (добавить маркер `help-about-symbolic`),
-скриншот, отсутствие CSS-ошибок.
+**Этап 1 — сделано 2026-12-11, пакет `+our5`.** В `theme/tokens.toml`
+добавлена секция `[settings]`: цвета ссылаются на `[base]`, чтобы окно не
+выпадало из темы; отдельно заданы типографика (SF Pro Text/Display), радиусы,
+отступы и круг иконки. Новый `theme/settings.py` подставляет значения в
+`theme/settings.css` и дописывает управляемый блок
+`@theme:settings-begin … @theme:settings-end` **в конец** `gtk.css`; `gen.py`
+его не трогает, `make theme` вызывает оба генератора. В блоке — типографика
+окна (пилюля, заголовок панели, заголовки групп, названия и пояснения строк),
+кромка карточек, hover/focus, поиск-пилюля и переиспользуемые классы `cc-*`
+(карточка, плитка, заголовок страницы, пилюля, значение) для «Обзора».
+Руками блок не правят: меняются `[settings]` и `theme/settings.css`.
+
+`06-header-help.patch` меняет у `GtkMenuButton` `open-menu-symbolic` →
+`help-browser-symbolic` (кружок с вопросом; `help-about-symbolic` — это «i»)
+и tooltip на «Справка»; меню (горячие клавиши / справка / о программе)
+сохраняется. Проверено: `make check-control-center` — 11/11, CSS-ошибок в
+stderr нет, Nautilus не задет; снимок —
+`gnome-control-center-custom/screenshots/2026-12-11-stage1.png`.
 
 **Этап 2.** `CcOverview` — не панель и не трогает `cc-panel-loader`: отдельный
 виджет, который ставится контентом `AdwNavigationSplitView` до выбора панели.
@@ -961,7 +971,7 @@ center <panel>` и для возврата. В сайдбар добавляет
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 10/10; этапы добавляют маркеры).
+- `make check-control-center` (сейчас 11/11; этапы добавляют маркеры).
 - Скриншоты только окна: `xwininfo -root -tree | grep -E '"Настройки"|gnome-control-center'`,
   затем `import -window <id>`.
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
@@ -973,10 +983,14 @@ center <panel>` и для возврата. В сайдбар добавляет
 
 ### Состояние на 2026-12-11
 
-- Написаны этот раздел, внешняя карточка и задачи; код и пакет **не менялись**,
-  на hold остаётся `+our4`.
-- Следующий шаг — этап 1: токены + CSS + «?». Сборка `make control-center`
-  (без sudo), установка — после подтверждения.
+- Этап 0: раздел, внешняя карточка и задачи написаны (коммит `ce024e0`).
+- Этап 1: пакет `+our5` собран и установлен, hold возвращён; `make
+  check-control-center` — 11/11. `[settings]` + `theme/settings.{css,py}` +
+  `06-header-help.patch`; «⋯» заменён на «?», типографика и карточки окна
+  приведены к токенам. CSS-ошибок нет, Nautilus не задет.
+- Следующий шаг — этап 2: `CcOverview`, главная «Обзор» по умолчанию,
+  строка «Обзор» в сайдбаре. Сборка после правки C/UI, установка — после
+  подтверждения.
 
 ## Где что искать
 

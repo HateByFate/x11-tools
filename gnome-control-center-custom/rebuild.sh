@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our4
+OUR=+our5
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -71,6 +71,12 @@ fi
 # Маркер — класс cc-search-bar.
 if ! grep -q 'cc-search-bar' shell/cc-window.ui; then
     patch -p1 --forward < "$HERE/05-search-pill.patch"
+fi
+
+# «?» вместо «⋯» в шапке (X-7 этап 1): меню остаётся, меняется иконка
+# и подсказка. help-browser-symbolic — кружок с вопросом (help-about — «i»).
+if ! grep -q 'help-browser-symbolic' shell/cc-window.ui; then
+    patch -p1 --forward < "$HERE/06-header-help.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

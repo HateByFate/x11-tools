@@ -45,6 +45,12 @@ else
     bad "cc-search-bar не найдена — поиск отдельной полосой"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'help-browser-symbolic'; then
+    ok "«?» вместо «⋯» в шапке (X-7 этап 1)"
+else
+    bad "help-browser-symbolic не найдена — в шапке «⋯»"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
         | grep -q 'Связь'; then
     ok "перевод заголовков секций («Связь» и др.)"

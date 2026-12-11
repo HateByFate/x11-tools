@@ -39,10 +39,20 @@
 | --- | --- |
 | `shell/cc-window.ui` | `GtkSearchBar` переехал в `AdwHeaderBar` (правая группа): лупа, пилюля с полем (240 px), меню, кнопки окна. Бар обёрнут в `GtkRevealer` — иначе скрытый `GtkSearchBar` резервирует 256 px и лупа уезжает в середину |
 
-CSS пилюли — секция 6 `gtk.css` (`.cc-search-bar`), высота шапок панелей там же.
-Карточка сайдбара в gcc красится не на `GtkListBox` (у списка внутри
-`GtkViewport` фон в этом окне не рисуется), а на `viewport` — правило в секции 6
-`gtk.css`.
+Пятый патч — `06-header-help.patch` (X-7, шапка):
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-window.ui` | «⋯» (`open-menu-symbolic`) → «?» (`help-browser-symbolic`), tooltip «Help» |
+| `po/ru.po` | «Справка» |
+
+Меню (горячие клавиши / справка / о программе) остаётся за кнопкой «?».
+
+CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
+`gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
+`cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
+gcc красится не на `GtkListBox` (у списка внутри `GtkViewport` фон в этом окне
+не рисуется), а на `viewport`.
 
 Патч применим к **48.4** (Debian 13 trixie, `1:48.4-1~deb13u1`). В 48.4 панель
 звука одна: `cc-input-panel`, о котором говорит план X-1, появился только в
@@ -79,7 +89,7 @@ make -C ~/x11-tools check-control-center        # 10 проверок, код 1 
 
 `rebuild.sh` ищет исходник в `$WORK` (`~/.cache/gnome-control-center-custom`),
 сам делает `apt-get source`, если его нет, переписывает версию в
-`debian/changelog` на `+our4`, применяет патчи (идемпотентно), падает при
+`debian/changelog` на `+ourN`, применяет патчи (идемпотентно), падает при
 `*.rej`, собирает `dpkg-buildpackage -b -uc -us`, пишет `BUILT` (версия и дата).
 `WORKDIR=…` задаёт другой каталог.
 
@@ -108,7 +118,7 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our4
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our5
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
