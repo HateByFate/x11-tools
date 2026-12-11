@@ -624,7 +624,7 @@ X-1 и X-3 — один пакет `gnome-control-center`: одна сборка
 | фокус строки | `inset 0 0 0 2px #ffc799` |
 | контент | `preferencespage` и `preferencespage > scrolledwindow > viewport` прозрачные |
 
-### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our6`, hold)
+### Факты про gnome-control-center (наш пакет `1:48.4-1~deb13u1+our7`, hold)
 
 - исходник: `~/.cache/gnome-control-center-custom/gnome-control-center-48.4`
   (патчи — `gnome-control-center-custom/*.patch`, там же `rebuild.sh`,
@@ -696,21 +696,49 @@ preferencesgroup row.activatable:focus:not(:selected) { box-shadow: inset 0 0 0 
 скриншот окна (одна полоса, ширина 820), `make check-control-center`,
 subpage-навигация (например, «Система» → подстраница, кнопка «назад»).
 
-### Как проверять (для следующей сессии)
+### Проверка вида на Wayland (иначе окно не снять)
+
+Сессия — Wayland, и старый рецепт (`xwininfo` + `import -window`) работает
+только для X11-клиентов. Что проверено 2026-12-11:
+
+- `org.gnome.Shell.Screenshot.Screenshot`/`ScreenshotWindow` из терминала —
+  `AccessDenied: … is not allowed` (вызов разрешён только своим клиентам Shell);
+- `org.gnome.Shell.Eval` — `(false, '')`, на Wayland выключен;
+- портал `org.freedesktop.portal.Screenshot` с `interactive=false` работает без
+  диалога, но отдаёт **весь экран** (`~/Pictures/Screenshot.png`);
+- поэтому проверяемое приложение поднимается через XWayland и снимается как
+  раньше. Без `GSK_RENDERER=cairo` окно под XWayland на NVIDIA пропадает
+  (`libEGL warning: egl: failed to create dri2 screen`).
 
 ```sh
 # эталон для сравнения: наше окно настроек Nautilus
-nautilus -q; nautilus &          # шестерёнка в шапке окна файлов
-# цель: Настройки GNOME
-gnome-control-center sound
-# снимок только окна (не весь экран)
-xwininfo -root -tree | grep -E '"Настройки"|gnome-control-center'
-import -window <id> /tmp/opencode/gcc.png
+GDK_BACKEND=x11 GSK_RENDERER=cairo nautilus &
+# цель: Настройки GNOME (один экземпляр: gcc — GApplication, второй запуск
+# просто активирует первый, поэтому старый процесс надо погасить)
+pgrep -f '^/usr/bin/gnome-control-center' | xargs -r kill
+GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
+./tools/shot.sh Настройки /tmp/opencode/gcc.png          # ждёт окно, снимает import'ом
+./tools/shot.sh Настройки out.png                        # повторно — тот же id
+# свёрнутое окно (xdotool/wmctrl нет): XResizeWindow через libX11
+id=$(xwininfo -root -tree | grep -i '"Настройки"' | awk '{print $1}' | head -1)
+python3 - "$id" <<'PY'
+import ctypes, sys
+x = ctypes.CDLL("libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+d = x.XOpenDisplay(None)
+x.XResizeWindow(d, int(sys.argv[1], 0), 520, 640)
+x.XFlush(d)
+PY
 # в снимке не должно быть синих ассетов Fluent
 convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -cE '3281EA|1A73E8'   # 0
 # и должен быть янтарь
 convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'           # >0
 ```
+
+Имя окна — «Настройки» (`xwininfo -root -tree | grep -i настройки`), id меняется
+после каждого запуска. Тексты виджетов, если снимок не убеждает, читаются из
+живого процесса (gdb + `gtk_label_get_label` по дереву `gtk_window_get_toplevels`),
+это работало и без X11.
 
 ### Открытые решения (закрыты 2026-12-11)
 
@@ -856,10 +884,10 @@ convert /tmp/opencode/gcc.png -format "%c" histogram:info:- | grep -c 'FFC799'  
 
 ### Что есть сейчас (факты)
 
-- Установлен `gnome-control-center 1:48.4-1~deb13u1+our6`, оба пакета на hold.
+- Установлен `gnome-control-center 1:48.4-1~deb13u1+our7`, оба пакета на hold.
   Патчи: `01-mic-monitor`, `02-po-ru`, `03-single-topbar`, `04-panel-sections`,
   `04-po-ru-sections`, `05-search-pill`, `06-header-help`, `07-overview`,
-  `07-po-ru-overview`.
+  `07-po-ru-overview`, `08-display`.
 - Окно: `AdwApplicationWindow` 980×640 → `AdwToolbarView` → одна `AdwHeaderBar`
   (пилюля «Настройки», лупа, «⋯» `open-menu-symbolic`, кнопки окна) →
   `AdwNavigationSplitView`; сайдбар — карточка с 5 секциями, 51 панель со своими
@@ -959,7 +987,7 @@ selected 13 % + линия 3 px, disabled 40 %, ошибка — красная 
 | 0 | документация, карточка, задачи | `AGENTS.md`, внешняя карточка, Taskwarrior | нет |
 | 1 | токены, компонентный CSS, «?» вместо «⋯» | `theme/tokens.toml`, `theme/settings.{css,py}`, `Makefile`, `06-header-help.patch` — ✅ `+our5` | низкий |
 | 2 | главная «Обзор» по умолчанию | `07-overview.patch` + `07-po-ru-overview.patch`: `shell/cc-overview.{c,h,ui}`, `shell/meson.build`, `shell/cc-window.{c,ui}`, `po/ru.po` — ✅ `+our6` | средний |
-| 3 | «Дисплей» и диалог | `08-display.patch`, CSS диалогов | средний |
+| 3 | «Дисплей»: шапка страницы, статус, группы — ✅ `+our7`; перекомпоновка и диалог ночного света — шаг B | `08-display.patch` + CSS диалогов | средний |
 | 4 | поиск по строкам настроек | `09-search-index.patch` | низкий |
 
 **Этап 1 — сделано 2026-12-11, пакет `+our5`.** В `theme/tokens.toml`
@@ -1013,11 +1041,35 @@ stderr нет, Nautilus не задет; снимок —
 `AdwToolbarView exceeds` нет; снимки — `screenshots/2026-12-11-stage2-overview.png`
 и `...-stage2-collapsed.png`.
 
-**Этап 3.** «Дисплей»: перекомпоновка `panels/display/cc-display-panel.ui`
-(превью, ключевые списки, масштаб, ночной свет), заголовок и подзаголовок
-страницы; диалог ночного света приводится к токенам. Если перекомпоновка
-окажется рискованной — сначала только заголовок/статус/группы, без переноса
-виджетов.
+**Этап 3, шаг A — сделано 2026-12-11, пакет `+our7`.** Из двух вариантов
+плана («полная перекомпоновка» / «сначала заголовок, статус и группы») выбран
+второй: он даёт каркас дизайн-системы и ничего не ломает в виджетах, которые
+создаёт C (`CcDisplaySettings`, arrangement).
+
+- Патч `08-display.patch` (364 строки) — только «Дисплей», `po/ru.po` и его C:
+  - `cc-display-panel.ui`: контент страницы стал
+    `GtkScrolledWindow` → `AdwClamp` (760, tightening 680) → `GtkBox`
+    (spacing 24, margin 28/28/24/32). Первый ребёнок — `display_page_header`:
+    крупный заголовок «Дисплеи» (`.cc-page-title`), пилюля `display_status_chip`
+    (`.cc-pill`), под ним подзаголовок `.cc-page-subtitle`. Ниже — прежние
+    группы, теперь просто дети `GtkBox` (карточки те же: CSS
+    `navigation-split-view preferencesgroup …` от страницы не зависит);
+  - `displays_titlebar`: `show-title=False` — иначе «Дисплеи» дублировался бы в
+    шапке; кнопка «назад» на узком окне остаётся;
+  - `cc-display-panel.c`: `update_page_status_chip()` — «2560 × 1080 · 74,99 Гц»
+    по режиму выбранного монитора (или первого активного), частота — через
+    существующий перевод `"%.2lf Hz"`; вызывается из `rebuild_ui()`, пилюля
+    скрыта, когда конфига нет или настройки дисплея запрещены;
+  - группа одиночного монитора получила заголовок «Monitor» → «Монитор».
+- Проверено: `make check-control-center` — **13/13** (новый маркер
+  `display_status_chip`); снимки `screenshots/2026-12-11-stage3-display.png`
+  (1120×720) и `...-stage3-narrow.png` (520×640): заголовок в контенте,
+  шапка без дубля, пилюля с реальным режимом монитора, синих `#3281ea` 0,
+  янтарь есть; CSS-ошибок нет, предупреждений `AdwToolbarView exceeds` нет.
+- **Не сделано (шаг B):** превью монитора 16:9, отдельная карточка «Масштаб» и
+  ночной свет как `AdwDialog` вместо подстраницы. Причина: превью и масштаб
+  строит C (`CcDisplaySettings`, `CcDisplayArrangement`), а `AdwDialog` меняет
+  навигацию — это отдельный шаг с собственной проверкой.
 
 **Этап 4.** Индекс конкретных настроек: таблица «строка → панель» (ночной свет,
 масштаб, частота обновления, профиль питания, громкость микрофона, …),
@@ -1037,9 +1089,9 @@ stderr нет, Nautilus не задет; снимок —
 
 ### Проверка и откат
 
-- `make check-control-center` (сейчас 12/12; этапы добавляют маркеры).
-- Скриншоты только окна: `xwininfo -root -tree | grep -E '"Настройки"|gnome-control-center'`,
-  затем `import -window <id>`.
+- `make check-control-center` (сейчас 13/13; этапы добавляют маркеры).
+- Снимки окон — только через XWayland: раздел «Проверка вида на Wayland» выше
+  (`GDK_BACKEND=x11 GSK_RENDERER=cairo` + `tools/shot.sh`).
 - Обход всех панелей, особенно «Система» → подстраница → «назад»; поиск;
   свёрнутое окно 520×640; отсутствие CSS-ошибок в stderr; Nautilus не задет
   (правила с префиксом `navigation-split-view`).
@@ -1054,8 +1106,11 @@ stderr нет, Nautilus не задет; снимок —
   `06-header-help.patch`; «⋯» → «?», типографика и карточки окна.
 - Этап 2: `+our6`, `CcOverview`, строка «Обзор», `07-overview` +
   `07-po-ru-overview`; 12/12, снимки `stage2-overview` и `stage2-collapsed`.
-- Следующий шаг — этап 3: перекомпоновка «Дисплея» и диалог ночного света.
-  Сборка после правки `.ui`, установка — после подтверждения.
+- Этап 3, шаг A: `+our7`, `08-display.patch` — заголовок/подзаголовок/пилюля
+  состояния в контенте «Дисплея», шапка без дубля, группа «Монитор»; 13/13,
+  снимки `stage3-display` и `stage3-narrow`.
+- Следующий шаг — этап 3, шаг B: превью монитора, карточка «Масштаб», ночной
+  свет как диалог. Сборка после правки `.ui`, установка — после подтверждения.
 
 ## Где что искать
 
@@ -1096,6 +1151,8 @@ stderr нет, Nautilus не задет; снимок —
   `ColumnProvider`); **на отображаемое имя влиять не может** — поэтому и патч.
 - Логи/диагностика: `nautilus -q` затем запуск из терминала `nautilus` (stderr виден);
   `journalctl --user -b | grep -i nautilus`.
+- Снимок окна на Wayland — `tools/shot.sh` (приложение под `GDK_BACKEND=x11
+  GSK_RENDERER=cairo`, снимается `import`'ом); рецепт — «Проверка вида на Wayland».
 - DConf-дамп настроек Nautilus для откатa: `dconf dump /org/gnome/nautilus/ > nautilus.dconf`.
 
 ## Правила работы в этом проекте

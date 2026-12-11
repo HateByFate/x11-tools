@@ -40,7 +40,7 @@ GTK/appindicator через `dlopen` (заголовки не нужны), nauti
 | [`nautilus-places-hide/`](nautilus-places-hide/) | Скрытие мест в сайдбаре Nautilus правым кликом: «Скрыть» и подменю «Показывать в сайдбаре» с галочками; ключ `hidden-places` в настройках. Сборка теперь объединённая — `make places-hide` ведёт в `nautilus-custom`. |
 | [`nautilus-toolbar-layout/`](nautilus-toolbar-layout/) | Шапка Nautilus: одна общая полоса на всё окно, стрелки в пилюле, путь по ширине содержимого (до 520 px), поиск-лупа разворачивается в поле справа (клик мимо поля, по пустому месту шапки или сайдбара закрывает поиск), меню-шестерёнка; сайдбар — плавающая карточка. Патчи на `nautilus-window.ui`, `nautilus-toolbar.ui`, `nautilus-view-controls.ui`, `nautilus-window-slot.*`, `nautilus-pathbar.c` и небольшие C-правки. Сборка объединённая — `make nautilus-custom`. |
 | [`nautilus-settings-window/`](nautilus-settings-window/) | Окно настроек вместо поповера «⋯»: постоянный сайдбар с разделами (Общие, Поведение, Производительность, Дата и время, Сайдбар, Сочетания клавиш, Действия, О программе) в оформлении нашего окна файлов. Компактное 820×600, без «прыжка» размера. Разделы сменяются плавно — `crossfade` 180 мс (патч 03). Шестерёнку в шапке делает `nautilus-toolbar-layout/07`. CSS — `make install-settings-css`. |
-| [`gnome-control-center-custom/`](gnome-control-center-custom/) | **Настройки GNOME с пунктом «Прослушивать микрофон»** в панели «Звук» → «Вход». Пересборка `gnome-control-center` с патчем на `cc-sound-panel.ui/.c`; переключатель вызывает `micmon`. `make control-center`, `make install-control-center`, `make check-control-center`. |
+| [`gnome-control-center-custom/`](gnome-control-center-custom/) | **Настройки GNOME**: пункт «Прослушивать микрофон» в панели «Звук» → «Вход» (переключатель вызывает `micmon`) и оформление окна в духе окна настроек Nautilus — одна шапка, секции сайдбара, поиск-пилюля, главная «Обзор», страница «Дисплей». `make control-center`, `make install-control-center`, `make check-control-center`. |
 
 ## Сборка
 
@@ -143,11 +143,14 @@ x11-tools/                    каталог и репозиторий оста�
 ├── micmon/                   прослушивание микрофона (loopback «вход → выход»)
 │   ├── micmon.c              утилита на libpulse: on/off/toggle/status
 │   └── README.md             как работает, маркер модуля, ограничения
-├── gnome-control-center-custom/  Настройки GNOME с пунктом прослушивания
+├── gnome-control-center-custom/  Настройки GNOME: прослушивание микрофона и вид
 │   ├── 01-mic-monitor.patch  строка в cc-sound-panel.ui/.c
 │   ├── 02-po-ru.patch        перевод строк
+│   ├── 03…08-*.patch         шапка, секции, поиск, «Обзор», «Дисплей» (X-6/X-7)
 │   ├── rebuild.sh            пересборка пакета и установка с hold
 │   └── check.sh              проверки после установки
+├── tools/
+│   └── shot.sh               снимок окна на Wayland-сессии (через XWayland) для проверки
 ├── nautilus-templates/       шаблоны «Создать документ» (ставятся в ~/Templates)
 │   ├── Пустой файл           шаблон: пустой файл без расширения
 │   ├── Текстовый файл.txt    шаблон: пустой .txt
