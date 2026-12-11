@@ -27,6 +27,37 @@ X11-only — см. «Статус в Wayland» ниже. Подробности 
 **Скриншоты:** Print → родной GNOME (область/экран/окно, файл в `~/Pictures/Снимки экрана`
 + буфер). Задержки и разметки у него нет.
 
+### Аудит Wayland-нативности (2026-12-11, задача «Wayland»)
+
+Проверено живьём на этой сессии (`XDG_SESSION_TYPE=wayland`, GNOME 48.7):
+
+| Что | Как проверено | Результат |
+| --- | --- | --- |
+| `nautilus-refresh` (пункт «Обновить») | расширение `~/.local/share/nautilus-python/extensions/nautilus_refresh.py` совпадает с репозиторием (`diff -q`), в нём `RELOAD_ACTION = "slot.reload"` | Wayland-путь рабочий, XTest-бинарник — только fallback |
+| Nautilus — наша сборка | `strings /usr/bin/nautilus \| grep -cE 'show-place-\|Show in Sidebar'` → 2; `hidden-places` → 7 URI | сборка на месте, ключ жив |
+| Nautilus в работе | окна не открыто, в журнале `grep -iE 'error\|critical'` по nautilus — пусто | ошибок нет |
+| Blur my Shell | `gnome-extensions info` → 78, ACTIVE; `journalctl --user -b \| grep -i blur` по error/warn — пусто; `[applications] static-blur=true`, whitelist `org.gnome.Nautilus`, `TelegramDesktop`, `kitty` | на Wayland работает, ошибок в журнале нет |
+| Тема Shell | `org.gnome.shell.extensions.user-theme name` → `kitty-glass-shell` | пережила переезд на Wayland |
+| `headbat` | процесс жив (autostart), от сессии не зависит (HID + appindicator) | работает |
+| `micmon` | `make check-control-center` → «micmon status: loopback выключен» | работает |
+| `flameshot` | по прежним проверкам идёт через портал (`flameshot gui` → диалог портала); в этом аудите не перепроверялся | работает без X11 |
+| Скриншот всего экрана без диалога | `gdbus call … org.freedesktop.portal.Screenshot.Screenshot "" "{'interactive': <false>, 'modal': <false>}"` — файл появляется в `~/Pictures/Screenshot-<N>.png` (имя с суффиксом, а не фиксированное `Screenshot.png`) | стенд для проверки вида на Wayland; окно конкретного приложения так не снять |
+| `evshot` | в коде `XDG_SESSION_TYPE=wayland` → выход; autostart остался, процесс не висит | на Wayland не нужен |
+| `midmove` | работает патчем mutter `+our2`; XTest-бинарник из автозапуска всё ещё стартует (PID есть) и на Wayland ничего не делает — это осознанный запас для X11-сессии | функция работает |
+| `gnome-control-center`, патчи Nautilus | снимки под Xvfb/XWayland — это только стенд проверки, приложение от типа сессии не зависит | работает |
+
+**Что осталось «мёртвым грузом» (не функции, а запасные пути):**
+
+1. Расширение Shell `midmove/wayland/midmove@hatebyfate` — установлено, выключено
+   (`INACTIVE`), на 48.7 не работает (см. выше); держится в репозитории как история
+   подхода. Удалять — только по решению пользователя.
+2. Автозапуск `midmove.desktop` и `evshot.desktop` на Wayland бесполезен: `evshot`
+   сам выходит, `midmove` висит без работы. Guard по `XDG_SESSION_TYPE` в сами
+   бинарники не добавляли: `midmove` — рабочий X11-путь, а правило проекта —
+   не трогать его без прямой просьбы.
+3. `nautilus-refresh` (XTest-бинарник) — запасной путь для Nautilus < 48.3.
+
+
 ### midmove на Wayland (патч mutter)
 
 Расширение Shell `midmove/wayland/midmove@hatebyfate` **не работает**, и это
