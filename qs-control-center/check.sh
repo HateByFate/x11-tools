@@ -11,6 +11,22 @@ fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
+# Ожидание строки в журнале. enable() в Shell асинхронный: после
+# `gnome-extensions enable` строки `enabled (v=…)`, `arrange …`, `power(…)`
+# появляются не мгновенно, и без ожидания `make check-qs` сразу после
+# включения ложно падал бы. Ждём до 5 с с шагом 0.2 с.
+wait_journal() {
+    _wait_i=0
+    while [ "$_wait_i" -lt 25 ]; do
+        if journalctl --user -b -o cat 2>/dev/null | grep -q "$1"; then
+            return 0
+        fi
+        _wait_i=$((_wait_i + 1))
+        sleep 0.2 2>/dev/null || sleep 1
+    done
+    return 1
+}
+
 echo "== $UUID =="
 
 for f in metadata.json extension.js app.js layout.js media.js stylesheet.css; do
@@ -54,6 +70,22 @@ else
     printf '  skip синтаксис JS: node не установлен\n'
 fi
 
+# Задача 19: у «Режима питания» двухстрочная подпись, ему нужна полная ширина,
+# и вид плитки должен пересчитываться на каждом arrange (иначе он навсегда
+# остаётся 'other' и плитка уезжает в конец сетки).
+if sed -n '/FULL_WIDTH = new Set/,/^]/p' "$DIR/app.js" 2>/dev/null \
+        | grep -q "'power'"; then
+    ok "power в FULL_WIDTH (плитка полной ширины)"
+else
+    bad "power нет в FULL_WIDTH — подпись «Режим питания» обрежется"
+fi
+
+if grep -q 'item\._ccKind = this\._classify(item)' "$DIR/app.js" 2>/dev/null; then
+    ok "вид плитки пересчитывается на каждом arrange"
+else
+    bad "вид плитки кэшируется (нет пересчёта _ccKind) — плитки уедут в other"
+fi
+
 if gsettings get org.gnome.shell enabled-extensions 2>/dev/null | grep -q "'$UUID'"; then
     ok "расширение включено (enabled-extensions)"
 else
@@ -82,23 +114,31 @@ fi
 
 # Загрузчик печатает "enabled (v=…)", app.js — "arrange N items". Старый
 # закэшированный модуль печатает только "enabled" без версии.
-if journalctl --user -b -o cat 2>/dev/null | grep -q 'qs-control-center: enabled (v='; then
+if wait_journal 'qs-control-center: enabled (v='; then
     ok "работает новый загрузчик (enabled (v=…))"
 else
-    bad "в журнале нет 'enabled (v=…)' — загружен старый код, нужен перезаход в сессию"
+    bad "через 5 с в журнале нет 'enabled (v=…)' — загружен старый код, нужен перезаход в сессию"
 fi
 
-if journalctl --user -b -o cat 2>/dev/null | grep -q 'qs-control-center: arrange'; then
+if wait_journal 'qs-control-center: arrange'; then
     ok "раскладка применилась (arrange)"
 else
-    bad "в журнале нет 'arrange' — сетка не перестроена"
+    bad "через 5 с в журнале нет 'arrange' — сетка не перестроена"
+fi
+
+# Признак живого распознавания: строка arrange содержит "power(power-profile…)".
+# "other(power-profile…)" — старый код с закэшированным видом.
+if wait_journal 'qs-control-center: arrange.*power(power-profile'; then
+    ok "power-плитка распознана как power (журнал arrange)"
+else
+    bad "через 5 с в журнале arrange нет power(...) — вид плитки не пересчитался"
 fi
 
 # Источник MPRIS создаётся при каждом включении; строка есть и без игрока.
-if journalctl --user -b -o cat 2>/dev/null | grep -q 'qs-control-center: media ready'; then
+if wait_journal 'qs-control-center: media ready'; then
     ok "медиа-источник создан (media ready)"
 else
-    bad "в журнале нет 'media ready' — MprisSource не создался или старый код"
+    bad "через 5 с в журнале нет 'media ready' — MprisSource не создался или старый код"
 fi
 
 err=$(journalctl --user -b -o cat 2>/dev/null \

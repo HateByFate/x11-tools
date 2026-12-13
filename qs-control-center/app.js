@@ -42,6 +42,9 @@ const ORDER = [
 // Сколько колонок занимает плитка: 2 — полная ширина, 1 — половина.
 const FULL_WIDTH = new Set([
     'media',
+    // «Режим питания» — двухстрочная подпись (профиль в подзаголовке),
+    // в половину ширины она обрезается («Режим пит…» / «Производитель…»).
+    'power',
     'volume-out',
     'volume-in',
     'brightness',
@@ -63,13 +66,17 @@ export class App {
         this._oldLayout = null;
         this._placeholder = null;
         this._childrenChangedId = 0;
+        this._childRemovedId = 0;
         this._idleId = 0;
+        this._disabling = false;
+        this._iconSignals = new Map();
         this._mediaSource = null;
         this._mediaTile = null;
         this._players = [];
     }
 
     enable() {
+        this._disabling = false;
         this._menu = Main.panel.statusArea.quickSettings?.menu ?? null;
         this._grid = this._menu?._grid ?? null;
 
@@ -92,27 +99,30 @@ export class App {
         this._enableMedia();
         this._arrange();
 
-        // Внешние индикаторы (appindicator, расширения) добавляют плитки
-        // позже — пересобираем раскладку после каждого добавления.
-        this._childrenChangedId = this._grid.connect('child-added', () => {
-            if (this._idleId)
-                return;
-            this._idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-                this._idleId = 0;
-                this._arrange();
-                return GLib.SOURCE_REMOVE;
-            });
-        });
+        // Внешние индикаторы (appindicator, расширения) добавляют и убирают
+        // плитки позже — пересобираем раскладку после каждого изменения
+        // (исчезнувшие дети заодно теряют подписки на значок).
+        this._childrenChangedId = this._grid.connect('child-added',
+            () => this._queueArrange());
+        this._childRemovedId = this._grid.connect('child-removed',
+            () => this._queueArrange());
 
         this._grid.add_style_class_name('cc-grid');
         console.log(`${LOG_PREFIX}: enabled (v=${stamp})`);
     }
 
     disable() {
+        // Выключение: _arrange() больше не нужен, а его вызовы из teardown
+        // медиа (уничтожение тайла) заново навесили бы подписки на значки.
+        this._disabling = true;
+
         if (this._idleId) {
             GLib.source_remove(this._idleId);
             this._idleId = 0;
         }
+
+        // Отписки от значков — до того, как медиа-тайл уничтожен.
+        this._disconnectIcons();
 
         // Тайл убираем из сетки, пока наша раскладка ещё стоит.
         this._disableMedia();
@@ -120,6 +130,11 @@ export class App {
         if (this._childrenChangedId) {
             this._grid?.disconnect(this._childrenChangedId);
             this._childrenChangedId = 0;
+        }
+
+        if (this._childRemovedId) {
+            this._grid?.disconnect(this._childRemovedId);
+            this._childRemovedId = 0;
         }
 
         if (this._grid && this._oldLayout) {
@@ -133,6 +148,7 @@ export class App {
         this._placeholder = null;
         this._grid = null;
         this._menu = null;
+        this._disabling = false;
         console.log(`${LOG_PREFIX}: disabled`);
     }
 
@@ -175,16 +191,76 @@ export class App {
             .filter(child => child !== this._placeholder);
     }
 
+    /** Перестроить раскладку на ближайшем idle, склеивая частые запросы. */
+    _queueArrange() {
+        if (this._disabling || this._idleId)
+            return;
+
+        this._idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._idleId = 0;
+            this._arrange();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /**
+     * Следим за появлением значка у плитки: в момент первого `_arrange()`
+     * (сразу после `enable()`) у переключателей `iconName` ещё пуст, и без
+     * повторного прохода плитка осталась бы в конце сетки как `other`.
+     */
+    _watchIcons(items) {
+        const present = new Set(items);
+
+        for (const [item, id] of this._iconSignals) {
+            if (present.has(item))
+                continue;
+            this._iconSignals.delete(item);
+            try {
+                item.disconnect(id);
+            } catch (e) {
+                // Плитку уже уничтожили (плеер ушёл, индикатор исчез).
+            }
+        }
+
+        for (const item of items) {
+            if (this._iconSignals.has(item))
+                continue;
+            if (!item.find_property?.('icon-name'))
+                continue;
+            this._iconSignals.set(item,
+                item.connect('notify::icon-name', () => {
+                    // Перекладываем сетку, только если от значка зависит вид
+                    // плитки (у слайдеров громкости значок меняется на каждый
+                    // шаг, но вид остаётся прежним).
+                    if (item._ccKind !== this._classify(item))
+                        this._queueArrange();
+                }));
+        }
+    }
+
+    _disconnectIcons() {
+        for (const [item, id] of this._iconSignals) {
+            try {
+                item.disconnect(id);
+            } catch (e) {
+                // Объект мог быть уничтожен вместе с плиткой.
+            }
+        }
+        this._iconSignals.clear();
+    }
+
     _arrange() {
-        if (!this._grid || !this._layout)
+        if (this._disabling || !this._grid || !this._layout)
             return;
 
         const items = this._items();
 
-        for (const item of items) {
-            if (!item._ccKind)
-                item._ccKind = this._classify(item);
-        }
+        // Вид считаем каждый раз: значок у переключателя появляется после
+        // первого прохода, и закэшированный `'other'` так и остался бы.
+        for (const item of items)
+            item._ccKind = this._classify(item);
+
+        this._watchIcons(items);
 
         const rank = kind => {
             const idx = ORDER.indexOf(kind);
