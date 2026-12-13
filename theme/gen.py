@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Единый источник цветов темы -> конфиги kitty, GTK, Qt и Firefox.
+"""Единый источник цветов темы -> конфиги kitty, GTK, Qt, Firefox и Telegram.
 
 Читает theme/tokens.toml и приводит к нему:
   ~/.config/kitty/theme.conf          (+ include в kitty.conf, opacity)
@@ -12,6 +12,8 @@
   ~/.config/qt5ct/colors/Vesper.conf  (+ color_scheme_path в qt5ct.conf)
   ~/.config/qt6ct/colors/Vesper.conf  (+ qt6ct.conf, если его нет)
   ~/.mozilla/firefox/<профиль>/chrome/vesper-palette.css (+ @import)
+  ~/.cache/vesper-tdesktop-palette/Vesper.tdesktop-palette
+                                       (палитра Telegram Desktop)
 
 GNOME Shell-тему (kitty-glass-shell) не правит: она уже в палитре #101010,
 генератор только проверяет, что панель и акцент не разъехались с токенами.
@@ -24,6 +26,8 @@ GNOME Shell-тему (kitty-glass-shell) не правит: она уже в п�
 
 import argparse
 import difflib
+import fnmatch
+import json
 import os
 import re
 import shutil
@@ -73,6 +77,220 @@ REGION_END = "/* @theme:end */"
 # Маркеры блока в shell-теме (правится в конце файла, перекрывает тему).
 SHELL_BEGIN = "/* @theme:shell-begin"
 SHELL_END = "/* @theme:shell-end */"
+
+# Палитра Telegram Desktop: ключи восстановлены из установленного клиента
+# (в исходниках шаблон не лежит текстом; strings + фильтр по семьям — X-2b).
+# Здесь только состав: 494 ключа основного набора + 83 дополнительных.
+# Цвета задают правила [telegram.rules] в tokens.toml.
+TDESKTOP_KEYS = """
+activeButtonBg activeButtonBgOver activeButtonBgRipple activeButtonFg
+activeButtonFgOver activeButtonSecondaryFg activeButtonSecondaryFgOver
+activeLineFg
+attentionButtonBgOver attentionButtonBgRipple attentionButtonFg
+attentionButtonFgOver
+botKbBg botKbDangerBg botKbDownBg botKbInlineDangerBg botKbInlinePrimaryBg
+botKbInlineSuccessBg botKbPrimaryBg botKbSuccessBg
+boxBg boxDividerBg boxDividerFg boxSearchBg boxTextFg boxTitleAdditionalFg
+boxTitleCloseFg boxTitleCloseFgOver boxTitleFg
+callAnswerBg callAnswerRipple callArrowFg callArrowMissedFg callBarBg callBarFg
+callBarMuteRipple callBg callHangupBg callHangupRipple callIconActiveRipple
+callIconBg callIconBgActive callIconFg callIconFgActive callMuteRipple
+callNameFg callStatusFg
+cancelIconFg cancelIconFgOver
+checkboxFg
+contactsBg contactsBgOver contactsNameFg contactsStatusFg contactsStatusFgOver
+creditsBg2 creditsFg currencyFg
+dialogsArchiveFg dialogsArchiveFgOver
+dialogsBg dialogsBgActive dialogsBgOver
+dialogsChatIconFg dialogsChatIconFgActive dialogsChatIconFgOver
+dialogsDateFg dialogsDateFgActive dialogsDateFgOver
+dialogsDraftFg dialogsDraftFgActive dialogsDraftFgOver
+dialogsMentionIconFg
+dialogsMenuIconFg dialogsMenuIconFgOver
+dialogsNameFg dialogsNameFgActive dialogsNameFgOver
+dialogsOnlineBadgeFg dialogsOnlineBadgeFgActive
+dialogsPollIconFg
+dialogsReactionIconFg
+dialogsRippleBg dialogsRippleBgActive
+dialogsScamFg dialogsScamFgActive dialogsScamFgOver
+dialogsSendingIconFg dialogsSendingIconFgActive dialogsSendingIconFgOver
+dialogsSentIconFg dialogsSentIconFgActive dialogsSentIconFgOver
+dialogsTextFg dialogsTextFgActive dialogsTextFgOver dialogsTextFgServiceActive
+dialogsTextFgServiceOver
+dialogsUnreadBg dialogsUnreadBgActive dialogsUnreadBgMutedActive
+dialogsUnreadBgMutedOver dialogsUnreadBgOver
+dialogsUnreadFg dialogsUnreadFgActive dialogsUnreadFgOver
+dialogsVerifiedIconBg dialogsVerifiedIconBgActive dialogsVerifiedIconBgOver
+dialogsVerifiedIconFg dialogsVerifiedIconFgActive dialogsVerifiedIconFgOver
+emojiIconFg emojiPanBg emojiPanHeaderBg emojiPanHeaderFg emojiSubIconFgActive
+filterInputActiveBg filterInputBorderFg filterInputInactiveBg
+groupCallActiveFg groupCallBg groupCallIconFg groupCallLeaveBg
+groupCallLeaveBgRipple groupCallMemberActiveIcon groupCallMemberInactiveIcon
+groupCallMemberMutedIcon groupCallMembersBg groupCallMembersBgOver
+groupCallMembersBgRipple groupCallMembersFg groupCallMenuBg groupCallMenuBgOver
+groupCallMenuBgRipple groupCallVideoSubTextFg groupCallVideoTextFg
+historyCallArrowInFg historyCallArrowInFgSelected historyCallArrowMissedInFg
+historyCallArrowOutFg historyCallArrowOutFgSelected
+historyComposeAreaBg historyComposeAreaFg
+historyComposeButtonBg historyComposeButtonBgOver historyComposeButtonBgRipple
+historyComposeIconFg historyComposeIconFgOver
+historyFileInIconFg historyFileInIconFgSelected historyFileInRadialFg
+historyFileInRadialFgSelected historyFileNameInFg historyFileNameInFgSelected
+historyFileNameOutFg historyFileNameOutFgSelected historyFileOutIconFg
+historyFileOutIconFgSelected historyFileOutRadialFg historyFileThumbIconFg
+historyFileThumbRadialFg
+historyForwardChooseBg historyForwardChooseFg
+historyLinkInFg historyLinkInFgSelected historyLinkOutFg historyLinkOutFgSelected
+historyOutIconFg historyOutIconFgSelected
+historyPeer1NameFg historyPeer1NameFgSelected historyPeer1UserpicBg
+historyPeer1UserpicBg2
+historyPeer2NameFg historyPeer2NameFgSelected historyPeer2UserpicBg
+historyPeer2UserpicBg2
+historyPeer3NameFg historyPeer3NameFgSelected historyPeer3UserpicBg
+historyPeer3UserpicBg2
+historyPeer4NameFg historyPeer4NameFgSelected historyPeer4UserpicBg
+historyPeer4UserpicBg2
+historyPeer5NameFg historyPeer5NameFgSelected historyPeer5UserpicBg
+historyPeer5UserpicBg2
+historyPeer6NameFg historyPeer6NameFgSelected historyPeer6UserpicBg
+historyPeer6UserpicBg2
+historyPeer7NameFg historyPeer7NameFgSelected historyPeer7UserpicBg
+historyPeer7UserpicBg2
+historyPeer8NameFg historyPeer8NameFgSelected historyPeer8UserpicBg
+historyPeer8UserpicBg2
+historyPeerArchiveUserpicBg historyPeerSavedMessagesBg
+historyPeerSavedMessagesBg2 historyPeerUserpicFg
+historyPinnedBg
+historyReplyBg historyReplyCancelFg historyReplyCancelFgOver historyReplyIconFg
+historyScrollBarBg historyScrollBarBgOver historyScrollBg historyScrollBgOver
+historySendIconFg historySendIconFgOver historySendingInIconFg
+historySendingInvertedIconFg historySendingOutIconFg
+historyTextInFg historyTextInFgSelected historyTextOutFg historyTextOutFgSelected
+historyToDownBg historyToDownBgOver historyToDownBgRipple historyToDownFg
+historyToDownFgOver historyToDownShadow
+historyUnreadBarBg historyUnreadBarBorder historyUnreadBarFg
+historyVideoMessageProgressFg
+imageBg
+importantTooltipBg importantTooltipFg
+inputBorderFg
+introBg introCoverBottomBg introCoverIconsFg introCoverTopBg introDescriptionFg
+introTitleFg
+lightButtonBg lightButtonBgOver lightButtonBgRipple lightButtonFg
+lightButtonFgOver
+mainMenuBg mainMenuCloudBg mainMenuCloudFg mainMenuCoverBg
+mediaInFg mediaInFgSelected mediaOutFg mediaOutFgSelected mediaPlayerActiveFg
+mediaPlayerBg mediaPlayerDisabledFg mediaPlayerInactiveFg
+mediaviewBg mediaviewCaptionBg mediaviewCaptionFg mediaviewControlBg
+mediaviewControlFg mediaviewFileBg mediaviewFileBlueCornerFg mediaviewFileExtFg
+mediaviewFileGreenCornerFg mediaviewFileNameFg mediaviewFileRedCornerFg
+mediaviewFileSizeFg mediaviewFileYellowCornerFg mediaviewMenuBg
+mediaviewMenuBgOver mediaviewMenuBgRipple mediaviewMenuFg mediaviewPipControlsFg
+mediaviewPipControlsFgOver mediaviewPipPlaybackActive mediaviewPlaybackActive
+mediaviewPlaybackActiveOver mediaviewPlaybackIconFg mediaviewPlaybackIconFgOver
+mediaviewPlaybackIconRipple mediaviewPlaybackInactiveOver
+mediaviewPlaybackProgressFg mediaviewSaveMsgBg mediaviewSaveMsgFg
+mediaviewTextLinkFg mediaviewTransparentBg mediaviewTransparentFg
+mediaviewVideoBg
+membersAboutLimitFg
+menuBg menuBgOver menuBgRipple menuIconFg menuIconFgOver menuSeparatorFg
+menuSubmenuArrowFg
+msgBotKbIconFg msgBotKbRippleBg
+msgDateImgBg msgDateImgBgOver msgDateImgBgSelected msgDateImgFg
+msgFile1Bg msgFile1BgDark msgFile1BgOver msgFile1BgSelected
+msgFile2Bg msgFile2BgDark msgFile2BgOver msgFile2BgSelected
+msgFile3Bg msgFile3BgDark msgFile3BgOver msgFile3BgSelected
+msgFile4Bg msgFile4BgDark msgFile4BgOver msgFile4BgSelected
+msgFileInBg msgFileInBgOver msgFileInBgSelected
+msgFileOutBg msgFileOutBgSelected
+msgFileThumbLinkInFg msgFileThumbLinkInFgSelected msgFileThumbLinkOutFg
+msgFileThumbLinkOutFgSelected
+msgInBg msgInBgSelected msgInDateFg msgInDateFgSelected msgInMonoFg
+msgInMonoFgSelected msgInServiceFg msgInServiceFgSelected msgInShadow
+msgInShadowSelected
+msgOutBg msgOutBgSelected msgOutDateFg msgOutDateFgSelected msgOutMonoFg
+msgOutMonoFgSelected msgOutServiceFg msgOutServiceFgSelected msgOutShadow
+msgOutShadowSelected
+msgServiceBg msgServiceBgSelected msgServiceFg
+msgWaveformInActive msgWaveformInActiveSelected msgWaveformInInactiveSelected
+msgWaveformOutActive msgWaveformOutActiveSelected
+notificationBg notificationSampleCloseFg notificationSampleNameFg
+notificationSampleTextFg notificationSampleUserpicFg notificationsBoxMonitorFg
+notificationsBoxScreenBg
+outdatedBg outdatedFg outdateSoonBg
+overviewCheckBg overviewCheckBgActive overviewCheckBorder overviewCheckFgActive
+paymentsTipActive
+photoCropFadeBg photoCropPointFg photoEditorItemBaseHandleFg
+placeholderFg placeholderFgActive
+premiumButtonBg2 premiumButtonFg premiumIconBg2
+profileAdminStartFg profileStatusFgOver profileVerifiedCheckBg
+profileVerifiedCheckFg
+radialBg radialFg
+rankAdminFg rankOwnerFg rankUserFg
+scrollBarBg scrollBarBgOver scrollBg scrollBgOver
+searchedBarBg searchedBarFg searchedTextCurrentMatchBg
+searchedTextCurrentMatchFg searchedTextMatchBg searchedTextMatchFg
+secretChatFg
+settingsIconBg2 settingsIconFg
+shadowFg
+sideBarBadgeBg sideBarBadgeBgActive sideBarBadgeBgMutedActive sideBarBadgeFg
+sideBarBg sideBarBgActive sideBarBgRipple sideBarIconFg sideBarIconFgActive
+sideBarTextFg sideBarTextFgActive
+slideFadeOutBg slideFadeOutShadowFg
+sliderBgActive
+smallCloseIconFg smallCloseIconFgOver
+songCoverOverlayFg
+statisticsChartActive
+stickerPanDeleteBg stickerPanDeleteFg
+stickerPreviewBg
+titleBg titleBgActive titleButtonBg titleButtonBgActive titleButtonBgActiveOver
+titleButtonBgOver titleButtonCloseBg titleButtonCloseBgActive
+titleButtonCloseBgActiveOver titleButtonCloseBgOver titleButtonCloseFg
+titleButtonCloseFgActive titleButtonCloseFgActiveOver titleButtonCloseFgOver
+titleButtonFg titleButtonFgActive titleButtonFgActiveOver titleButtonFgOver
+titleFg titleFgActive titleShadow
+toastBg toastFg
+tooltipBg tooltipBorderFg tooltipFg
+topBarBg
+trayCounterBg trayCounterFg
+videoPlayIconBg videoPlayIconFg
+walletBalanceFg walletSubBalanceFg walletTitleBg walletTitleBgActive
+walletTitleButtonBg walletTitleButtonBgActive walletTitleButtonBgActiveOver
+walletTitleButtonBgOver walletTitleButtonCloseBg walletTitleButtonCloseBgOver
+walletTitleButtonCloseFg walletTitleButtonCloseFgOver walletTitleButtonFg
+walletTitleButtonFgActive walletTitleButtonFgActiveOver walletTitleButtonFgOver
+walletTopBg walletTopIconFg walletTopIconRipple walletTopLabelFg
+windowActiveTextFg windowBg windowBgActive windowBgOver windowBgRipple
+windowBoldFg windowBoldFgOver windowFg windowFgActive windowFgOver windowShadowFg
+windowSubTextFg windowSubTextFgOver
+youtubePlayIconBg youtubePlayIconFg
+activeLineFgError botKbColor boxTextFgError boxTextFgGood callAnswerBgOuter
+callBarBgMuted callBgButton callBgOpaque contactsStatusFgOnline creditsBg1
+creditsBg3 creditsStroke currencyDisplay dialogsTextFgService
+dialogsUnreadBgMuted emojiPanCategories groupCallForceMuted1
+groupCallForceMuted2 groupCallForceMuted3 groupCallForceMutedBar1
+groupCallForceMutedBar2 groupCallForceMutedBar3 groupCallLive1 groupCallLive2
+groupCallMemberActiveStatus groupCallMemberInactiveStatus groupCallMuted1
+groupCallMuted2 historyComposeAreaFgService historyIconFgInverted
+imageBgTransparent importantTooltipFgLink introCoverPlaneInner
+introCoverPlaneOuter introCoverPlaneTop introCoverPlaneTrace
+mediaviewPipPlaybackInactive mediaviewPlaybackInactive menuFgDisabled
+msgBotKbOverBgAdd msgImgReplyBarColor msgInReplyBarColor msgInReplyBarSelColor
+msgOutReplyBarColor msgOutReplyBarSelColor msgSelectOverlay msgStickerOverlay
+msgWaveformInInactive msgWaveformOutInactive overviewPhotoSelectOverlay
+premiumButtonBg1 premiumButtonBg3 premiumIconBg1 premiumIconBg3 radialGradient
+settingsIconBg1 settingsIconBg3 settingsIconBg4 settingsIconBg5 settingsIconBg6
+settingsIconBg8 settingsIconBgArchive sideBarBadgeBgMuted sliderBgInactive
+statisticsChartInactive statisticsChartLineBlue statisticsChartLineCyan
+statisticsChartLineGolden statisticsChartLineGreen statisticsChartLineIndigo
+statisticsChartLineLightblue statisticsChartLineLightgreen
+statisticsChartLineOrange statisticsChartLinePurple statisticsChartLineRed
+stickerPanPremium1 stickerPanPremium2 trayCounterBgMacInvert trayCounterBgMute
+trayCounterFgMacInvert walletDisabledLook walletTravelLayer
+windowShadowFgFallback
+""".split()
+
+# mix(a, b, t) в правилах Telegram: t=0 — a, t=1 — b (тот же blend()).
+MIX_RE = re.compile(r"^mix\(\s*([^,]+?)\s*,\s*([^,]+?)\s*,\s*([0-9]*\.?[0-9]+)\s*\)$")
 
 # Производные цвета: прозрачность и кромка. Имена начинаются с theme_,
 # чтобы не пересекаться с палитрой libadwaita из [gtk4.named].
@@ -820,6 +1038,79 @@ class Theme:
             return "".join(lines)
         return import_line + text
 
+    # ── Telegram Desktop ─────────────────────────────────────────────
+    @staticmethod
+    def telegram_rule(key, rules):
+        """Правило [telegram.rules] для ключа: первое совпадение выигрывает."""
+        for pattern, value in rules.items():
+            if fnmatch.fnmatchcase(key, pattern):
+                return str(value)
+        raise SystemExit(
+            "telegram: для ключа %s нет правила — допишите [telegram.rules]" % key
+        )
+
+    def telegram_color(self, value):
+        """Токен, #hex или mix(a, b, t) -> #rrggbb.
+
+        Клиент принимает и #rrggbbaa, но в Vesper прозрачных цветов нет:
+        палитра Telegram — не стекло, alpha здесь только мешает.
+        """
+        value = value.strip()
+        mixed = MIX_RE.match(value)
+        if mixed:
+            first = self.hex6(mixed.group(1))
+            second = self.hex6(mixed.group(2))
+            t = float(mixed.group(3))
+            # Вне 0..1 blend() выдаст компоненты за границей байта и цвет
+            # перестанет быть #rrggbb — клиент такую строку не разберёт.
+            if not 0.0 <= t <= 1.0:
+                raise SystemExit(
+                    "telegram: %s — доля смеси t должна быть в 0..1, "
+                    "иначе цвет выйдет за #rrggbb" % value
+                )
+            return "#" + blend(first, second, t)
+        color = self.resolve(value)
+        if not HEX6_RE.match(color):
+            raise SystemExit(
+                "telegram: %s — нужен #rrggbb, иначе клиент не поймёт" % value
+            )
+        return color.lower()
+
+    def telegram_path(self):
+        """Куда писать палитру: [telegram].file или имя из [telegram].name."""
+        conf = self.tokens["telegram"]
+        path = conf.get("file")
+        if not path:
+            path = ".cache/vesper-tdesktop-palette/%s.tdesktop-palette" % (
+                conf.get("name", "Vesper"))
+        return HOME / path
+
+    def telegram_palette(self):
+        """Содержимое .tdesktop-palette; None, если секции [telegram] нет.
+
+        Формат — не JSON: клиент читает строки `ключ: #rrggbb;`
+        (Window::Theme::ReadPaletteValues, window/themes/window_theme.cpp).
+        Ключ без правила — ошибка: иначе в палитре молча появился бы
+        дефолтный цвет и провал в интерфейсе искали бы глазами.
+        """
+        conf = self.tokens.get("telegram")
+        if not conf:
+            return None
+        if len(TDESKTOP_KEYS) != 577 or len(set(TDESKTOP_KEYS)) != 577:
+            raise SystemExit(
+                "telegram: в TDESKTOP_KEYS %d ключей (%d уникальных), ждали 577"
+                % (len(TDESKTOP_KEYS), len(set(TDESKTOP_KEYS)))
+            )
+        rules = conf.get("rules", {})
+        # Шапки-комментария нет: файл — чистые пары `ключ: #rrggbb;`,
+        # так его читает любая версия клиента. Что за файл и откуда он —
+        # в theme/README.md и в пути кэша.
+        lines = []
+        for key in sorted(TDESKTOP_KEYS):
+            lines.append("%s: %s;" % (key, self.telegram_color(
+                self.telegram_rule(key, rules))))
+        return "\n".join(lines) + "\n"
+
 
 def blend(color, toward, t):
     """Смешать #hex с #hex: t=0 — color, t=1 — toward."""
@@ -901,6 +1192,11 @@ def plan(theme):
         qt6 = "[Appearance]\ncolor_scheme_path=%s\ncustom_palette=true\n" % QT6_COLOR
     add(QT6_CONF, qt6, "схема Qt6 (qt6ct не установлен — на будущее)")
 
+    palette = theme.telegram_palette()
+    if palette is not None:
+        add(theme.telegram_path(), palette,
+            "палитра Telegram (%d ключей)" % len(TDESKTOP_KEYS))
+
     chrome = HOME / ".mozilla" / "firefox" / theme.tokens["firefox"]["profile"] / "chrome"
     ff_css = chrome / "vesper-palette.css"
     ff_custom = chrome / "customChrome.css"
@@ -980,6 +1276,8 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--apply", action="store_true", help="записать изменения")
     group.add_argument("--check", action="store_true", help="код 1, если есть расхождения")
+    group.add_argument("--dry", action="store_true",
+                       help="сухой прогон (поведение по умолчанию)")
     args = parser.parse_args()
 
     theme = Theme(load_tokens())

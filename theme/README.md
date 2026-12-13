@@ -1,6 +1,7 @@
 # theme — единый источник цветов (Vesper)
 
-Одна палитра на всё окружение: **kitty, GTK4, GTK3, Qt5/Qt6, Firefox**.
+Одна палитра на всё окружение: **kitty, GTK4, GTK3, Qt5/Qt6, Firefox,
+Telegram Desktop**.
 Источник — `tokens.toml`, запись — `gen.py`. Вручную конфиги не правятся:
 правка токена и повторный запуск генератора перезаписывают производные файлы.
 
@@ -58,6 +59,7 @@ Firefox и Qt-приложений. GNOME Shell перезапускать не 
 | `~/.config/qt6ct/colors/Vesper.conf` | то же для Qt6 (`qt6ct` в системе не стоит; файл на будущее) |
 | `<профиль Firefox>/chrome/userContent.css` | `@import` нашей палитры: new tab, `about:home`, `about:preferences`, reader; правило для пустого `about:blank` |
 | `<профиль Firefox>/chrome/vesper-palette.css` | переменные chrome (`--toolbar-*`, `--tab-*`, `--urlbar-*`) и переменные темы Monterey (`--gnome-toolbar-background`, `--gnome-tabstoolbar-background`, `--gnome-urlbar-*`, `--gnome-tabbar-tab-*`, `--theme-primary-*`) + цвет холста `about:blank` |
+| `~/.cache/vesper-tdesktop-palette/Vesper.tdesktop-palette` | палитра Telegram Desktop: 577 ключей (правила `[telegram.rules]`), строки `ключ: #rrggbb;` — файл для ручного импорта в клиент |
 
 GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генератор **не
 переписывает**, а дописывает в конец `gnome-shell.css` блок
@@ -144,6 +146,60 @@ gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.popup pres
 Анимация вкладок Nautilus (170 мс) живёт в `src/resources/style.css` патча,
 её смена требует пересборки пакета.
 
+## Telegram Desktop
+
+Telegram Desktop (`/mnt/Disk/Telegram`) не читает ни GTK-тему, ни qt5ct: у него
+своя палитра. `gen.py` собирает её из того же `tokens.toml` и пишет в
+
+    ~/.cache/vesper-tdesktop-palette/Vesper.tdesktop-palette
+
+Почему кэш: палитра — не конфиг приложения, а файл для ручного импорта в клиент.
+В `~/.config` генератор ничего не кладёт, репозиторий тоже остаётся чистым;
+файл восстановится любым `make theme`.
+
+Как устроено:
+
+| Что | Где |
+| --- | --- |
+| правила «ключ → цвет» | `[telegram.rules]` в `tokens.toml`: маски `fnmatch` (`dialogsBg*`), первое совпадение выигрывает, порядок строк важен |
+| состав ключей (577) | `TDESKTOP_KEYS` в `gen.py`: 494 основного набора + 83 дополнительных, восстановлены из установленного клиента (`strings`) — в исходниках клиента шаблона нет |
+| цвет | токен `[base]`/`[ansi]`, `#hex` или `mix(a, b, t)` (смешение, как в Qt-схеме) |
+
+Формат — **не JSON**, а родной для клиента: строки `ключ: #rrggbb;`
+(`Window::Theme::ReadPaletteValues` в `window/themes/window_theme.cpp`;
+JSON-палитру клиент не разбирает). Альфа не нужна: палитра понимает
+`#rrggbbaa`, но у Vesper прозрачных цветов нет.
+
+```sh
+make theme-dry      # в плане изменений будет и палитра Telegram
+make theme          # записать (бэкап — ~/.cache/x11-theme-backups/)
+make theme-check    # код 1, если файл разошёлся с правилами
+```
+
+### Как применить
+
+1. `make theme` — файл появится в `~/.cache/vesper-tdesktop-palette/`.
+2. Импорт в клиенте: Настройки → Настройки чатов → Темы → создать (или
+   открыть) свою тему — откроется редактор темы. В редакторе есть пункт
+   импорта темы: он открывает диалог с фильтром
+   `Theme files (*.tdesktop-theme *.tdesktop-palette)`. Выбрать
+   `Vesper.tdesktop-palette` — не-zip файл клиент читает как текстовую
+   палитру и сразу применяет (`ImportFromFile` → `Window::Theme::Apply`
+   в `window_theme_editor_box.cpp`). Отправка файла в «Избранное» штатным
+   импортом не является.
+3. Откат: в настройках выбрать встроенную тему («Ночная» / «Классическая»).
+   Файл в кэше можно удалить — `make theme` его восстановит.
+
+### После обновления клиента
+
+Список ключей — снимок с установленной версии (`settingss` → 7.5.3). Новые
+ключи клиент берёт из своих дефолтов: если после обновления где-то чёрный или
+белый провал, ключ надо добавить в `TDESKTOP_KEYS` и правило в
+`[telegram.rules]`. Обратное безопасно: неизвестные клиенту ключи он молча
+игнорирует. Ключ из `TDESKTOP_KEYS` без правила — ошибка генератора: он
+печатает имя ключа, а не пишет палитру с дырой.
+
+
 ## Что не покрыто
 
 - **Геометрия Nautilus** (отступы, высоты строк, пилюли) вне блока `@theme:begin`
@@ -156,10 +212,10 @@ gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.popup pres
   обрезалась при ширине 12em. Лечится шириной плитки `[metrics].qs_toggle_width`
   (сейчас 13.5em); если снова не влезает — расширить, QST не обязателен.
 
-- **Telegram Desktop** (`/mnt/Disk/Telegram`) рисует своей палитрой и не
-  читает ни GTK, ни qt5ct. Для него нужен полный `.tdesktop-palette` (в бинаре
-  шаблон не лежит текстом) и ручной выбор темы в настройках — отдельная
-  задача X-2b.
+- **Telegram Desktop** — палитра генерируется (см. раздел выше), но
+  встроенный в клиент редактор темы и «своя» тема из настроек остаются за
+  пределами `tokens.toml`: цвета, которые клиент считает от акцента (облачные
+  темы), генератор не пересчитывает.
 - Преф `browser.display.background_color.dark` в Firefox ESR игнорируется
   (известный баг), поэтому холст `about:blank` красится правилом в
   `userContent.css`. Побочный эффект: так же красятся пустые `about:blank`
@@ -178,6 +234,9 @@ gsettings --schemadir $D set org.gnome.shell.extensions.blur-my-shell.popup pres
    `cp ~/.cache/x11-theme-backups/…/__home__…__gtk.css` и т. п., затем
    `nautilus -q`. Kitty — `git`-версии нет, но `theme.conf` можно просто удалить
    и вернуть цвета из бэкапа `kitty.conf`.
+4. Telegram — только внутри клиента: выбрать встроенную тему в настройках.
+   На файлы в `~/.config` это не влияет; `~/.cache/vesper-tdesktop-palette/`
+   можно удалить целиком.
 
 `gsettings` генератор не трогает: тема GTK (`Fluent-round-Dark`), иконки и
 курсор остаются как были.

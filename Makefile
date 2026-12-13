@@ -256,7 +256,8 @@ uninstall-midmove-wayland:
 	rm -rf $(MIDMOVE_EXT)
 
 # Тема Vesper: один источник цветов (theme/tokens.toml) -> kitty, GTK4/GTK3,
-# Qt5/Qt6, Firefox. Shell-тему только проверяет. См. theme/README.md.
+# Qt5/Qt6, Firefox, палитра Telegram Desktop. Shell-тему только проверяет.
+# См. theme/README.md.
 THEME := theme
 
 theme:
@@ -264,7 +265,7 @@ theme:
 	python3 $(THEME)/settings.py --apply
 
 theme-dry:
-	python3 $(THEME)/gen.py
+	python3 $(THEME)/gen.py --dry
 	python3 $(THEME)/settings.py
 
 theme-check:
