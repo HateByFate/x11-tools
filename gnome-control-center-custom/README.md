@@ -254,7 +254,7 @@ GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
 
 `GSK_RENDERER=cairo` обязателен: под XWayland на NVIDIA GL-контекст не
 поднимается (`libEGL warning: egl: failed to create dri2 screen`) и окно
-исчезает. Подробности — `../tools/shot.sh` и `../AGENTS.md` → «Проверка вида на Wayland».
+исчезает. Подробности — `../tools/shot.sh` и `../docs/HISTORY.md` → «Проверка вида на Wayland».
 
 ## Известные мелочи
 
@@ -273,4 +273,4 @@ GDK_BACKEND=x11 GSK_RENDERER=cairo gnome-control-center display &
 превью монитора `09-display-preview`, «Масштаб» карточкой `10-display-scale`,
 ночной свет диалогом `11-night-light-dialog`) и этап 4 — индекс поиска
 `13-search-index`. План, этапы 0–4 и открытые решения —
-`../AGENTS.md` → раздел «X-7».
+`../docs/HISTORY.md` → «X-7».
