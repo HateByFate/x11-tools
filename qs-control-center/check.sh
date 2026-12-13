@@ -46,6 +46,16 @@ else
     bad "нет CcMediaTile в app.js/media.js — установлен старый код: make install-qs"
 fi
 
+# Задача 39: кнопки медиа-тайла — кружки 36 px (значок 20 px + padding 8 px),
+# play — янтарный круг с тёмным глифом, а не янтарный значок.
+if grep -q 'icon-size: 20px' "$DIR/stylesheet.css" 2>/dev/null &&
+   grep -q 'cc-media-play' "$DIR/stylesheet.css" 2>/dev/null &&
+   grep -q '#ffc799' "$DIR/stylesheet.css" 2>/dev/null; then
+    ok "медиа-кнопки 20 px, play — янтарный круг"
+else
+    bad "stylesheet.css: нет кнопок 20 px / янтарного круга play"
+fi
+
 # Синтаксис JS: модули расширения — ESM (import, top-level await), поэтому
 # node проверяет копии с расширением .mjs. node не обязателен: если его нет,
 # проверка пропускается (ошибки всё равно видны в журнале ниже).
@@ -84,6 +94,15 @@ if grep -q 'item\._ccKind = this\._classify(item)' "$DIR/app.js" 2>/dev/null; th
     ok "вид плитки пересчитывается на каждом arrange"
 else
     bad "вид плитки кэшируется (нет пересчёта _ccKind) — плитки уедут в other"
+fi
+
+# Задача 39: если полноширинная плитка не влезла в текущий ряд, layout.js
+# подставляет в свободную ячейку следующую полуширинную плитку (_gapFiller),
+# а не оставляет дыру.
+if grep -q '_gapFiller' "$DIR/layout.js" 2>/dev/null; then
+    ok "сетка заполняет свободную ячейку полуширинной плиткой"
+else
+    bad "layout.js: нет заполнения зазора (_gapFiller) — дыры в сетке"
 fi
 
 if gsettings get org.gnome.shell enabled-extensions 2>/dev/null | grep -q "'$UUID'"; then
