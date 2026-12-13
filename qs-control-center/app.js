@@ -6,11 +6,22 @@
 import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Mpris from 'resource:///org/gnome/shell/ui/mpris.js';
 
 const LOG_PREFIX = 'qs-control-center';
 const stamp = globalThis.__qsCcStamp ?? '0';
 
 const {CcLayout} = await import(`./layout.js?v=${stamp}`);
+
+// Медиа-тайл (этап C) — свой виджет. Модуль грузим отдельно и терпим его
+// отсутствие: поломка медиа не должна уносить раскладку QS (shell-version
+// закреплён на 48, поэтому mpris.js выше стабилен).
+let CcMediaTile = null;
+try {
+    ({CcMediaTile} = await import(`./media.js?v=${stamp}`));
+} catch (e) {
+    console.error(`${LOG_PREFIX}: media.js не загрузился: ${e.message}`);
+}
 
 // Порядок плиток в сетке. Плитки, которых нет (Bluetooth без адаптера,
 // ночной свет без поддержки), просто выпадают — сетка перестраивается.
@@ -30,6 +41,7 @@ const ORDER = [
 
 // Сколько колонок занимает плитка: 2 — полная ширина, 1 — половина.
 const FULL_WIDTH = new Set([
+    'media',
     'volume-out',
     'volume-in',
     'brightness',
@@ -52,6 +64,9 @@ export class App {
         this._placeholder = null;
         this._childrenChangedId = 0;
         this._idleId = 0;
+        this._mediaSource = null;
+        this._mediaTile = null;
+        this._players = [];
     }
 
     enable() {
@@ -74,6 +89,7 @@ export class App {
         this._layout = new CcLayout(this._placeholder, {nColumns: 2});
         this._grid.layout_manager = this._layout;
 
+        this._enableMedia();
         this._arrange();
 
         // Внешние индикаторы (appindicator, расширения) добавляют плитки
@@ -97,6 +113,10 @@ export class App {
             GLib.source_remove(this._idleId);
             this._idleId = 0;
         }
+
+        // Тайл убираем из сетки, пока наша раскладка ещё стоит.
+        this._disableMedia();
+
         if (this._childrenChangedId) {
             this._grid?.disconnect(this._childrenChangedId);
             this._childrenChangedId = 0;
@@ -200,5 +220,116 @@ export class App {
         }
 
         this._layout.layout_changed();
+    }
+
+    // --- Медиа-тайл (этап C) -------------------------------------------
+    //
+    // Источник данных — штатный MprisSource: один экземпляр на включение.
+    // Своего D-Bus-кода нет. 'player-added' приходит, когда у плеера
+    // появляется CanPlay (а не только при старте), 'player-removed' — когда
+    // он его теряет или исчезает с шины, поэтому список игроков ведём сами.
+
+    _enableMedia() {
+        if (!CcMediaTile) {
+            console.warn(`${LOG_PREFIX}: media.js нет, медиа-тайл выключен`);
+            return;
+        }
+
+        this._mediaSource = new Mpris.MprisSource();
+        this._mediaSource.connectObject(
+            'player-added', (_, player) => this._onPlayerAdded(player),
+            'player-removed', (_, player) => this._onPlayerRemoved(player),
+            this);
+
+        // Плееры, которые уже были на шине к моменту включения.
+        for (const player of this._mediaSource.players)
+            this._onPlayerAdded(player);
+
+        console.log(`${LOG_PREFIX}: media ready`);
+    }
+
+    _disableMedia() {
+        this._destroyMediaTile();
+
+        // Подписки на 'changed' всех известных игроков (собственник — App).
+        for (const player of this._players)
+            player.disconnectObject(this);
+        this._players = [];
+
+        if (this._mediaSource) {
+            this._mediaSource.disconnectObject(this);
+            this._mediaSource = null;
+        }
+    }
+
+    _onPlayerAdded(player) {
+        if (!this._players.includes(player)) {
+            this._players.push(player);
+            // Смену статуса и трека тайл обновляет сам (у него своя
+            // подписка); здесь следим только за сменой активного игрока.
+            player.connectObject('changed', () => this._onPlayerChanged(), this);
+        }
+
+        this._syncMedia();
+    }
+
+    _onPlayerRemoved(player) {
+        player.disconnectObject(this);
+        this._players = this._players.filter(p => p !== player);
+        this._syncMedia();
+    }
+
+    /**
+     * Пришёл 'changed' от любого известного игрока: если активный игрок
+     * сменился (заиграл другой, текущий встал на паузу), перепривязываем тайл.
+     * Смена трека/обложки активного игрока сюда не приводит — тайл обновляет
+     * её сам по своей подписке.
+     */
+    _onPlayerChanged() {
+        if (!this._mediaTile)
+            return;
+
+        if (this._mediaTile.player !== this._activePlayer())
+            this._syncMedia();
+    }
+
+    /** Играющий плеер, иначе первый известный. */
+    _activePlayer() {
+        return this._players.find(p => p.status === 'Playing') ??
+            this._players[0] ?? null;
+    }
+
+    _syncMedia() {
+        if (!this._grid)
+            return;
+
+        const player = this._activePlayer();
+
+        // Нет игрока — нет тайла (пустой плашки быть не должно).
+        if (!player) {
+            this._destroyMediaTile();
+            return;
+        }
+
+        if (!this._mediaTile) {
+            this._mediaTile = new CcMediaTile();
+            this._mediaTile.setPlayer(player);
+            this._grid.add_child(this._mediaTile);
+        } else {
+            this._mediaTile.setPlayer(player);
+        }
+
+        this._arrange();
+    }
+
+    _destroyMediaTile() {
+        if (!this._mediaTile)
+            return;
+
+        this._mediaTile.setPlayer(null);
+        this._mediaTile.destroy();
+        this._mediaTile = null;
+
+        this._arrange();
     }
 }

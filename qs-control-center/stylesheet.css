@@ -1,8 +1,54 @@
 /* Quick Settings Control Center — стили расширения.
    Стили общей темы (янтарь, стекло, кружки значков) по-прежнему приходят из
    shell-темы kitty-glass-shell; здесь только то, что относится к нашей
-   раскладке и чего в теме быть не может: классы, которые ставит extension.js. */
+   раскладке и чего в теме быть не может: классы, которые ставит app.js. */
 
 /* Сетка, которую ведёт наше расширение. */
 .quick-settings-grid.cc-grid {
+}
+
+/* Медиа-тайл (этап C).
+   Фон, радиус и высоту плитка берёт из класса quick-toggle темы, подписи — из
+   quick-toggle-title / -subtitle, кнопки — из message-media-control. Палитра
+   здесь не дублируется: смена темы меняет и тайл. Наш CSS — только геометрия
+   и один цвет (янтарный значок «играть»), потому что отдельного токена
+   медиа-плитки в @theme:shell-* пока нет.
+
+   Отступы между детьми задаются здесь, а не в JS: у St.BoxLayout в Shell 48
+   нет свойства spacing (только orientation/vertical), spacing — CSS-свойство. */
+
+.quick-settings-grid .cc-media-tile {
+    /* тема задаёт плитке ширину ячейки (15em), медиа-тайл занимает две колонки */
+    min-width: 0;
+    max-width: none;
+    padding: 12px;
+    spacing: 12px;
+}
+
+.cc-media-content {
+    spacing: 2px;
+}
+
+.cc-media-controls {
+    spacing: 4px;
+}
+
+.cc-media-cover {
+    icon-size: 64px;
+}
+
+.cc-media-button {
+    padding: 6px;
+    border-radius: 99px;
+}
+
+.cc-media-button-icon {
+    icon-size: 1.3em;
+}
+
+/* Янтарь Vesper из theme/tokens.toml [base].accent; в shell-теме пока нет
+   -st-accent-color — отдельная задача. Когда в теме появится класс
+   медиа-плитки, это правило уедет туда. */
+.cc-media-tile .cc-media-play .cc-media-button-icon {
+    color: #ffc799;
 }
