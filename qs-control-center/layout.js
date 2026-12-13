@@ -157,13 +157,26 @@ export const CcLayout = GObject.registerClass({
             }
         };
 
-        let cursorRow = 0;
-        let cursorCol = 0;
+        // Дети в порядке сетки — в массиве, а не в итераторе: в свободную
+        // ячейку можно подставить плитку, которая идёт позже (см. ниже).
+        const pending = [];
 
         for (const child of container) {
             if (!child.visible || child === this._overlay)
                 continue;
+            pending.push(child);
+        }
 
+        let cursorRow = 0;
+        let cursorCol = 0;
+        let index = 0;
+        let guardAll = 0;
+
+        while (index < pending.length) {
+            if (++guardAll > 10000)
+                break;
+
+            const child = pending[index];
             const [colSpan, rowSpan] = this._spans(container, child);
 
             let row = cursorRow;
@@ -179,18 +192,82 @@ export const CcLayout = GObject.registerClass({
                     break;
             }
 
+            // Плитка не влезла в текущий ряд и уехала на следующий, а справа
+            // осталась свободная ячейка: заполняем её первой следующей
+            // полуширинной плиткой, иначе в ряду дыра. Так «Проводное» без
+            // Bluetooth не оставляет пустого места перед медиа-тайлом.
+            if (row > cursorRow) {
+                let gapCol = cursorCol;
+
+                while (gapCol < n && !isFree(cursorRow, gapCol, 1, 1))
+                    gapCol++;
+
+                // Непрерывный свободный отрезок от gapCol — в него и ищем
+                // плитку (дальше в ряду могут быть занятые ячейки).
+                let gapEnd = gapCol;
+                while (gapEnd < n && isFree(cursorRow, gapEnd, 1, 1))
+                    gapEnd++;
+
+                const filler = this._gapFiller(container, pending, index + 1,
+                    gapEnd - gapCol);
+
+                if (filler !== -1) {
+                    const [fillCols, fillRows] =
+                        this._spans(container, pending[filler]);
+
+                    occupy(cursorRow, gapCol, fillRows, fillCols);
+                    placed.push({
+                        child: pending[filler],
+                        col: gapCol,
+                        row: cursorRow,
+                        colSpan: fillCols,
+                        rowSpan: fillRows,
+                    });
+
+                    pending.splice(filler, 1);
+                    cursorCol = gapCol + fillCols;
+                    if (cursorCol >= n) {
+                        cursorRow++;
+                        cursorCol = 0;
+                    }
+
+                    // Текущую плитку раскладываем ещё раз — уже после зазора.
+                    continue;
+                }
+            }
+
             occupy(row, col, rowSpan, colSpan);
             placed.push({child, col, row, colSpan, rowSpan});
 
             cursorRow = row;
             cursorCol = col + colSpan;
-            if (cursorCol + 0 >= n) {
+            if (cursorCol >= n) {
                 cursorRow = row + 1;
                 cursorCol = 0;
             }
+
+            index++;
         }
 
         return placed;
+    }
+
+    /**
+     * Индекс первого ребёнка после `from`, который целиком влезает в зазор
+     * шириной `width` и занимает ровно один ряд: только такую плитку можно
+     * подставить в свободную ячейку, не меняя высоту ряда. -1 — нет подходящей.
+     */
+    _gapFiller(container, pending, from, width) {
+        if (width <= 0)
+            return -1;
+
+        for (let i = from; i < pending.length; i++) {
+            const [colSpan, rowSpan] = this._spans(container, pending[i]);
+            if (rowSpan === 1 && colSpan <= width)
+                return i;
+        }
+
+        return -1;
     }
 
     _nRows(placed) {

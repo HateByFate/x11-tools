@@ -8,8 +8,10 @@
 //
 // Вид: плитка — то же стекло, что у переключателей QS (класс quick-toggle даёт
 // фон, радиус и высоту из темы kitty-glass-shell), подписи — quick-toggle-title
-// / -subtitle, кнопки — message-media-control. Палитра в расширении не
-// дублируется; собственные классы cc-media-* задают только раскладку.
+// / -subtitle, кнопки — кружки как у системных icon-button (класс icon-button)
+// плюс message-media-control для :insensitive. Собственные классы cc-media-*
+// задают размеры (36 px кружок, значок 20 px), отступы и один цвет — янтарный
+// круг play; остальная палитра приходит из темы.
 //
 // Обложка — Gio.FileIcon в St.Icon: St грузит его асинхронно через свой кэш
 // текстур, Shell не блокируется; при ошибке (нет файла, нет gvfs для http)
@@ -57,7 +59,9 @@ export const CcMediaTile = GObject.registerClass({
             style_class: 'cc-media-content',
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
+            // FILL, а не CENTER: контент занимает всю высоту тайла (он 2×2),
+            // поэтому ряд кнопок с y_expand прижимается к низу (см. controls).
+            y_align: Clutter.ActorAlign.FILL,
         });
         this.add_child(content);
 
@@ -82,6 +86,9 @@ export const CcMediaTile = GObject.registerClass({
             orientation: Clutter.Orientation.HORIZONTAL,
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.END,
+            // Забирает остаток высоты контента (над ним только подписи), а
+            // y_align END опускает ряд кнопок к низу тайла.
+            y_expand: true,
         });
         content.add_child(controls);
 
@@ -99,10 +106,14 @@ export const CcMediaTile = GObject.registerClass({
         this._playIcon = this._playButton.child;
     }
 
-    /** Кнопка-значок без подписи; подложка и hover — из класса темы. */
+    /**
+     * Кнопка-значок без подписи: круглый фон, hover и :insensitive — из темы
+     * (icon-button + message-media-control), размеры кружка и значка — из
+     * stylesheet.css (cc-media-button / -icon).
+     */
     _addButton(parent, iconName, accessibleName, callback) {
         const button = new St.Button({
-            style_class: 'cc-media-button message-media-control',
+            style_class: 'cc-media-button message-media-control icon-button',
             child: new St.Icon({
                 style_class: 'cc-media-button-icon',
                 icon_name: iconName,

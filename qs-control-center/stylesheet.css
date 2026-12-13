@@ -9,10 +9,10 @@
 
 /* Медиа-тайл (этап C).
    Фон, радиус и высоту плитка берёт из класса quick-toggle темы, подписи — из
-   quick-toggle-title / -subtitle, кнопки — из message-media-control. Палитра
-   здесь не дублируется: смена темы меняет и тайл. Наш CSS — только геометрия
-   и один цвет (янтарный значок «играть»), потому что отдельного токена
-   медиа-плитки в @theme:shell-* пока нет.
+   quick-toggle-title / -subtitle, кнопки — из icon-button (кружки как у
+   системных кнопок QS) и message-media-control (:insensitive). Наш CSS —
+   только геометрия и один цвет: янтарный круг play (отдельного токена
+   медиа-плитки в @theme:shell-* пока нет).
 
    Отступы между детьми задаются здесь, а не в JS: у St.BoxLayout в Shell 48
    нет свойства spacing (только orientation/vertical), spacing — CSS-свойство. */
@@ -26,29 +26,41 @@
 }
 
 .cc-media-content {
-    spacing: 2px;
-}
-
-.cc-media-controls {
     spacing: 4px;
 }
 
-.cc-media-cover {
-    icon-size: 64px;
+.cc-media-controls {
+    spacing: 8px;
 }
 
+.cc-media-cover {
+    icon-size: 72px;
+}
+
+/* Кружок 36 px: значок 20 px + padding 8 px. */
 .cc-media-button {
-    padding: 6px;
+    padding: 8px;
     border-radius: 99px;
 }
 
-.cc-media-button-icon {
-    icon-size: 1.3em;
+.cc-media-button .cc-media-button-icon {
+    /* (0,2,0) — перебивает stock-правило `.icon-button StIcon { icon-size: 1.091em }` */
+    icon-size: 20px;
 }
 
-/* Янтарь Vesper из theme/tokens.toml [base].accent; в shell-теме пока нет
+/* Янтарь Vesper из theme/tokens.toml [base].accent; hover — accent_pressed
+   (#e8ae7a), то есть чуть темнее, а не ярче. В shell-теме пока нет
    -st-accent-color — отдельная задача. Когда в теме появится класс
-   медиа-плитки, это правило уедет туда. */
+   медиа-плитки, эти правила уедут туда. */
+.quick-settings-grid .cc-media-tile .cc-media-play {
+    background-color: #ffc799;
+    color: #1a1a1a;
+}
+
+.quick-settings-grid .cc-media-tile .cc-media-play:hover {
+    background-color: #e8ae7a;
+}
+
 .cc-media-tile .cc-media-play .cc-media-button-icon {
-    color: #ffc799;
+    color: #1a1a1a;
 }
