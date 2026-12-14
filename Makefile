@@ -238,6 +238,26 @@ uninstall-qs:
 check-qs:
 	@./qs-control-center/check.sh
 
+# Расширение Shell: своё размытие панели, поповеров, быстрых настроек и dash
+# (см. vesper-blur/README.md). Blur my Shell остаётся только для окон приложений.
+VESPER_BLUR_EXT := $(HOME)/.local/share/gnome-shell/extensions/vesper-blur@hatebyfate
+
+# CSS у расширения пока нет — копируются только metadata.json и *.js.
+# check.sh запускается через sh: git не всегда сохраняет бит исполнения.
+install-vesper-blur:
+	@mkdir -p $(VESPER_BLUR_EXT)
+	cp vesper-blur/metadata.json vesper-blur/*.js $(VESPER_BLUR_EXT)/
+	-gnome-extensions enable vesper-blur@hatebyfate
+	@echo "расширение: $(VESPER_BLUR_EXT)"
+	@echo "откат: gnome-extensions disable vesper-blur@hatebyfate"
+
+uninstall-vesper-blur:
+	-gnome-extensions disable vesper-blur@hatebyfate
+	rm -rf $(VESPER_BLUR_EXT)
+
+check-vesper-blur:
+	@sh ./vesper-blur/check.sh
+
 # midmove на Wayland: то же перетаскивание kitty средней кнопкой, но через
 # расширение Shell (compositor), а не XTest. Ставится рядом с X11-бинарником,
 # они не конфликтуют: на X11 расширение просто не загрузится.
@@ -327,4 +347,5 @@ clean:
         hold-mutter unhold-mutter \
         control-center install-control-center check-control-center \
         hold-control-center unhold-control-center \
-        theme theme-dry theme-check
+        theme theme-dry theme-check \
+        install-vesper-blur uninstall-vesper-blur check-vesper-blur
