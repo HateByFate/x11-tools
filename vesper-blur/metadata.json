@@ -1,0 +1,8 @@
+{
+  "uuid": "vesper-blur@hatebyfate",
+  "name": "Vesper Blur",
+  "description": "Размытие поверхностей GNOME Shell (панель, поповеры, быстрые настройки, dash) через публичный Shell.BlurEffect. Часть проекта x11-tools.",
+  "version": 1,
+  "shell-version": ["48"],
+  "url": "https://github.com/HateByFate/x11-tools"
+}
