@@ -32,6 +32,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -1266,9 +1267,21 @@ def short_diff(old, new, limit=60):
 
 
 def backup(paths):
+    # Микросекунды в имени и суффикс при совпадении: параллельные --apply
+    # в одну секунду не затирают бэкапы друг друга.
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    target = BACKUP_ROOT / stamp
-    target.mkdir(parents=True, exist_ok=True)
+    micro = (time.time_ns() // 1000) % 1000000
+    base = "%s-%06d" % (stamp, micro)
+    BACKUP_ROOT.mkdir(parents=True, exist_ok=True)
+    suffix = 0
+    while True:
+        name = base if suffix == 0 else "%s-%d" % (base, suffix)
+        target = BACKUP_ROOT / name
+        try:
+            target.mkdir()
+            break
+        except FileExistsError:
+            suffix += 1
     names = []
     for path in paths:
         flat = str(path).replace("/", "__")
@@ -1279,11 +1292,18 @@ def backup(paths):
 
 def write_atomic(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(content, encoding="utf-8")
-    if path.exists():
-        shutil.copymode(path, tmp)
-    os.replace(tmp, path)
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp",
+                                    dir=str(path.parent))
+    tmp = Path(tmp_name)
+    try:
+        os.close(fd)
+        tmp.write_text(content, encoding="utf-8")
+        if path.exists():
+            shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def main():
