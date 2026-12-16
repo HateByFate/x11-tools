@@ -226,6 +226,10 @@ projects edit gnome-tools        # карточка проекта в ~/debian-a
   (`qs-glass-dark.png`, `qs-glass-light.png`, scene-версии; генератор `make_qs.py`);
   отличия от текущего кода — `qs-control-center/README.md` → «Дизайн-референс:
   мокапы qs-glass v3».
+- Мокапы «Настроек» GNOME (не QS, согласование до переноса в патчи):
+  `~/debian-assistant/mockups/settings/` — 25 страниц (`png/`, `svg/`,
+  `settings-index.png`, генератор `make_settings.py`); полное состояние и
+  дизайн-система — `~/debian-assistant/docs/settings-mockups.md`.
 - Тема окружения — `theme/tokens.toml` + `theme/gen.py` (`make theme`,
   `make theme-check`); конфиги kitty/GTK/Qt/Firefox только генерируются.
   В `~/.config/gtk-4.0/gtk.css` секция 4 (переходы) и блок
