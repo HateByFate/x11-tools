@@ -182,6 +182,12 @@ gnome-extensions enable  qs-control-center@hatebyfate
 `0:00` и пустую заливку. Времена форматируются `M:SS` (`1:24` / `4:32`),
 заливка прогресса 5 px — по доле `позиция / длительность`.
 
+**Приватные поля `MprisPlayer`.** Поля `_playerProxy` и `_busName` у
+`MprisPlayer` приватные (публичного API для прокси/`Metadata` в Shell 48 нет,
+см. ревью). Чтение обёрнуто в `try/catch`: если Shell сменит внутренности,
+тайл деградирует до `0:00` без падения. Свой D-Bus-адаптер означал бы отказ
+от штатного `MprisSource`.
+
 Нет игрока — тайла нет вовсе (не пустая плашка): `_destroyMediaTile()`
 убирает ребёнка из сетки и вызывает `_arrange()`, раскладка схлопывается.
 `disable()` отписывается от источника, уничтожает тайл и обнуляет список
@@ -190,7 +196,12 @@ gnome-extensions enable  qs-control-center@hatebyfate
 **Обложка.** `St.Icon` с `Gio.FileIcon`: St грузит пиксели асинхронно через
 свой кэш текстур, Shell не блокируется. Нет `mpris:artUrl`, битая ссылка или
 нет gvfs для `http(s)` — остаётся `fallback_icon_name`
-(`audio-x-generic-symbolic`).
+(`audio-x-generic-symbolic`). `mpris:artUrl` пропадает из `Metadata` и у
+того же трека (Firefox шлёт `PropertiesChanged` без него при смене
+`Rate`/`PlaybackStatus`), поэтому плитка помнит трек (`title` +
+исполнители) и URL: без URL у того же трека обложку не трогает, а при
+повторе того же URL не переставляет `gicon` (иначе St.Icon заново грузит
+текстуру и обложка мигает).
 
 **Стили.** Палитра в расширении почти не дублируется: класс `quick-toggle`
 на тайле даёт фон, радиус и высоту из темы `kitty-glass-shell`,

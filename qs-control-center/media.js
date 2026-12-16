@@ -71,8 +71,18 @@ export const CcMediaTile = GObject.registerClass({
         this._player = null;
         this._timerId = 0;
         this._generation = 0;
+        // Ключ трека (title + исполнители): при его смене позиция сбрасывается.
+        this._trackKey = null;
         this._duration = 0;
         this._position = 0;
+        // Запрос Position асинхронен: пока ответ не пришёл, второй не шлём;
+        // requestId отличает ответ от запросов прошлого игрока/поколения.
+        this._positionPending = false;
+        this._positionRequestId = 0;
+        // Что сейчас показано на обложке: key трека и URL. Нужны, чтобы не
+        // дёргать St.Icon без причины (см. _updateCover).
+        this._coverUrl = null;
+        this._coverTrackKey = null;
 
         // Обложка 78 px слева, по центру высоты.
         this._cover = new St.Icon({
@@ -212,10 +222,16 @@ export const CcMediaTile = GObject.registerClass({
 
         this._stopTimer();
         this._generation++;
+        // Ответ Position от прошлого игрока не должен сбросить флаг нового.
+        this._positionPending = false;
+        this._positionRequestId++;
         this._player?.disconnectObject(this);
         this._player = player ?? null;
         this._duration = 0;
         this._position = 0;
+        this._trackKey = null;
+        // Новый игрок — своя обложка: не наследуем «последнюю» от прошлого.
+        this._coverTrackKey = null;
 
         if (this._player)
             this._player.connectObject('changed', () => this._sync(), this);
@@ -241,11 +257,20 @@ export const CcMediaTile = GObject.registerClass({
         const artists = Array.isArray(player.trackArtists)
             ? player.trackArtists.join(', ')
             : '';
+        // Ключ трека: title + исполнители. trackid у Firefox постоянный,
+        // поэтому по нему смену трека не отследить.
+        const trackKey = `${title}\u0000${artists}`;
+        // Смена трека у того же плеера — позиция прошлого трека не годится;
+        // пересчёт отображения сделает _updateLength → _updateProgress ниже.
+        if (trackKey !== this._trackKey) {
+            this._trackKey = trackKey;
+            this._position = 0;
+        }
 
         this._title.text = title;
         this._artists.text = artists;
         this._artists.visible = artists !== '';
-        this._updateCover(player.trackCoverUrl);
+        this._updateCover(player.trackCoverUrl, trackKey);
 
         const playing = player.status === 'Playing';
         this._playIcon.icon_name = playing
@@ -262,7 +287,25 @@ export const CcMediaTile = GObject.registerClass({
         this._syncPositionPolicy();
     }
 
-    _updateCover(url) {
+    _updateCover(url, trackKey) {
+        // Firefox (и не только) шлёт PropertiesChanged с Metadata без
+        // mpris:artUrl при смене Rate/PlaybackStatus того же трека: если
+        // слепо ставить gicon = null, обложка «мигает» — появляется и
+        // пропадает до следующего Metadata с artUrl. Пока трек тот же,
+        // отсутствие URL трактуем как «обложку не менять».
+        if (!url && trackKey === this._coverTrackKey)
+            return;
+
+        this._coverTrackKey = trackKey;
+
+        // Тот же URL (повторный 'changed' без смены обложки) — не трогаем
+        // St.Icon: он сбрасывает текстуру и грузит её заново даже для
+        // нового Gio.FileIcon с тем же путём.
+        if (url === this._coverUrl)
+            return;
+
+        this._coverUrl = url ?? null;
+
         let gicon = null;
 
         if (url) {
@@ -345,7 +388,7 @@ export const CcMediaTile = GObject.registerClass({
      */
     _fetchPosition() {
         const player = this._player;
-        if (!player)
+        if (!player || this._positionPending)
             return;
 
         const proxy = player._playerProxy;
@@ -355,6 +398,10 @@ export const CcMediaTile = GObject.registerClass({
             return;
 
         const generation = this._generation;
+        // Запрос в полёте один: флаг снимает только ответ на него (тот же
+        // requestId), иначе поздний ответ старого игрока снял бы новый.
+        const requestId = ++this._positionRequestId;
+        this._positionPending = true;
 
         try {
             Gio.DBus.session.call(
@@ -368,6 +415,8 @@ export const CcMediaTile = GObject.registerClass({
                 -1,
                 null,
                 (connection, result) => {
+                    if (requestId === this._positionRequestId)
+                        this._positionPending = false;
                     if (generation !== this._generation)
                         return;
 
@@ -396,6 +445,8 @@ export const CcMediaTile = GObject.registerClass({
                 });
         } catch (e) {
             // Нет сессионной шины/объект уже уничтожен — просто без позиции.
+            if (requestId === this._positionRequestId)
+                this._positionPending = false;
         }
     }
 
