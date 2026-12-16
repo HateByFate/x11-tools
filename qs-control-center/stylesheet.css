@@ -64,3 +64,209 @@
 .cc-media-tile .cc-media-play .cc-media-button-icon {
     color: #1a1a1a;
 }
+
+/* ── Этап D: редизайн по мокапам qs-glass v3 (2026-12-16) ───────────────
+   Пилюли/плитки/слайдеры и нижний ряд целиком — в теме (@theme:shell-* из
+   theme/tokens.toml, секции [metrics].qs_*). Здесь — только то, что ставит
+   app.js: шапка, переключатели, подпись «Настройки», проценты слайдеров,
+   разделитель и кнопки нижнего ряда (классы cc-*). Цвета — Vesper:
+   text #e9e9ee, янтарь #ffc799, красный #ff8080, зелёный #86e3a1. */
+
+/* Шапка 36 px: монитор + «Рабочий стол» | точка + «Активно». */
+.quick-settings-grid .cc-header {
+    min-height: 36px;
+    spacing: 6px;
+}
+
+.cc-header-icon {
+    icon-size: 19px;
+    color: #e9e9ee;
+}
+
+.cc-header-title {
+    font-size: 0.92em;
+    font-weight: 500;
+    color: #e9e9ee;
+}
+
+.cc-header-divider {
+    width: 1px;
+    height: 16px;
+    margin: 0 8px 0 14px;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.cc-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background-color: #86e3a1;
+}
+
+.cc-header-status {
+    font-size: 0.86em;
+    font-weight: 500;
+    color: rgba(233, 233, 238, 0.65);
+}
+
+/* Внутренний зазор плитки: круг значка 40 px и текст / текст и стрелка.
+   У плиток 8 px, чтобы подписи «Не беспокоить»/«Тёмный стиль» влезали. */
+.quick-settings-grid .cc-tile-box {
+    spacing: 8px;
+}
+
+/* Заголовки плиток-переключателей: SF Pro Text 11 шире Cantarell из мокапа,
+   при 14px «Не беспокоить»/«Тёмный стиль» не влезали; 12.5px — та же
+   ширина ~98px, что в мокапе. Только внутри cc-tile-box, чтобы не трогать
+   медиа-тайл. */
+.quick-settings-grid .cc-tile-box .quick-toggle-title {
+    font-size: 12.5px;
+}
+
+.quick-settings-grid .cc-slider-box {
+    spacing: 10px;
+}
+
+/* macOS-переключатель 40×24: дорожка 40×24, две распорки по 3 px, бегунок 18. */
+.quick-settings-grid .cc-switch {
+    min-width: 40px;
+    max-width: 40px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0;
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+
+.quick-settings-grid .cc-switch-pad {
+    min-width: 3px;
+    max-width: 3px;
+    min-height: 1px;
+    max-height: 1px;
+}
+
+.quick-settings-grid .quick-toggle:checked .cc-switch {
+    background-color: rgba(26, 26, 26, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(26, 26, 26, 0.12);
+}
+
+.quick-settings-grid .cc-switch-knob {
+    min-width: 18px;
+    max-width: 18px;
+    min-height: 18px;
+    max-height: 18px;
+    border-radius: 9px;
+    background-color: #e9e9ee;
+}
+
+.quick-settings-grid .quick-toggle:checked .cc-switch-knob {
+    background-color: #ffffff;
+}
+
+/* Процент справа у слайдеров (значения обновляет app.js). */
+.quick-settings-grid .cc-slider-value {
+    min-width: 36px;
+    font-size: 0.82em;
+    font-weight: 500;
+    color: rgba(233, 233, 238, 0.60);
+}
+
+/* Нижний ряд 64 px: пилюля «Настройки» 184×56, разделитель 1×34,
+   снимок/блокировка 54, питание 66 с красным оттенком и ореолом. */
+.quick-settings-grid .quick-settings-system-item {
+    height: 64px;
+    min-height: 64px;
+    padding: 0;
+    background-color: transparent;
+}
+
+.quick-settings-grid .cc-system-box {
+    spacing: 12px;
+}
+
+.quick-settings-grid .cc-system-divider {
+    width: 1px;
+    height: 34px;
+    margin-left: 10px;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-settings {
+    min-width: 184px;
+    max-width: 184px;
+    min-height: 56px;
+    max-height: 56px;
+    padding: 0;
+    border-radius: 20px;
+    background-color: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-settings:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.quick-settings-grid .cc-settings-content {
+    spacing: 10px;
+}
+
+.quick-settings-grid .cc-settings-icon {
+    icon-size: 18px;
+    padding: 9px;
+    margin-left: 10px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #e9e9ee;
+}
+
+.quick-settings-grid .cc-settings-label {
+    font-size: 14px;
+    font-weight: 600;
+    margin-right: 10px;
+    color: #e9e9ee;
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-shot,
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-lock {
+    min-width: 54px;
+    max-width: 54px;
+    min-height: 54px;
+    max-height: 54px;
+    padding: 0;
+    border-radius: 27px;
+    background-color: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+    color: #e9e9ee;
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-shot:hover,
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-lock:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-shot StIcon,
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-lock StIcon {
+    icon-size: 22px;
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-power {
+    min-width: 66px;
+    max-width: 66px;
+    min-height: 66px;
+    max-height: 66px;
+    padding: 0;
+    border-radius: 33px;
+    background-color: rgba(255, 128, 128, 0.15);
+    box-shadow: 0 0 0 3px rgba(255, 128, 128, 0.18),
+                inset 0 0 0 1px rgba(255, 128, 128, 0.55);
+    color: #ffa3a3;
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-power:hover {
+    background-color: rgba(255, 128, 128, 0.22);
+}
+
+.quick-settings-grid .quick-settings-system-item .icon-button.cc-system-power StIcon {
+    icon-size: 27px;
+}

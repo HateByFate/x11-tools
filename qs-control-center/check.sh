@@ -80,14 +80,27 @@ else
     printf '  skip синтаксис JS: node не установлен\n'
 fi
 
-# Задача 19: у «Режима питания» двухстрочная подпись, ему нужна полная ширина,
-# и вид плитки должен пересчитываться на каждом arrange (иначе он навсегда
-# остаётся 'other' и плитка уезжает в конец сетки).
-if sed -n '/FULL_WIDTH = new Set/,/^]/p' "$DIR/app.js" 2>/dev/null \
+# Задача 30 (мокап qs-glass v3): «Режим питания» убран из ORDER/FULL_WIDTH,
+# а сама плитка скрыта в _decorate()/_hideItem(); в сетке её быть не должно.
+if sed -n '/const ORDER = \[/,/^\];/p' "$DIR/app.js" 2>/dev/null \
         | grep -q "'power'"; then
-    ok "power в FULL_WIDTH (плитка полной ширины)"
+    bad "power всё ещё в ORDER — плитка «Режим питания» попадёт в сетку"
 else
-    bad "power нет в FULL_WIDTH — подпись «Режим питания» обрежется"
+    ok "power убран из ORDER (мокап qs-glass v3)"
+fi
+
+if grep -q '_hideItem' "$DIR/app.js" 2>/dev/null; then
+    ok "плитка power скрывается (_hideItem)"
+else
+    bad "нет _hideItem — «Режим питания» не скрыт"
+fi
+
+# Задача 30: шапка по мокапу — свой виджет cc-header в сетке.
+if grep -q 'cc-header' "$DIR/app.js" 2>/dev/null &&
+   grep -q 'cc-header' "$DIR/stylesheet.css" 2>/dev/null; then
+    ok "шапка cc-header (app.js + stylesheet.css)"
+else
+    bad "нет шапки cc-header"
 fi
 
 if grep -q 'item\._ccKind = this\._classify(item)' "$DIR/app.js" 2>/dev/null; then
@@ -145,12 +158,17 @@ else
     bad "через 5 с в журнале нет 'arrange' — сетка не перестроена"
 fi
 
-# Признак живого распознавания: строка arrange содержит "power(power-profile…)".
-# "other(power-profile…)" — старый код с закэшированным видом.
-if wait_journal 'qs-control-center: arrange.*power(power-profile'; then
-    ok "power-плитка распознана как power (журнал arrange)"
+# Признак нового редизайна: в строке arrange есть шапка и своя плитка DND.
+if wait_journal 'qs-control-center: arrange.*header('; then
+    ok "шапка и новые плитки в раскладке (журнал arrange)"
 else
-    bad "через 5 с в журнале arrange нет power(...) — вид плитки не пересчитался"
+    bad "через 5 с в журнале arrange нет header( — старый код или шапка не добавилась"
+fi
+
+if wait_journal 'qs-control-center: arrange.*dnd('; then
+    ok "плитка «Не беспокоить» в раскладке (журнал arrange)"
+else
+    bad "через 5 с в журнале arrange нет dnd( — CcDndToggle не добавлен"
 fi
 
 # Источник MPRIS создаётся при каждом включении; строка есть и без игрока.

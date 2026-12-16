@@ -729,12 +729,15 @@ class Theme:
         qs_padding = m.get("qs_padding", "12px")
         qs_spacing = m.get("qs_spacing", "12px")
         toggle_radius = m.get("qs_toggle_radius", "20px")
-        toggle_width = m.get("qs_toggle_width", "15em")
-        toggle_height = m.get("qs_toggle_height", "6.2em")
-        icon_size = m.get("qs_icon_size", "1.35em")
-        icon_pad = m.get("qs_icon_pad", "13px")
-        slider_height = m.get("qs_slider_height", "10px")
+        toggle_width = m.get("qs_toggle_width", "224px")
+        toggle_height = m.get("qs_toggle_height", "74px")
+        icon_size = m.get("qs_icon_size", "18px")
+        icon_pad = m.get("qs_icon_pad", "11px")
+        slider_height = m.get("qs_slider_height", "8px")
         handle_radius = m.get("qs_handle_radius", "8px")
+        slider_pill = m.get("qs_slider_pill_height", "52px")
+        slider_icon_size = m.get("qs_slider_icon_size", "18px")
+        slider_icon_pad = m.get("qs_slider_icon_pad", "9px")
 
         popup = self.resolve("rgba(popover, alpha.shell_menu)")
         rim = self.resolve("rgba(rim.color, rim.alpha)")
@@ -750,6 +753,7 @@ class Theme:
         subtitle_active = self.resolve("rgba(accent_fg, 0.75)")
         focus = self.resolve("rgba(accent, 0.55)")
         separator = self.resolve("rgba(accent_fg, 0.30)")
+        white = self.resolve("white")
 
         return "\n".join([
             SHELL_BEGIN + " ──────────────────────────────────────────────",
@@ -793,6 +797,7 @@ class Theme:
             ".quick-menu-toggle {",
             "\tmin-width: %s;" % toggle_width,
             "\tmax-width: %s;" % toggle_width,
+            "\tmin-height: %s;" % toggle_height,
             "}",
             "",
             "/* внутренняя плитка сплита не диктует ширину: делит её со стрелкой */",
@@ -815,6 +820,7 @@ class Theme:
             "}",
             "",
             ".quick-toggle .quick-toggle-title {",
+            "\tfont-size: 14px;",
             "\tfont-weight: 600;",
             "}",
             "",
@@ -892,14 +898,43 @@ class Theme:
             "\tbackground-color: %s;" % tile_hover,
             "}",
             "",
-            "/* слайдеры громкости/яркости: высокая пилюля с янтарным заполнением */",
-            ".quick-slider .slider-bin {",
-            "\tpadding: 9px 12px;",
+            "/* слайдеры громкости/яркости: пилюля 52 px, полоса 8 px, ручка 16 px,",
+            "   круг значка 36 px — из [metrics].qs_slider_* (мокап qs-glass v3) */",
+            ".quick-slider {",
+            "\tmin-height: %s;" % slider_pill,
+            "\tpadding: 0 %s;" % qs_padding,
+            "\tborder-radius: %s;" % toggle_radius,
             "\tbackground-color: %s;" % tile,
-            "\tborder-radius: 20px;",
+            "}",
+            "",
+            ".quick-slider:hover {",
+            "\tbackground-color: %s;" % tile_hover,
+            "}",
+            "",
+            ".quick-slider .icon-button {",
+            "\tpadding: %s;" % slider_icon_pad,
+            "\tborder-radius: 999px;",
+            "\tbackground-color: %s;" % icon_bg,
+            "\tbox-shadow: none;",
+            "}",
+            "",
+            ".quick-slider .icon-button:hover {",
+            "\tbackground-color: %s;" % tile_hover,
+            "}",
+            "",
+            ".quick-slider .icon-button StIcon {",
+            "\ticon-size: %s;" % slider_icon_size,
+            "}",
+            "",
+            ".quick-slider .slider-bin {",
+            "\tpadding: 0;",
+            "\tmargin: 0;",
+            "\tbackground-color: transparent;",
+            "\tborder-radius: 0;",
             "}",
             "",
             ".quick-slider .slider {",
+            "\tcolor: %s;" % white,
             "\t-barlevel-height: %s;" % slider_height,
             "\t-barlevel-border-width: 0px;",
             "\t-barlevel-background-color: %s;" % tile_hover,

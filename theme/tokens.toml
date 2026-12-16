@@ -111,12 +111,15 @@ qs_radius        = "28px"   # меню быстрых настроек (Shell)
 qs_padding       = "12px"
 qs_spacing       = "12px"
 qs_toggle_radius = "20px"   # переключатели QS
-qs_toggle_width  = "15em"   # плитка; шире 12em — подписи не обрезаются
-qs_toggle_height = "6.2em"  # плитка как в CC: примерно 2:1, а не плоская капсула
-qs_icon_size     = "1.35em" # значок в плитке
-qs_icon_pad      = "13px"   # кружок-подложка вокруг значка
-qs_slider_height = "10px"   # высота полосы громкости/яркости
-qs_handle_radius = "8px"    # ползунок слайдера
+qs_toggle_width  = "224px"  # плитка: панель 484 = 12 + 224 + 12 + 224 + 12
+qs_toggle_height = "74px"   # плитка по мокапу qs-glass v3 (2 колонки × 224)
+qs_icon_size     = "18px"   # значок в плитке (круг 40 px = 18 + 11×2)
+qs_icon_pad      = "11px"   # кружок-подложка вокруг значка
+qs_slider_height = "8px"    # полоса громкости/яркости по мокапу v3
+qs_handle_radius = "8px"    # ползунок 16 px (радиус 8)
+qs_slider_pill_height = "52px"  # пилюля слайдера целиком
+qs_slider_icon_size   = "18px"  # значок слайдера (круг 36 = 18 + 9×2)
+qs_slider_icon_pad    = "9px"
 
 # ── «Настройки»: слой приложения (X-7) ──────────────────────────────
 # Не отдельная палитра: цвета ссылаются на [base], чтобы окно не
