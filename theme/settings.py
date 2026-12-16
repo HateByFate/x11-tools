@@ -33,30 +33,29 @@ def values_from_tokens(theme):
     metrics = settings["metrics"]
     motion = theme.tokens["motion"]
 
+    # Цвета — под своим именем ([settings.colors]: text, accent, ...).
     values = {}
     for key, expr in colors.items():
         values[key] = theme.resolve(expr)
 
+    # Типографика: text/display/fallback/body/... -> font_*,
+    # w_regular/w_medium/w_semibold -> weight_*.
+    for key, value in type_.items():
+        if key.startswith("w_"):
+            values["weight_" + key[2:]] = value
+        else:
+            values["font_" + key] = value
+
+    # Метрики — под своим именем ([settings.metrics]: card_radius, ...).
+    # Имена не должны пересекаться с цветами — проверяем здесь.
+    metrics_keys = set(metrics)
+    clash = metrics_keys & set(colors)
+    if clash:
+        raise KeyError("токены [settings.colors] и [settings.metrics] "
+                       "столкнулись по именам: %s" % ", ".join(sorted(clash)))
+    values.update(metrics)
+
     values.update({
-        "font_text": type_["text"],
-        "font_display": type_["display"],
-        "font_fallback": type_["fallback"],
-        "font_body": type_["body"],
-        "font_small": type_["small"],
-        "font_group": type_["group"],
-        "font_title": type_["title"],
-        "font_display_lg": type_["display_lg"],
-        "weight_regular": type_["w_regular"],
-        "weight_medium": type_["w_medium"],
-        "weight_semibold": type_["w_semibold"],
-        "sidebar_width": metrics["sidebar_width"],
-        "card_radius": metrics["card_radius"],
-        "row_radius": metrics["row_radius"],
-        "control_radius": metrics["control_radius"],
-        "dialog_radius": metrics["dialog_radius"],
-        "row_min_height": metrics["row_min_height"],
-        "space_4": metrics["space_4"],
-        "icon_circle": metrics["icon_circle"],
         "motion_fast": str(motion["fast_ms"]) if motion.get("enabled", True) else "0",
         "motion_base": str(motion["base_ms"]) if motion.get("enabled", True) else "0",
         "motion_ease": motion["ease"],

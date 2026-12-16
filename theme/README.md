@@ -8,7 +8,7 @@ Telegram Desktop**.
 ```
 tokens.toml   палитра: фон #101010, поверхности, текст, янтарь #ffc799, ANSI
 gen.py        чтение токенов, перекраска и запись конфигов (Python 3.11+, stdlib)
-settings.css  шаблон компонентного слоя «Настроек» (X-7)
+settings.css  шаблон компонентного слоя «Настроек» (X-7, X-9 этап 1)
 settings.py   подстановка [settings] и блок @theme:settings-* в gtk.css
 tset.py       одно значение из GUI: стекло и прозрачности (ставится как theme-tset)
 ```
@@ -71,15 +71,69 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 тему Shell нужно перечитать: переключить
 `org.gnome.shell.extensions.user-theme name` на пустое и обратно.
 
-## Слой «Настройки» (X-7)
+## Слой «Настройки» (X-7, X-9 этап 1)
 
 `settings.py` читает секцию `[settings]` (цвета ссылаются на `[base]`, чтобы
 окно не выпадало из темы) и подставляет их в `settings.css`. Готовый блок
 `@theme:settings-begin … @theme:settings-end` дописывается в конец
 `~/.config/gtk-4.0/gtk.css`; `gen.py` его не трогает. В блоке — типографика
-окна Настроек, карточки, состояния и переиспользуемые классы `cc-*` для
-будущей главной страницы. Область — `navigation-split-view` и `cc-*`,
-Nautilus не задевается.
+окна Настроек, карточки, состояния и переиспользуемые классы `cc-*`.
+Область — `navigation-split-view` и `cc-*`, Nautilus не задевается.
+
+Значения — дизайн-система мокапов
+(`~/debian-assistant/docs/settings-mockups.md` → «Дизайн-система мокапов»):
+
+- `[settings.colors]` — фон `#0f0f10`, карточка `#161616` (градиент
+  `#1a1a1a→#161616`, кромка `rgba(255,255,255,.04)`), сильная карточка
+  `#18181a` (`#1e1e20→#18181a`, кромка `.075`), текст `#ededf0`, muted
+  `#85858c`, значение `#c2c2c8`, dim `#c0c0c6`, акцент `#ffc799`
+  (`accent_soft` `.11`), success `#9ad6b0`, danger `#f08c8c`, а также
+  градиенты/кромки свитча, слайдера, сегментов, кнопок, плитки, свотчей
+  и сайдбара. Где значение есть в `[base]` — ссылка на токен
+  (`accent`, `accent_fg`, `white`, `surface_alt`, `hover`, `border`…).
+- `[settings.type]` — Cantarell / Noto Sans / DejaVu Sans; заголовок
+  страницы 27/600, подзаголовок 12.8, подпись группы 12.8/600, строка
+  13.8/500, подзаголовок строки 11.8, значение 12.6/500, значение
+  слайдера 13/600, пилюля 11.5/600, кнопка 12.4/600.
+  `settings.py` отображает `type` в плейсхолдеры `font_*`, веса `w_*` →
+  `weight_*`.
+- `[settings.metrics]` — строка 50 (46–62), отступы 18, кружок иконки 32
+  (глиф 17, зазор 12), свитч 42×24 (бегунок 17.6), слайдер 5 (бегунок 16,
+  ореол 3.5), сегменты 32/r10 (внутренний r7.5), кнопка 34, пилюля 25/r12.5,
+  радио 17.2/8.8, шеврон 14, свотч 17/шаг 28/кольцо 25, плитка r12.
+  Имена цветов и метрик не должны пересекаться — `settings.py` проверяет
+  это при генерации.
+
+### Классы компонентов `cc-*`
+
+| Класс | Что это | Где используется |
+| --- | --- | --- |
+| `.cc-card`, `.cc-card-strong` | карточка обычная / сильная (градиент, r16, кромка) | `cc-overview*` (X-7), эталоны X-9 этапов 2–4 |
+| `.cc-group`, `.cc-group-label`, `.cc-group-label-right` | группа: подпись 12.8/600 и карточка под ней; ссылка справа («Добавить…») | каркас и страницы этапов 3–4 |
+| `.cc-row`, `.cc-row-compact`, `.cc-row-tall`, `.cc-row-separator` | строка h50 (46–62), отступы 18, разделитель `.04` | строки карточек (X-9) |
+| `.cc-row-title`, `.cc-row-subtitle`, `.cc-row-value` | тексты строки 13.8/500, 11.8 muted, 12.6/500 | строки карточек |
+| `.cc-icon-circle`, `.cc-icon-circle-accent`, `.cc-icon-glyph`, `.cc-icon-gap` | кружок 32 + глиф 17 (обычный и янтарный), зазор 12 | строки с иконкой, `cc-tile-icon` |
+| `.cc-pill`, `.cc-pill-neutral`, `.cc-pill-accent`, `.cc-pill-success`, `.cc-pill-dot` | пилюля h25 r12.5: neutral/база, accent, success с точкой | шапки страниц X-7/X-8, `display_status_chip`, эталоны |
+| `.cc-tile`, `.cc-tile-icon`, `.cc-tile-icon-accent`, `.cc-tile-title`, `.cc-tile-value` | плитка быстрого перехода (мягкий градиент, r12) | «Обзор» X-7, «Полезные настройки» X-9 |
+| `.cc-page-title`, `.cc-page-subtitle` | заголовок 27/600 и подзаголовок 12.8 | шапка страниц X-7/X-8 и эталонов |
+| `.cc-section-title` | алиас подписи группы 12.8/600 `#c0c0c6` | «Обзор» X-7 |
+| `.cc-value`, `.cc-muted`, `.cc-accent` | значение 12.6/500, приглушённый, янтарный текст | «Обзор» X-7 |
+| `.cc-segments`, `.cc-segment`, `.cc-segment-active` | сегменты: контейнер r10, выбранный `accent_soft` + янтарная кромка | «Масштаб», «Оформление» и др. |
+| `.cc-switch`, `.cc-switch-knob`, `.cc-switch-on` (+ `switch.cc-switch > slider`) | свитч 42×24: ON-градиент/ореол, OFF-дорожка | строки с переключателем; работает на `GtkSwitch` и на своём боксе |
+| `.cc-slider`, `.cc-slider-value` (+ `scale.cc-slider trough/highlight/slider/value`) | слайдер: трек 5px, заливка-градиент, бегунок 16px с ореолом, значение 13/600 | «Громкость», «Прозрачность», «Скорость» |
+| `.cc-button`, `.cc-button-accent`, `.cc-button-secondary` | кнопка-пилюля h34: янтарь/`#1a1a1a` или secondary `.07` | «Проверить обновления», «Сменить пароль…» и др. |
+| `.cc-radio`, `.cc-radio-on`, `.cc-radio-dot` | радио: кольцо 17.2 и точка 8.8 янтарь | «Питание», выбор режима |
+| `.cc-chevron` | шеврон 14 `#85858c` | правый край строк с переходом |
+| `.cc-swatch`, `.cc-swatch-selected`, `.cc-swatch-row` | свотч 17 (r8.5), выбранный с кольцом r12.5, шаг 28 | «Акцентный цвет» |
+| `.cc-monitor-preview-*`, `.cc-monitor-bezel/screen/led` | превью монитора (X-7) | «Дисплеи» |
+| `.cc-status-card`, `.cc-device-icon`, `.cc-status-name`, `.cc-status-meta` | карточка устройства на «Обзоре» (X-7) | «Обзор» |
+| `.cc-metric`, `.cc-metric-value`, `.cc-metric-label` | метрика ресурсов (X-7) | «Обзор» |
+| `.cc-category-card`, `.cc-category-title`, `.cc-category-row`, `.cc-more` | карточка категории (X-7) | «Обзор» |
+| `.cc-title-pill`, `.cc-search-bar`, `.cc-sidebar-sep`, `.overview-header` | существующие селекторы патчей X-7/X-8 — сохранены | окно Настроек |
+
+Патчи X-7/X-8 завязаны на старые имена (`cc-title-pill`, `cc-search-bar`,
+`cc-overview*`, `cc-pill`, `cc-card`, `cc-tile`, группа «Тема») — они сохранены,
+переоформлены только значения.
 
 ```sh
 make theme          # gen.py + settings.py
