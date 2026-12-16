@@ -1,4 +1,4 @@
-/* Компонентный слой «Настроек» (X-7).
+/* Компонентный слой «Настроек» (X-7, X-9 этап 1).
  *
  * Это шаблон: theme/settings.py подставляет токены [settings] из
  * tokens.toml и дописывает готовый блок @theme:settings-* в
@@ -6,35 +6,93 @@
  *
  * Область — окно gnome-control-center: navigation-split-view и классы
  * cc-*. Остальные приложения (Nautilus и т. д.) не задеваются.
+ * Значения — дизайн-система мокапов: ~/debian-assistant/docs/settings-mockups.md
+ * → «Дизайн-система мокапов».
  */
 
 /* ── 1. Палитра слоя ─────────────────────────────────────────────── */
+@define-color cc_window {{window}};
 @define-color cc_surface {{surface}};
 @define-color cc_card {{card}};
+@define-color cc_card_top {{card_top}};
+@define-color cc_card_strong {{card_strong}};
+@define-color cc_card_strong_top {{card_strong_top}};
 @define-color cc_hover {{hover}};
 @define-color cc_border {{border}};
 @define-color cc_border_strong {{border_strong}};
+@define-color cc_border_soft {{border_soft}};
+@define-color cc_border_card_strong {{border_card_strong}};
 @define-color cc_text {{text}};
 @define-color cc_text_dim {{text_dim}};
 @define-color cc_text_muted {{text_muted}};
+@define-color cc_dim {{dim}};
 @define-color cc_accent {{accent}};
+@define-color cc_accent_hover {{accent_hover}};
+@define-color cc_accent_pressed {{accent_pressed}};
 @define-color cc_accent_soft {{accent_soft}};
+@define-color cc_accent_border {{accent_border}};
 @define-color cc_on_accent {{on_accent}};
 @define-color cc_success {{success}};
+@define-color cc_success_fg {{success_fg}};
+@define-color cc_success_soft {{success_soft}};
+@define-color cc_success_border {{success_border}};
 @define-color cc_danger {{danger}};
+@define-color cc_neutral_soft {{neutral_soft}};
+@define-color cc_neutral_border {{neutral_border}};
+@define-color cc_icon_bg {{icon_bg}};
+@define-color cc_icon_fg {{icon_fg}};
+@define-color cc_icon_accent_bg {{icon_accent_bg}};
+@define-color cc_tile_top {{tile_top}};
+@define-color cc_tile_bottom {{tile_bottom}};
+@define-color cc_tile_border {{tile_border}};
+@define-color cc_switch_on_top {{switch_on_top}};
+@define-color cc_switch_on_bottom {{switch_on_bottom}};
+@define-color cc_switch_on_border {{switch_on_border}};
+@define-color cc_switch_on_glow {{switch_on_glow}};
+@define-color cc_switch_on_knob {{switch_on_knob}};
+@define-color cc_switch_off_track {{switch_off_track}};
+@define-color cc_switch_off_border {{switch_off_border}};
+@define-color cc_switch_off_knob {{switch_off_knob}};
+@define-color cc_slider_track {{slider_track}};
+@define-color cc_slider_fill_top {{slider_fill_top}};
+@define-color cc_slider_fill_bottom {{slider_fill_bottom}};
+@define-color cc_slider_knob {{slider_knob}};
+@define-color cc_slider_knob_border {{slider_knob_border}};
+@define-color cc_slider_glow {{slider_glow}};
+@define-color cc_segment_bg {{segment_bg}};
+@define-color cc_segment_border {{segment_border}};
+@define-color cc_secondary_bg {{secondary_bg}};
+@define-color cc_secondary_border {{secondary_border}};
+@define-color cc_secondary_hover {{secondary_hover}};
+@define-color cc_radio_off_border {{radio_off_border}};
+@define-color cc_sidebar_active_bg {{sidebar_active_bg}};
+@define-color cc_sidebar_icon {{sidebar_icon}};
+@define-color cc_sidebar_text {{sidebar_text}};
+@define-color cc_sidebar_active_text {{sidebar_active_text}};
+
+/* ── 1a. Фон окна «Настроек» ────────────────────────────────────── */
+/* @cc_window (#0f0f10) — фон окна из мокапов. У корневого окна
+   (AdwApplicationWindow) своего класса нет, а window.background задел бы
+   Nautilus; поэтому красим корневой виджет содержимого окна —
+   navigation-split-view — и его navigation-view. */
+navigation-split-view,
+navigation-split-view navigation-view {
+  background-color: @cc_window;
+  background-image: none;
+}
 
 /* ── 2. Типографика ─────────────────────────────────────────────── */
-/* SF Pro уже стоит в системе (font-name), но окно Настроек задаёт
-   шкалу явно: иначе заголовки, группы и строки одного размера. */
+/* Cantarell — как в мокапах; fallback Noto Sans/DejaVu Sans. */
 navigation-split-view,
 .cc-title-pill,
 .cc-search-bar {
-  font-family: "{{font_text}}", "{{font_fallback}}";
+  font-family: "{{font_text}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
   font-size: {{font_body}};
+  color: @cc_text;
 }
 
 .cc-title-pill > label {
-  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
   font-size: {{font_title}};
   font-weight: {{weight_semibold}};
   letter-spacing: 0.01em;
@@ -42,43 +100,41 @@ navigation-split-view,
 
 navigation-split-view headerbar windowtitle label.title,
 navigation-split-view headerbar .title {
-  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
   font-size: {{font_title}};
   font-weight: {{weight_semibold}};
 }
 
-/* заголовок группы-карточки: тише, чем заголовок страницы */
+/* заголовок группы-карточки: 12.8/600 #c0c0c6 */
 navigation-split-view preferencesgroup > box > box.header label.heading {
-  font-family: "{{font_display}}", "{{font_fallback}}";
-  font-size: {{font_group}};
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
+  font-size: {{font_group_label}};
   font-weight: {{weight_semibold}};
-  color: @cc_text;
-  opacity: 0.9;
+  color: @cc_dim;
 }
 
 navigation-split-view preferencesgroup > box > box.header label.dimmed {
-  font-size: {{font_small}};
+  font-size: {{font_page_subtitle}};
   color: @cc_text_muted;
 }
 
-/* строка настройки: название и пояснение — разные уровни */
+/* строка настройки: 13.8/500 и подзаголовок 11.8 #85858c */
 navigation-split-view preferencesgroup row label.title {
-  font-size: {{font_body}};
+  font-size: {{font_row_title}};
   font-weight: {{weight_medium}};
   color: @cc_text;
 }
 
 navigation-split-view preferencesgroup row label.subtitle {
-  font-size: {{font_small}};
+  font-size: {{font_row_subtitle}};
   color: @cc_text_muted;
 }
 
 /* ── 3. Карточки и группы ───────────────────────────────────────── */
-/* Заливка уже задана секцией 6; здесь — тонкая кромка, чтобы карточка
-   читалась на графите без тяжёлой тени. */
+/* Обычная карточка: градиент #1a1a1a→#161616, кромка rgba(255,255,255,.04). */
 navigation-split-view preferencesgroup list,
 navigation-split-view preferencesgroup .boxed-list {
-  box-shadow: inset 0 0 0 1px alpha(@cc_border, 0.5);
+  box-shadow: inset 0 0 0 1px @cc_border_soft;
 }
 
 /* Карточка сайдбара — на самом ScrolledWindow, а не на viewport: тогда
@@ -113,16 +169,19 @@ navigation-split-view .cc-sidebar-sep {
 }
 
 navigation-split-view list.navigation-sidebar > row,
-navigation-split-view preferencesgroup row {
+navigation-split-view preferencesgroup row,
+.cc-row {
   transition: background-color {{motion_fast}}ms {{motion_ease}},
               color {{motion_fast}}ms {{motion_ease}};
 }
 
-navigation-split-view preferencesgroup row:hover {
+navigation-split-view preferencesgroup row:hover,
+.cc-row:hover {
   background-color: alpha(@cc_text, 0.055);
 }
 
-navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
+navigation-split-view preferencesgroup row.activatable:focus:not(:selected),
+.cc-row:focus {
   box-shadow: inset 0 0 0 2px @cc_accent;
 }
 
@@ -136,32 +195,136 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
   font-size: {{font_small}};
 }
 
-/* ── 5. Переиспользуемые компоненты (для «Обзора», этап 2) ─────── */
-/* Это не оформление существующих виджетов libadwaita, а язык, на
-   котором собирается главная: карточка, плитка, заголовок страницы,
-   пилюля состояния. Все значения — из [settings]. */
+/* ── 5. Переиспользуемые компоненты (X-9 этап 1) ─────────────────
+ * Язык компонентов по мокапам. Значения — из [settings.colors],
+ * [settings.type], [settings.metrics].
+ */
+
+/* Карточка: обычная (градиент #1a1a1a→#161616) и сильная
+   (градиент #1e1e20→#18181a). Радиус 16, кромка 1 px. */
 .cc-card {
   background-color: @cc_card;
+  background-image: linear-gradient(180deg, @cc_card_top, @cc_card);
   border-radius: {{card_radius}};
-  box-shadow: inset 0 0 0 1px alpha(@cc_border, 0.5);
+  box-shadow: inset 0 0 0 1px @cc_border_soft;
 }
 
 .cc-card:hover {
+  background-image: none;
   background-color: @cc_hover;
 }
 
-.cc-tile {
-  background-color: alpha(@cc_text, 0.035);
+.cc-card-strong {
+  background-color: @cc_card_strong;
+  background-image: linear-gradient(180deg, @cc_card_strong_top, @cc_card_strong);
   border-radius: {{card_radius}};
-  box-shadow: inset 0 0 0 1px alpha(@cc_border, 0.45);
+  box-shadow: inset 0 0 0 1px @cc_border_card_strong;
+}
+
+.cc-card-strong:hover {
+  background-image: none;
+  background-color: @cc_hover;
+}
+
+/* Группа: подпись 12.8/600 #c0c0c6 и карточка под ней. */
+.cc-group {
+  padding: 0;
+}
+
+.cc-group-label {
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
+  font-size: {{font_group_label}};
+  font-weight: {{weight_semibold}};
+  color: @cc_dim;
+  margin-bottom: 8px;
+}
+
+.cc-group-label-right {
+  font-size: {{font_small}};
+  font-weight: {{weight_medium}};
+  color: @cc_text_muted;
+}
+
+/* Строка карточки: h 50 (46–62), отступы 18, разделитель .04. */
+.cc-row {
+  min-height: {{row_height}};
+  padding: 0 {{row_padding}};
+  color: @cc_text;
+}
+
+.cc-row-compact {
+  min-height: {{row_min_height}};
+}
+
+.cc-row-tall {
+  min-height: {{row_max_height}};
+}
+
+.cc-row-separator {
+  min-height: 1px;
+  margin: 0 {{space_4}};
+  background-color: @cc_border_soft;
+}
+
+.cc-row-title {
+  font-size: {{font_row_title}};
+  font-weight: {{weight_medium}};
+  color: @cc_text;
+}
+
+.cc-row-subtitle {
+  font-size: {{font_row_subtitle}};
+  color: @cc_text_muted;
+}
+
+.cc-row-value {
+  font-size: {{font_value}};
+  font-weight: {{weight_medium}};
+  color: @cc_text_dim;
+}
+
+/* Иконка строки: кружок 32 r=16, глиф 17 #c4c4cb; акцентный вариант —
+   янтарный кружок/глиф. */
+.cc-icon-circle {
+  min-width: {{icon_circle}};
+  min-height: {{icon_circle}};
+  border-radius: 999px;
+  background-color: @cc_icon_bg;
+  color: @cc_icon_fg;
+  -gtk-icon-size: {{icon_glyph}};
+}
+
+.cc-icon-circle-accent {
+  min-width: {{icon_circle}};
+  min-height: {{icon_circle}};
+  border-radius: 999px;
+  background-color: @cc_icon_accent_bg;
+  color: @cc_accent;
+  -gtk-icon-size: {{icon_glyph}};
+}
+
+.cc-icon-glyph {
+  min-width: {{icon_glyph}};
+  min-height: {{icon_glyph}};
+  -gtk-icon-size: {{icon_glyph}};
+}
+
+.cc-icon-gap {
+  margin-right: {{icon_gap}};
+}
+
+/* Плитка быстрого перехода: мягкий градиент, r 12, кромка .065. */
+.cc-tile {
+  background-image: linear-gradient(180deg, @cc_tile_top, @cc_tile_bottom);
+  border-radius: {{tile_radius}};
+  box-shadow: inset 0 0 0 1px @cc_tile_border;
   padding: {{space_4}};
   transition: background-color {{motion_base}}ms {{motion_ease}},
               box-shadow {{motion_base}}ms {{motion_ease}};
 }
 
 .cc-tile:hover {
-  background-color: alpha(@cc_text, 0.06);
-  box-shadow: inset 0 0 0 1px alpha(@cc_accent, 0.35);
+  box-shadow: inset 0 0 0 1px @cc_accent_border;
 }
 
 .cc-tile:focus {
@@ -172,32 +335,40 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
   min-width: {{icon_circle}};
   min-height: {{icon_circle}};
   border-radius: 999px;
-  background-color: alpha(@cc_accent, 0.12);
+  background-color: @cc_icon_bg;
+  color: @cc_icon_fg;
+  -gtk-icon-size: {{icon_glyph}};
+}
+
+.cc-tile-icon-accent {
+  background-color: @cc_icon_accent_bg;
   color: @cc_accent;
 }
 
+/* Заголовок и подзаголовок страницы. */
 .cc-page-title {
-  font-family: "{{font_display}}", "{{font_fallback}}";
-  font-size: {{font_display_lg}};
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
+  font-size: {{font_page_title}};
   font-weight: {{weight_semibold}};
+  letter-spacing: -0.3px;
   color: @cc_text;
 }
 
 .cc-page-subtitle {
-  font-size: {{font_small}};
+  font-size: {{font_page_subtitle}};
   color: @cc_text_muted;
 }
 
 .cc-section-title {
-  font-family: "{{font_display}}", "{{font_fallback}}";
-  font-size: {{font_group}};
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
+  font-size: {{font_group_label}};
   font-weight: {{weight_semibold}};
-  color: @cc_text;
-  opacity: 0.9;
+  color: @cc_dim;
 }
 
 .cc-value {
-  font-size: {{font_small}};
+  font-size: {{font_value}};
+  font-weight: {{weight_medium}};
   color: @cc_text_dim;
 }
 
@@ -209,20 +380,300 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
   color: @cc_accent;
 }
 
-.cc-pill {
-  border-radius: 999px;
-  padding: 4px 10px;
-  background-color: alpha(@cc_text, 0.06);
+/* Пилюли: h 25, r 12.5; три тона — neutral (база), accent, success. */
+.cc-pill,
+.cc-pill-neutral {
+  min-height: {{pill_height}};
+  border-radius: {{pill_radius}};
+  padding: 0 11px;
+  background-color: @cc_neutral_soft;
+  border: 1px solid @cc_neutral_border;
   color: @cc_text_dim;
-  font-size: {{font_small}};
+  font-size: {{font_pill}};
+  font-weight: {{weight_semibold}};
 }
 
 .cc-pill-accent {
+  min-height: {{pill_height}};
+  border-radius: {{pill_radius}};
+  padding: 0 11px;
+  background-color: @cc_accent_soft;
+  border: 1px solid @cc_accent_border;
+  color: @cc_accent;
+  font-size: {{font_pill}};
+  font-weight: {{weight_semibold}};
+}
+
+.cc-pill-success {
+  min-height: {{pill_height}};
+  border-radius: {{pill_radius}};
+  padding: 0 11px;
+  background-color: @cc_success_soft;
+  border: 1px solid @cc_success_border;
+  color: @cc_success_fg;
+  font-size: {{font_pill}};
+  font-weight: {{weight_semibold}};
+}
+
+.cc-pill-dot {
+  min-width: 6px;
+  min-height: 6px;
   border-radius: 999px;
-  padding: 4px 10px;
+  background-color: @cc_success;
+  margin-right: 6px;
+}
+
+/* Сегменты: контейнер r 10, выбранный — accent_soft + янтарная кромка. */
+.cc-segments {
+  min-height: {{segment_height}};
+  padding: {{segment_pad}};
+  border-radius: {{segment_radius}};
+  background-color: @cc_segment_bg;
+  box-shadow: inset 0 0 0 1px @cc_segment_border;
+}
+
+.cc-segment {
+  min-height: 26px;
+  padding: 0 13px;
+  border: none;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  border-radius: {{segment_inner_radius}};
+  color: @cc_text_muted;
+  font-size: {{font_small}};
+  font-weight: {{weight_medium}};
+}
+
+.cc-segment:checked,
+.cc-segment-active {
   background-color: @cc_accent_soft;
   color: @cc_accent;
-  font-size: {{font_small}};
+  font-weight: {{weight_semibold}};
+  box-shadow: inset 0 0 0 1px @cc_accent_border;
+}
+
+/* Свитч 42×24: ON — градиент #ffd4ae→#ffb87e, кромка .55, янтарный
+   ореол, бегунок #18181a; OFF — дорожка rgba(255,255,255,.13),
+   бегунок #f4f4f6. Работает и на GtkSwitch (switch.cc-switch), и на
+   самодельном боксе (.cc-switch + .cc-switch-knob). */
+.cc-switch {
+  min-width: {{switch_width}};
+  min-height: {{switch_height}};
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid @cc_switch_off_border;
+  background-color: @cc_switch_off_track;
+  background-image: none;
+  box-shadow: none;
+  transition: background-color {{motion_fast}}ms {{motion_ease}};
+}
+
+.cc-switch-knob {
+  min-width: {{switch_knob_size}};
+  min-height: {{switch_knob_size}};
+  border-radius: 999px;
+  background-color: @cc_switch_off_knob;
+  background-image: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.cc-switch:checked,
+.cc-switch-on {
+  background-image: linear-gradient(180deg, @cc_switch_on_top, @cc_switch_on_bottom);
+  border-color: @cc_switch_on_border;
+  box-shadow: 0 0 0 2px @cc_switch_on_glow;
+}
+
+.cc-switch:checked .cc-switch-knob,
+.cc-switch-on .cc-switch-knob {
+  background-color: @cc_switch_on_knob;
+}
+
+switch.cc-switch > slider {
+  min-width: {{switch_knob_size}};
+  min-height: {{switch_knob_size}};
+  margin: 2.2px;
+  border: none;
+  border-radius: 999px;
+  background-color: @cc_switch_off_knob;
+  background-image: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+switch.cc-switch:checked > slider {
+  background-color: @cc_switch_on_knob;
+}
+
+/* Слайдер: полоса 5 px (трек .11, заливка #ffd6b1→#ffb57a), бегунок
+   16 px белый с янтарным ореолом, значение 13/600 #ededf0. */
+.cc-slider track,
+.cc-slider-track {
+  min-height: {{slider_height}};
+  border: none;
+  border-radius: 999px;
+  background-color: @cc_slider_track;
+  background-image: none;
+  box-shadow: none;
+}
+
+.cc-slider fill,
+.cc-slider-fill {
+  border: none;
+  border-radius: 999px;
+  background-color: @cc_slider_fill_bottom;
+  background-image: linear-gradient(90deg, @cc_slider_fill_top, @cc_slider_fill_bottom);
+}
+
+.cc-slider-knob,
+.cc-slider slider {
+  min-width: {{slider_knob_size}};
+  min-height: {{slider_knob_size}};
+  border-radius: 999px;
+  border: 1px solid @cc_slider_knob_border;
+  background-color: @cc_slider_knob;
+  background-image: none;
+  box-shadow: 0 0 0 {{slider_glow_size}} @cc_slider_glow;
+}
+
+scale.cc-slider trough {
+  min-height: {{slider_height}};
+  border: none;
+  border-radius: 999px;
+  background-color: @cc_slider_track;
+  background-image: none;
+  box-shadow: none;
+}
+
+scale.cc-slider trough highlight {
+  min-height: {{slider_height}};
+  border: none;
+  border-radius: 999px;
+  background-color: @cc_slider_fill_bottom;
+  background-image: linear-gradient(90deg, @cc_slider_fill_top, @cc_slider_fill_bottom);
+}
+
+scale.cc-slider trough slider {
+  min-width: {{slider_knob_size}};
+  min-height: {{slider_knob_size}};
+  margin: -6px 0;
+  border-radius: 999px;
+  border: 1px solid @cc_slider_knob_border;
+  background-color: @cc_slider_knob;
+  background-image: none;
+  box-shadow: 0 0 0 {{slider_glow_size}} @cc_slider_glow;
+}
+
+scale.cc-slider value {
+  font-size: {{font_slider_value}};
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+.cc-slider-value {
+  font-size: {{font_slider_value}};
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+/* Кнопка-пилюля h 34: accent (янтарь / #1a1a1a) и secondary
+   (rgba(255,255,255,.07)). */
+.cc-button {
+  min-height: {{button_height}};
+  padding: 0 {{space_4}};
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-image: none;
+  box-shadow: none;
+  font-size: {{font_button}};
+  font-weight: {{weight_semibold}};
+  transition: background-color {{motion_fast}}ms {{motion_ease}};
+}
+
+.cc-button-secondary {
+  min-height: {{button_height}};
+  padding: 0 {{space_4}};
+  border-radius: 999px;
+  border: 1px solid @cc_secondary_border;
+  background-color: @cc_secondary_bg;
+  background-image: none;
+  box-shadow: none;
+  color: @cc_text;
+  font-size: {{font_button}};
+  font-weight: {{weight_semibold}};
+}
+
+.cc-button-secondary:hover {
+  background-color: @cc_secondary_hover;
+}
+
+.cc-button-accent {
+  min-height: {{button_height}};
+  padding: 0 {{space_4}};
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-color: @cc_accent;
+  background-image: none;
+  box-shadow: none;
+  color: @cc_on_accent;
+  font-size: {{font_button}};
+  font-weight: {{weight_semibold}};
+}
+
+.cc-button-accent:hover {
+  background-color: @cc_accent_hover;
+}
+
+.cc-button-accent:active {
+  background-color: @cc_accent_pressed;
+}
+
+/* Радио: кольцо 17.2 (r 8.6) / точка 8.8 (r 4.4) янтарь. */
+.cc-radio {
+  min-width: {{radio_size}};
+  min-height: {{radio_size}};
+  border-radius: 999px;
+  border: {{radio_border}} solid @cc_radio_off_border;
+  background-color: transparent;
+  background-image: none;
+}
+
+.cc-radio:checked,
+.cc-radio-on {
+  border-color: @cc_accent;
+}
+
+.cc-radio-dot {
+  min-width: {{radio_dot}};
+  min-height: {{radio_dot}};
+  border-radius: 999px;
+  background-color: @cc_accent;
+}
+
+/* Шеврон: 14 px, #85858c. */
+.cc-chevron {
+  min-width: {{chevron_size}};
+  min-height: {{chevron_size}};
+  -gtk-icon-size: {{chevron_size}};
+  color: @cc_text_muted;
+}
+
+/* Свотчи: круг r 8.5 (17 px), шаг 28, выбранный — кольцо r 12.5. */
+.cc-swatch {
+  min-width: {{swatch_size}};
+  min-height: {{swatch_size}};
+  border-radius: 999px;
+  margin: 0 5.5px;
+  box-shadow: inset 0 0 0 1px @cc_border_soft;
+}
+
+.cc-swatch-selected,
+.cc-swatch:checked {
+  box-shadow: 0 0 0 3.2px @cc_card, 0 0 0 4.8px @cc_accent;
+}
+
+.cc-swatch-row {
+  padding: 0 6px;
 }
 
 /* Превью монитора в карточке «Монитор» (X-7 этап 3, шаг B): «экран»
@@ -273,11 +724,11 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
   min-height: 44px;
   padding: 10px;
   border-radius: 999px;
-  background-color: alpha(@cc_accent, 0.10);
+  background-color: @cc_icon_accent_bg;
 }
 
 .cc-status-name {
-  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
   font-size: 16px;
   font-weight: {{weight_semibold}};
   color: @cc_text;
@@ -311,7 +762,7 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
 }
 
 .cc-category-title {
-  font-family: "{{font_display}}", "{{font_fallback}}";
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
   font-size: {{font_body}};
   font-weight: {{weight_semibold}};
   color: @cc_text;
@@ -341,13 +792,23 @@ navigation-split-view preferencesgroup row.activatable:focus:not(:selected) {
 
 /* кнопка «О системе» — та же пилюля, но кликабельная */
 button.cc-pill {
-  background-color: alpha(@cc_text, 0.06);
-  border: none;
+  background-color: @cc_neutral_soft;
+  border: 1px solid @cc_neutral_border;
   box-shadow: none;
 }
 
 button.cc-pill:hover {
   background-color: alpha(@cc_text, 0.10);
+}
+
+button.cc-pill-accent {
+  background-color: @cc_accent_soft;
+  border: 1px solid @cc_accent_border;
+  box-shadow: none;
+}
+
+button.cc-pill-accent:hover {
+  background-color: alpha(@cc_accent, 0.16);
 }
 
 /* узкая шапка «Обзора» нужна только в свёрнутом окне: в широком её
@@ -362,6 +823,7 @@ button.cc-pill:hover {
 /* ── 7. Состояния и доступность ─────────────────────────────────── */
 /* disabled — не исчезает, но теряет контраст; ошибка — красная кромка. */
 .cc-card:disabled,
+.cc-card-strong:disabled,
 .cc-tile:disabled {
   opacity: 0.4;
 }
