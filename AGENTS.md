@@ -222,6 +222,10 @@ projects edit gnome-tools        # карточка проекта в ~/debian-a
 
 - Задачи проекта — `task project:gnome-tools list` (Vikunja: `projects sync`);
   файлов-карточек в репозитории нет, план — `docs/PLAN.md`.
+- QS-редизайн (X-4c): целевой вид — мокапы `~/debian-assistant/mockups/qs-glass/`
+  (`qs-glass-dark.png`, `qs-glass-light.png`, scene-версии; генератор `make_qs.py`);
+  отличия от текущего кода — `qs-control-center/README.md` → «Дизайн-референс:
+  мокапы qs-glass v3».
 - Тема окружения — `theme/tokens.toml` + `theme/gen.py` (`make theme`,
   `make theme-check`); конфиги kitty/GTK/Qt/Firefox только генерируются.
   В `~/.config/gtk-4.0/gtk.css` секция 4 (переходы) и блок
