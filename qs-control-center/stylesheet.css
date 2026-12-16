@@ -7,12 +7,15 @@
 .quick-settings-grid.cc-grid {
 }
 
-/* Медиа-тайл (этап C).
-   Фон, радиус и высоту плитка берёт из класса quick-toggle темы, подписи — из
+/* Медиа-тайл (этап C, вид по мокапу qs-glass v3).
+   Одна строка во всю ширину (2 колонки × 1 ряд): обложка 78 px слева по
+   центру, центральная колонка (название/исполнитель/прогресс 5 px с временами
+   `1:24` / `4:32`), кнопки 36/48/36 справа (play — янтарный круг 48 px).
+   Фон, радиус и высота плитки — из класса quick-toggle темы, подписи — из
    quick-toggle-title / -subtitle, кнопки — из icon-button (кружки как у
    системных кнопок QS) и message-media-control (:insensitive). Наш CSS —
-   только геометрия и один цвет: янтарный круг play (отдельного токена
-   медиа-плитки в @theme:shell-* пока нет).
+   геометрия и палитра Vesper: text #e9e9ee, янтарь #ffc799, accent_fg
+   #1a1a1a, hover #e8ae7a.
 
    Отступы между детьми задаются здесь, а не в JS: у St.BoxLayout в Shell 48
    нет свойства spacing (только orientation/vertical), spacing — CSS-свойство. */
@@ -25,19 +28,64 @@
     spacing: 12px;
 }
 
+/* Центральная колонка: обложка/контент 78 px + padding 12 px = 102 px тайла.
+   Справа margin 12 px + spacing 12 px = 24 px до кнопок, как на мокапе:
+   ширина прогресса 460 - 24 - 78 - 136 - 24 - 12 = 186 px. */
 .cc-media-content {
-    spacing: 4px;
+    spacing: 0;
+    margin: 0 12px 0 0;
+}
+
+.quick-settings-grid .cc-media-tile .cc-media-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #e9e9ee;
+    margin: 0 0 3px 0;
+}
+
+.quick-settings-grid .cc-media-tile .cc-media-artist {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(233, 233, 238, 0.62);
+    margin: 0 0 10px 0;
+}
+
+.cc-media-progress-track {
+    height: 5px;
+    min-height: 5px;
+    max-height: 5px;
+    border-radius: 99px;
+    background-color: rgba(233, 233, 238, 0.14);
+    margin: 0 0 4px 0;
+}
+
+.cc-media-progress-fill {
+    height: 5px;
+    min-height: 5px;
+    max-height: 5px;
+    border-radius: 99px;
+    background-color: #ffc799;
+}
+
+.cc-media-times {
+    spacing: 6px;
+}
+
+.cc-media-time {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: rgba(233, 233, 238, 0.60);
+}
+
+.cc-media-cover {
+    icon-size: 78px;
 }
 
 .cc-media-controls {
     spacing: 8px;
 }
 
-.cc-media-cover {
-    icon-size: 72px;
-}
-
-/* Кружок 36 px: значок 20 px + padding 8 px. */
+/* Кружок 36 px: значок 20 px + padding 8 px; play — 48 px (22 + 13×2). */
 .cc-media-button {
     padding: 8px;
     border-radius: 99px;
@@ -53,6 +101,7 @@
    -st-accent-color — отдельная задача. Когда в теме появится класс
    медиа-плитки, эти правила уедут туда. */
 .quick-settings-grid .cc-media-tile .cc-media-play {
+    padding: 13px;
     background-color: #ffc799;
     color: #1a1a1a;
 }
@@ -61,7 +110,8 @@
     background-color: #e8ae7a;
 }
 
-.cc-media-tile .cc-media-play .cc-media-button-icon {
+.quick-settings-grid .cc-media-tile .cc-media-play .cc-media-button-icon {
+    icon-size: 22px;
     color: #1a1a1a;
 }
 

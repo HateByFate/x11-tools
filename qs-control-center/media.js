@@ -1,17 +1,25 @@
-// media.js — медиа-тайл меню быстрых настроек (этап C).
+// media.js — медиа-тайл меню быстрых настроек (этап C, вид по мокапу v3).
 //
 // Данные берутся из штатного MprisSource/MprisPlayer
-// (resource:///org/gnome/shell/ui/mpris.js, GNOME Shell 48): своего D-Bus-кода
-// нет. Сигналы источника ('player-added' / 'player-removed') слушает app.js —
-// он же решает, какого игрока показывать и когда тайл убирать; плитка
-// показывает одного игрока и подписывается на его 'changed'.
+// (resource:///org/gnome/shell/ui/mpris.js, GNOME Shell 48): своего
+// D-Bus-прокси плеера нет. Сигналы источника ('player-added' /
+// 'player-removed') слушает app.js — он же решает, какого игрока показывать и
+// когда тайл убирать; плитка показывает одного игрока и подписывается на его
+// 'changed'.
 //
-// Вид: плитка — то же стекло, что у переключателей QS (класс quick-toggle даёт
-// фон, радиус и высоту из темы kitty-glass-shell), подписи — quick-toggle-title
-// / -subtitle, кнопки — кружки как у системных icon-button (класс icon-button)
-// плюс message-media-control для :insensitive. Собственные классы cc-media-*
-// задают размеры (36 px кружок, значок 20 px), отступы и один цвет — янтарный
-// круг play; остальная палитра приходит из темы.
+// У MprisPlayer в Shell 48 нет ни позиции, ни длины трека (проверено по
+// mpris.js в libshell-16.so: только canPlay/status/trackArtists/trackTitle/
+// trackCoverUrl/canGoNext/canGoPrevious и сигнал changed). Длина берётся из
+// Metadata['mpris:length'] (прокси плеера, в микросекундах), позиция —
+// Properties.Get('Position') того же MPRIS-объекта: Position не приходит в
+// PropertiesChanged, поэтому пока тайл видим и трек играет, опрашивается
+// таймером раз в секунду; в disable()/destroy() таймер снимается.
+//
+// Вид: одна строка во всю ширину (2 колонки × 1 ряд, 102 px):
+// обложка 78 px слева по центру | название/исполнитель/прогресс 5 px с
+// временами `1:24` / `4:32` | кнопки 36/48/36 справа (play — янтарный круг).
+// Фон, радиус и подписи — из темы (+ классы quick-toggle), собственные классы
+// cc-media-* задают геометрию и палитру Vesper.
 //
 // Обложка — Gio.FileIcon в St.Icon: St грузит его асинхронно через свой кэш
 // текстур, Shell не блокируется; при ошибке (нет файла, нет gvfs для http)
@@ -22,6 +30,7 @@
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -30,6 +39,20 @@ const stamp = globalThis.__qsCcStamp ?? '0';
 
 // Заглушка обложки: плееры без mpris:artUrl и битые ссылки.
 const COVER_FALLBACK_ICON = 'audio-x-generic-symbolic';
+const MPRIS_OBJECT_PATH = '/org/mpris/MediaPlayer2';
+const MPRIS_PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
+const POSITION_POLL_MS = 1000;
+
+/** Секунды → `M:SS` (как на мокапе: `1:24`, `4:32`). */
+function formatTime(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0)
+        seconds = 0;
+
+    const total = Math.floor(seconds);
+    const minutes = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${minutes}:${String(secs).padStart(2, '0')}`;
+}
 
 export const CcMediaTile = GObject.registerClass({
     GTypeName: `QsCcMediaTile_${stamp}`,
@@ -46,8 +69,12 @@ export const CcMediaTile = GObject.registerClass({
         });
 
         this._player = null;
+        this._timerId = 0;
+        this._generation = 0;
+        this._duration = 0;
+        this._position = 0;
 
-        // Обложка слева, как в Control Center: название и кнопки справа.
+        // Обложка 78 px слева, по центру высоты.
         this._cover = new St.Icon({
             style_class: 'cc-media-cover',
             fallback_icon_name: COVER_FALLBACK_ICON,
@@ -55,13 +82,12 @@ export const CcMediaTile = GObject.registerClass({
         });
         this.add_child(this._cover);
 
+        // Центральная колонка: название, исполнитель, прогресс, времена.
         const content = new St.BoxLayout({
             style_class: 'cc-media-content',
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            // FILL, а не CENTER: контент занимает всю высоту тайла (он 2×2),
-            // поэтому ряд кнопок с y_expand прижимается к низу (см. controls).
-            y_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.CENTER,
         });
         this.add_child(content);
 
@@ -81,16 +107,50 @@ export const CcMediaTile = GObject.registerClass({
         this._artists.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         content.add_child(this._artists);
 
+        // Прогресс 5 px: дорожка тянется на ширину колонки, заливка — по доле
+        // позиции; ширину заливки ставит _updateProgress() (CSS style).
+        this._progressTrack = new St.BoxLayout({
+            style_class: 'cc-media-progress-track',
+            orientation: Clutter.Orientation.HORIZONTAL,
+            x_expand: true,
+        });
+        this._progressFill = new St.Widget({
+            style_class: 'cc-media-progress-fill',
+            y_expand: true,
+        });
+        this._progressTrack.add_child(this._progressFill);
+        this._progressTrack.connect('notify::width',
+            () => this._updateProgress());
+        content.add_child(this._progressTrack);
+
+        // Времена: слева прошло, справа длительность.
+        const times = new St.BoxLayout({
+            style_class: 'cc-media-times',
+            orientation: Clutter.Orientation.HORIZONTAL,
+            x_expand: true,
+        });
+        this._elapsedLabel = new St.Label({
+            style_class: 'cc-media-time cc-media-elapsed',
+            text: '0:00',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.START,
+        });
+        this._durationLabel = new St.Label({
+            style_class: 'cc-media-time cc-media-duration',
+            text: '0:00',
+            x_align: Clutter.ActorAlign.END,
+        });
+        times.add_child(this._elapsedLabel);
+        times.add_child(this._durationLabel);
+        content.add_child(times);
+
+        // Кнопки 36/48/36 справа, по центру высоты тайла.
         const controls = new St.BoxLayout({
             style_class: 'cc-media-controls',
             orientation: Clutter.Orientation.HORIZONTAL,
-            x_align: Clutter.ActorAlign.START,
-            y_align: Clutter.ActorAlign.END,
-            // Забирает остаток высоты контента (над ним только подписи), а
-            // y_align END опускает ряд кнопок к низу тайла.
-            y_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
         });
-        content.add_child(controls);
+        this.add_child(controls);
 
         this._prevButton = this._addButton(controls,
             'media-skip-backward-symbolic', 'Предыдущий трек',
@@ -104,12 +164,21 @@ export const CcMediaTile = GObject.registerClass({
             () => this._player?.next());
 
         this._playIcon = this._playButton.child;
+
+        // Позицию опрашиваем только пока тайл на сцене и трек играет.
+        this.connect('notify::mapped', () => this._syncPositionPolicy());
+        this.connect('destroy', () => {
+            this._stopTimer();
+            this._generation++;
+            this._player?.disconnectObject(this);
+            this._player = null;
+        });
     }
 
     /**
      * Кнопка-значок без подписи: круглый фон, hover и :insensitive — из темы
      * (icon-button + message-media-control), размеры кружка и значка — из
-     * stylesheet.css (cc-media-button / -icon).
+     * stylesheet.css (cc-media-button / -icon, у play свои 48 px).
      */
     _addButton(parent, iconName, accessibleName, callback) {
         const button = new St.Button({
@@ -141,8 +210,12 @@ export const CcMediaTile = GObject.registerClass({
             return;
         }
 
+        this._stopTimer();
+        this._generation++;
         this._player?.disconnectObject(this);
         this._player = player ?? null;
+        this._duration = 0;
+        this._position = 0;
 
         if (this._player)
             this._player.connectObject('changed', () => this._sync(), this);
@@ -155,10 +228,14 @@ export const CcMediaTile = GObject.registerClass({
 
         if (!player) {
             this.visible = false;
+            this._stopTimer();
             return;
         }
 
         this.visible = true;
+        // 'changed' приходит и при смене трека: старые ответы Position
+        // (запрошенные до неё) должны быть отброшены.
+        this._generation++;
 
         const title = player.trackTitle ?? '';
         const artists = Array.isArray(player.trackArtists)
@@ -180,6 +257,9 @@ export const CcMediaTile = GObject.registerClass({
         // :insensitive рисует тема (как у message-media-control в Shell).
         this._prevButton.reactive = !!player.canGoPrevious;
         this._nextButton.reactive = !!player.canGoNext;
+
+        this._updateLength(player);
+        this._syncPositionPolicy();
     }
 
     _updateCover(url) {
@@ -197,5 +277,150 @@ export const CcMediaTile = GObject.registerClass({
 
         // null — St.Icon покажет fallback_icon_name.
         this._cover.gicon = gicon;
+    }
+
+    /** Длительность трека из Metadata['mpris:length'] (микросекунды). */
+    _updateLength(player) {
+        let lengthUs = 0;
+
+        try {
+            // У MprisPlayer Shell 48 прокси плеера приватный, но это
+            // единственный носитель Metadata; нет прокси — прогресс без длины.
+            const metadata = player._playerProxy?.Metadata;
+            const variant = metadata?.['mpris:length'];
+            if (variant && typeof variant.deepUnpack === 'function')
+                lengthUs = variant.deepUnpack();
+            else if (variant != null)
+                lengthUs = variant;
+        } catch (e) {
+            lengthUs = 0;
+        }
+
+        const seconds = Number(lengthUs) / 1e6;
+        this._duration = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+        this._updateProgress();
+    }
+
+    /** Таймер позиции — только видимый тайл и только Playing. */
+    _syncPositionPolicy() {
+        const player = this._player;
+        const playing = !!player && player.status === 'Playing';
+
+        if (player && this.mapped && playing) {
+            this._startTimer();
+            this._fetchPosition();
+        } else {
+            this._stopTimer();
+            if (player && this.mapped)
+                this._fetchPosition();
+        }
+    }
+
+    _startTimer() {
+        if (this._timerId || !this._player)
+            return;
+
+        this._timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            POSITION_POLL_MS, () => {
+                if (!this._player) {
+                    this._timerId = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                this._fetchPosition();
+                return GLib.SOURCE_CONTINUE;
+            });
+    }
+
+    _stopTimer() {
+        if (!this._timerId)
+            return;
+
+        GLib.source_remove(this._timerId);
+        this._timerId = 0;
+    }
+
+    /**
+     * Position нет в интерфейсе Shell-прокси MprisPlayer и он не приходит в
+     * PropertiesChanged, поэтому читаем его Properties.Get асинхронно.
+     */
+    _fetchPosition() {
+        const player = this._player;
+        if (!player)
+            return;
+
+        const proxy = player._playerProxy;
+        const busName = player._busName ?? proxy?.g_name ??
+            proxy?.g_name_owner;
+        if (!busName)
+            return;
+
+        const generation = this._generation;
+
+        try {
+            Gio.DBus.session.call(
+                busName,
+                MPRIS_OBJECT_PATH,
+                'org.freedesktop.DBus.Properties',
+                'Get',
+                new GLib.Variant('(ss)', [MPRIS_PLAYER_IFACE, 'Position']),
+                new GLib.VariantType('(v)'),
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null,
+                (connection, result) => {
+                    if (generation !== this._generation)
+                        return;
+
+                    let value;
+                    try {
+                        const reply = connection.call_finish(result);
+                        value = reply &&
+                            typeof reply.recursiveUnpack === 'function'
+                            ? reply.recursiveUnpack()
+                            : reply;
+                    } catch (e) {
+                        // Плеер не отдал Position (или исчез) — не падаем.
+                        return;
+                    }
+
+                    if (Array.isArray(value))
+                        value = value[0];
+                    if (value && typeof value.recursiveUnpack === 'function')
+                        value = value.recursiveUnpack();
+
+                    const seconds = Number(value) / 1e6;
+                    if (!Number.isFinite(seconds) || seconds < 0)
+                        return;
+
+                    this._setPosition(seconds);
+                });
+        } catch (e) {
+            // Нет сессионной шины/объект уже уничтожен — просто без позиции.
+        }
+    }
+
+    _setPosition(seconds) {
+        if (this._duration > 0)
+            seconds = Math.min(seconds, this._duration);
+
+        this._position = Math.max(0, seconds);
+        this._updateProgress();
+    }
+
+    _updateProgress() {
+        const duration = this._duration;
+        const shown = duration > 0
+            ? Math.min(this._position, duration)
+            : this._position;
+        const fraction = duration > 0
+            ? Math.min(1, Math.max(0, shown / duration))
+            : 0;
+
+        const trackWidth = this._progressTrack.width || 0;
+        const fillWidth = Math.round(trackWidth * fraction);
+        this._progressFill.style = `width: ${fillWidth}px;`;
+
+        this._elapsedLabel.text = formatTime(shown);
+        this._durationLabel.text = duration > 0 ? formatTime(duration) : '0:00';
     }
 });

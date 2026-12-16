@@ -106,10 +106,9 @@ const FULL_WIDTH = new Set([
     'system',
 ]);
 
-// Плитки высотой в два ряда (медиа-тайл).
-const ROW_SPAN = {
-    media: 2,
-};
+// Плитки высотой больше одного ряда: по мокапу v3 таких нет (медиа-тайл —
+// одна строка 2×1); механизм row-span в layout.js остаётся на будущее.
+const ROW_SPAN = {};
 
 export class App {
     constructor(extension) {
