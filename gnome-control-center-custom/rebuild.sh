@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our18
+OUR=+our19
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -154,6 +154,18 @@ fi
 
 if ! grep -q '^msgid "Theme"$' po/ru.po; then
     patch -p1 --forward < "$HERE/15-po-ru-glass.patch"
+fi
+
+# Каркас окна и монолитный сайдбар (X-9 этап 2): окно 1120×720 (минимум
+# 780×540) с классом cc-window, шапка 56 px без подложки, поиск и профиль
+# закреплены в сайдбаре, навигация прокручивается отдельно. Маркер — класс
+# cc-sidebar-nav в шаблоне окна.
+if ! grep -q 'cc-sidebar-nav' shell/cc-window.ui; then
+    patch -p1 --forward < "$HERE/16-window-sidebar.patch"
+fi
+
+if ! grep -q '^msgid "Local Account"$' po/ru.po; then
+    patch -p1 --forward < "$HERE/16-po-ru-sidebar.patch"
 fi
 
 # Патч, применившийся частично, оставляет *.rej; лучше упасть здесь.

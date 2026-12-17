@@ -112,11 +112,30 @@ else
     bad "в ru .mo нет перевода строк индекса поиска"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'cc-sidebar-nav'; then
+    ok "каркас окна и монолитный сайдбар (X-9 этап 2)"
+else
+    bad "cc-sidebar-nav не найдена — сайдбар стоковый"
+fi
+
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'cc-profile-account'; then
+    ok "сайдбар: поиск и профиль в отдельных зонах (X-9 этап 2)"
+else
+    bad "cc-profile-account не найдена — профиля в сайдбаре нет"
+fi
+
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
-        | grep -q 'Связь'; then
-    ok "перевод заголовков секций («Связь» и др.)"
+        | grep -q 'Подключения'; then
+    ok "перевод заголовков секций («Подключения» и др.)"
 else
     bad "в ru .mo нет заголовков секций"
+fi
+
+if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
+        | grep -q 'Локальная учётная запись'; then
+    ok "перевод профиля сайдбара (X-9 этап 2)"
+else
+    bad "в ru .mo нет подписи профиля сайдбара"
 fi
 
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \

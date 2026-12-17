@@ -130,6 +130,9 @@ GNOME Shell-тему (`~/.local/share/themes/kitty-glass-shell`) генерат�
 | `.cc-metric`, `.cc-metric-value`, `.cc-metric-label` | метрика ресурсов (X-7) | «Обзор» |
 | `.cc-category-card`, `.cc-category-title`, `.cc-category-row`, `.cc-more` | карточка категории (X-7) | «Обзор» |
 | `.cc-title-pill`, `.cc-search-bar`, `.cc-sidebar-sep`, `.overview-header` | существующие селекторы патчей X-7/X-8 — сохранены | окно Настроек |
+| `window.cc-window`, `.cc-sidebar`, `.cc-sidebar-nav`, `.cc-sidebar-search` | фон окна `#101010→#0f0f10` с тёплым пятном, шапка 56 px, монолитный сайдбар (поиск/навигация/профиль) | каркас X-9 этап 2 |
+| `.cc-nav-indicator`, `.cc-profile`, `.cc-profile-avatar`, `.cc-profile-name`, `.cc-profile-account`, `.cc-profile-chevron` | янтарная полоса 3×15 активной строки (r10, подложка `.11`), закреплённый профиль внизу (аватар 34) | сайдбар X-9 этап 2 |
+| `.section-heading label.heading` | заголовок категории: заглавные 10.4/600 `#73737b`, трекинг 0.9 | сайдбар X-9 этап 2 |
 
 Патчи X-7/X-8 завязаны на старые имена (`cc-title-pill`, `cc-search-bar`,
 `cc-overview*`, `cc-pill`, `cc-card`, `cc-tile`, группа «Тема») — они сохранены,

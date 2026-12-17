@@ -1,0 +1,583 @@
+--- a/shell/cc-window.ui
++++ b/shell/cc-window.ui
+@@ -3,6 +3,8 @@
+   <template class="CcWindow" parent="AdwApplicationWindow">
+     <property name="default-width">1120</property>
+     <property name="default-height">720</property>
++    <property name="width-request">780</property>
++    <property name="height-request">540</property>
+     <child>
+       <object class="AdwBreakpoint" id="break_point">
+         <condition>max-width: 900sp</condition>
+@@ -41,21 +43,28 @@
+                 <property name="tooltip-text" translatable="yes">Help</property>
+               </object>
+             </child>
+-            <child type="end">
+-              <object class="GtkRevealer">
+-                <property name="transition-type">slide-left</property>
+-                <property name="reveal-child" bind-source="search_button" bind-property="active" bind-flags="sync-create" />
+-                <child>
+-                  <object class="GtkSearchBar" id="search_bar">
+-                    <property name="valign">center</property>
+-                    <property name="search-mode-enabled" bind-source="search_button" bind-property="active" bind-flags="sync-create|bidirectional" />
++          </object>
++        </child>
++        <property name="content">
++          <object class="AdwNavigationSplitView" id="split_view">
++            <signal name="notify::collapsed" handler="on_split_view_collapsed_changed_cb" object="CcWindow" swapped="yes" />
++
++            <property name="sidebar">
++              <object class="AdwNavigationPage">
++                <property name="title" translatable="yes">Settings</property>
++                <property name="child">
++                  <object class="GtkBox">
++                    <property name="orientation">vertical</property>
+                     <style>
+-                      <class name="cc-search-bar"/>
++                      <class name="cc-sidebar"/>
+                     </style>
+                     <child>
+                       <object class="GtkSearchEntry" id="search_entry">
+-                        <property name="width-request">240</property>
+                         <property name="placeholder-text" translatable="yes">Search settings</property>
++                        <style>
++                          <class name="cc-search-bar"/>
++                          <class name="cc-sidebar-search"/>
++                        </style>
+                         <signal name="activate" handler="search_entry_activate_cb" object="CcWindow" swapped="yes" />
+                         <child>
+                           <object class="GtkEventControllerKey">
+@@ -64,80 +73,163 @@
+                         </child>
+                       </object>
+                     </child>
+-                  </object>
+-                </child>
+-              </object>
+-            </child>
+-            <child type="end">
+-              <object class="GtkToggleButton" id="search_button">
+-                <property name="icon-name">edit-find-symbolic</property>
+-                <property name="tooltip-text" translatable="yes" comments="Translators: this is a verb.">Search</property>
+-              </object>
+-            </child>
+-          </object>
+-        </child>
+-        <property name="content">
+-          <object class="AdwNavigationSplitView" id="split_view">
+-            <signal name="notify::collapsed" handler="on_split_view_collapsed_changed_cb" object="CcWindow" swapped="yes" />
+-
+-            <property name="sidebar">
+-              <object class="AdwNavigationPage">
+-                <property name="title" translatable="yes">Settings</property>
+-                <property name="child">
+-                  <object class="GtkScrolledWindow">
+-                    <property name="hscrollbar-policy">never</property>
+                     <child>
+-                      <object class="GtkBox">
+-                        <property name="orientation">vertical</property>
++                      <object class="GtkOverlay">
++                        <property name="vexpand">True</property>
+                         <child>
+-                          <object class="GtkListBox" id="overview_list">
+-                            <property name="selection-mode">none</property>
++                          <object class="GtkScrolledWindow" id="sidebar_scroll">
++                            <property name="hscrollbar-policy">never</property>
++                            <property name="vscrollbar-policy">automatic</property>
++                            <property name="vexpand">True</property>
+                             <style>
+-                              <class name="navigation-sidebar"/>
+-                              <class name="overview-list"/>
++                              <class name="cc-sidebar-nav"/>
+                             </style>
+                             <child>
+-                              <object class="GtkListBoxRow" id="overview_row">
+-                                <property name="activatable">True</property>
+-                                <style>
+-                                  <class name="overview-row"/>
+-                                </style>
++                              <object class="GtkBox">
++                                <property name="orientation">vertical</property>
+                                 <child>
+-                                  <object class="GtkBox">
+-                                    <property name="spacing">12</property>
+-                                    <property name="margin-start">10</property>
+-                                    <property name="margin-end">10</property>
+-                                    <child>
+-                                      <object class="GtkImage">
+-                                        <property name="icon-name">go-home-symbolic</property>
+-                                      </object>
+-                                    </child>
++                                  <object class="GtkListBox" id="overview_list">
++                                    <property name="selection-mode">none</property>
++                                    <style>
++                                      <class name="navigation-sidebar"/>
++                                      <class name="overview-list"/>
++                                    </style>
+                                     <child>
+-                                      <object class="GtkLabel">
+-                                        <property name="label" translatable="yes">Overview</property>
+-                                        <property name="xalign">0</property>
+-                                        <property name="hexpand">True</property>
++                                      <object class="GtkListBoxRow" id="overview_row">
++                                        <property name="activatable">True</property>
++                                        <style>
++                                          <class name="overview-row"/>
++                                        </style>
++                                        <child>
++                                          <object class="GtkBox">
++                                            <property name="spacing">9</property>
++                                            <child>
++                                              <object class="GtkBox">
++                                                <property name="valign">center</property>
++                                                <style>
++                                                  <class name="cc-nav-indicator"/>
++                                                </style>
++                                              </object>
++                                            </child>
++                                            <child>
++                                              <object class="GtkBox">
++                                                <property name="spacing">12</property>
++                                                <property name="hexpand">True</property>
++                                                <child>
++                                                  <object class="GtkImage">
++                                                    <property name="icon-name">go-home-symbolic</property>
++                                                  </object>
++                                                </child>
++                                                <child>
++                                                  <object class="GtkLabel">
++                                                    <property name="label" translatable="yes">Overview</property>
++                                                    <property name="xalign">0</property>
++                                                    <property name="hexpand">True</property>
++                                                  </object>
++                                                </child>
++                                              </object>
++                                            </child>
++                                          </object>
++                                        </child>
+                                       </object>
+                                     </child>
+                                   </object>
+                                 </child>
++                                <child>
++                                  <object class="CcPanelList" id="panel_list">
++                                    <property name="vexpand">True</property>
++                                    <property name="search-query" bind-source="search_entry" bind-property="text" bind-flags="default" />
++                                    <signal name="show-panel" handler="show_panel_cb" object="CcWindow" swapped="yes" />
++                                  </object>
++                                </child>
+                               </object>
+                             </child>
+                           </object>
+                         </child>
+-                        <child>
+-                          <object class="GtkSeparator">
++                        <child type="overlay">
++                          <object class="GtkBox">
++                            <property name="halign">fill</property>
++                            <property name="valign">start</property>
++                            <property name="can-target">False</property>
+                             <style>
+-                              <class name="cc-sidebar-sep"/>
++                              <class name="cc-sidebar-fade-top"/>
+                             </style>
+                           </object>
+                         </child>
++                        <child type="overlay">
++                          <object class="GtkBox">
++                            <property name="halign">fill</property>
++                            <property name="valign">end</property>
++                            <property name="can-target">False</property>
++                            <style>
++                              <class name="cc-sidebar-fade-bottom"/>
++                            </style>
++                          </object>
++                        </child>
++                      </object>
++                    </child>
++                    <child>
++                      <object class="GtkSeparator">
++                        <style>
++                          <class name="cc-profile-sep"/>
++                        </style>
++                      </object>
++                    </child>
++                    <child>
++                      <object class="GtkButton" id="profile_button">
++                        <style>
++                          <class name="flat"/>
++                          <class name="cc-profile"/>
++                        </style>
++                        <signal name="clicked" handler="on_profile_clicked_cb" object="CcWindow" swapped="yes" />
+                         <child>
+-                          <object class="CcPanelList" id="panel_list">
+-                            <property name="vexpand">True</property>
+-                            <property name="search-mode" bind-source="search_bar" bind-property="search-mode-enabled" bind-flags="bidirectional" />
+-                            <property name="search-query" bind-source="search_entry" bind-property="text" bind-flags="default" />
+-                            <signal name="show-panel" handler="show_panel_cb" object="CcWindow" swapped="yes" />
++                          <object class="GtkBox">
++                            <property name="spacing">9</property>
++                            <property name="valign">center</property>
++                            <child>
++                              <object class="GtkLabel" id="profile_avatar">
++                                <property name="label">H</property>
++                                <property name="halign">center</property>
++                                <property name="valign">center</property>
++                                <style>
++                                  <class name="cc-profile-avatar"/>
++                                </style>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">vertical</property>
++                                <property name="hexpand">True</property>
++                                <property name="valign">center</property>
++                                <property name="spacing">1</property>
++                                <child>
++                                  <object class="GtkLabel" id="profile_name">
++                                    <property name="label">HateByFate</property>
++                                    <property name="xalign">0</property>
++                                    <style>
++                                      <class name="cc-profile-name"/>
++                                    </style>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel" id="profile_account">
++                                    <property name="label" translatable="yes">Local Account</property>
++                                    <property name="xalign">0</property>
++                                    <style>
++                                      <class name="cc-profile-account"/>
++                                    </style>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkImage">
++                                <property name="icon-name">go-next-symbolic</property>
++                                <style>
++                                  <class name="cc-profile-chevron"/>
++                                </style>
++                              </object>
++                            </child>
+                           </object>
+                         </child>
+                       </object>
+--- a/shell/cc-window.c
++++ b/shell/cc-window.c
+@@ -58,8 +58,9 @@
+   CcPanelList       *panel_list;
+   GtkListBox        *overview_list;
+   GtkListBoxRow     *overview_row;
+-  GtkSearchBar      *search_bar;
+   GtkSearchEntry    *search_entry;
++  GtkLabel          *profile_avatar;
++  GtkLabel          *profile_name;
+ 
+   CcOverview        *overview;
+   AdwNavigationPage *overview_page;
+@@ -365,6 +366,11 @@
+       CC_RETURN (TRUE);
+     }
+ 
++  /* Панель открыта — снимаем подсветку строки «Обзор». */
++  if (self->overview_row)
++    gtk_widget_remove_css_class (GTK_WIDGET (self->overview_row),
++                                 "cc-overview-active");
++
+   if (self->single_panel_mode)
+     cc_panel_enable_single_page_mode (CC_PANEL (self->current_panel));
+ 
+@@ -477,6 +483,13 @@
+ }
+ 
+ static void
++on_profile_clicked_cb (CcWindow *self)
++{
++  /* Профиль внизу сайдбара ведёт к странице «Пользователи». */
++  show_panel_cb (self, "users", "system");
++}
++
++static void
+ on_overview_panel_selected_cb (CcWindow   *self,
+                                const char *panel_id)
+ {
+@@ -497,14 +510,10 @@
+ static void
+ search_entry_activate_cb (CcWindow *self)
+ {
+-  gboolean changed;
+-
+   if (cc_panel_list_get_view (self->panel_list) != CC_PANEL_LIST_SEARCH)
+     return;
+ 
+-  changed = cc_panel_list_activate (self->panel_list);
+-
+-  gtk_search_bar_set_search_mode (self->search_bar, !changed);
++  cc_panel_list_activate (self->panel_list);
+ }
+ 
+ static gboolean
+@@ -533,12 +542,53 @@
+   if (view != CC_PANEL_LIST_MAIN && view != CC_PANEL_LIST_SEARCH)
+     return GDK_EVENT_PROPAGATE;
+ 
+-  gtk_search_bar_set_search_mode (self->search_bar, TRUE);
+   gtk_widget_grab_focus (GTK_WIDGET (self->search_entry));
++  gtk_editable_select_region (GTK_EDITABLE (self->search_entry), 0, -1);
+ 
+   return GDK_EVENT_STOP;
+ }
+ 
++static gboolean
++window_key_pressed_cb (GtkEventControllerKey *controller,
++                       guint                  keyval,
++                       guint                  keycode,
++                       GdkModifierType        state,
++                       CcWindow              *self)
++{
++  CcPanelListView view;
++  GtkWidget *focus;
++  gunichar ch;
++
++  if (state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK))
++    return GDK_EVENT_PROPAGATE;
++
++  view = cc_panel_list_get_view (self->panel_list);
++  if (view != CC_PANEL_LIST_MAIN && view != CC_PANEL_LIST_SEARCH)
++    return GDK_EVENT_PROPAGATE;
++
++  focus = gtk_root_get_focus (GTK_ROOT (self));
++  if (focus && (GTK_IS_EDITABLE (focus) || GTK_IS_TEXT (focus)))
++    return GDK_EVENT_PROPAGATE;
++
++  /* Compose/dead-key keyval не имеют unicode (gdk_keyval_to_unicode() == 0),
++     но должны доходить до поля поиска, чтобы собрать последовательность. */
++  ch = gdk_keyval_to_unicode (keyval);
++  if (keyval != GDK_KEY_Multi_key &&
++      !(keyval >= GDK_KEY_dead_grave &&
++        keyval <= GDK_KEY_dead_longsolidusoverlay) &&
++      (ch == 0 || !g_unichar_isprint (ch) || g_unichar_isspace (ch)))
++    return GDK_EVENT_PROPAGATE;
++
++  /* Фокусируем поле поиска и пробрасываем в него нажатие, чтобы первый
++     символ не потерялся при перехвате в capture-фазе. */
++  gtk_widget_grab_focus (GTK_WIDGET (self->search_entry));
++  focus = gtk_root_get_focus (GTK_ROOT (self));
++  if (focus && gtk_event_controller_key_forward (controller, focus))
++    return GDK_EVENT_STOP;
++
++  return GDK_EVENT_PROPAGATE;
++}
++
+ static void
+ on_development_warning_dialog_responded_cb (CcWindow *self)
+ {
+@@ -675,6 +725,9 @@
+   self->old_panel = NULL;
+   g_clear_pointer (&self->current_panel_id, g_free);
+   cc_panel_list_unselect_all (self->panel_list);
++  if (self->overview_row)
++    gtk_widget_add_css_class (GTK_WIDGET (self->overview_row),
++                              "cc-overview-active");
+   cc_shell_set_active_panel (CC_SHELL (self), NULL);
+ 
+   if (self->overview_page)
+@@ -825,10 +878,12 @@
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, overview_list);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, overview_row);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, panel_list);
+-  gtk_widget_class_bind_template_child (widget_class, CcWindow, search_bar);
+   gtk_widget_class_bind_template_child (widget_class, CcWindow, search_entry);
++  gtk_widget_class_bind_template_child (widget_class, CcWindow, profile_avatar);
++  gtk_widget_class_bind_template_child (widget_class, CcWindow, profile_name);
+ 
+   gtk_widget_class_bind_template_callback (widget_class, on_split_view_collapsed_changed_cb);
++  gtk_widget_class_bind_template_callback (widget_class, on_profile_clicked_cb);
+   gtk_widget_class_bind_template_callback (widget_class, on_development_warning_dialog_responded_cb);
+   gtk_widget_class_bind_template_callback (widget_class, search_entry_activate_cb);
+   gtk_widget_class_bind_template_callback (widget_class, show_panel_cb);
+@@ -849,7 +904,10 @@
+ static void
+ cc_window_init (CcWindow *self)
+ {
++  const gchar *name;
++
+   gtk_widget_init_template (GTK_WIDGET (self));
++  gtk_widget_add_css_class (GTK_WIDGET (self), "cc-window");
+ 
+   self->settings = g_settings_new ("org.gnome.Settings");
+   self->previous_panels = g_queue_new ();
+@@ -861,7 +919,31 @@
+   if (in_flatpak_sandbox ())
+     gtk_widget_add_css_class (GTK_WIDGET (self), "devel");
+ 
+-  gtk_search_bar_set_key_capture_widget (self->search_bar, GTK_WIDGET (self));
++  /* Возвращаем перехват печатных клавиш окном (X-9 этап 2): раньше его
++     делал GtkSearchBar; без него ввод при фокусе на странице/списке
++     не попадал в постоянное поле поиска в сайдбаре. */
++  {
++    GtkEventController *key_controller;
++
++    key_controller = gtk_event_controller_key_new ();
++    gtk_event_controller_set_propagation_phase (key_controller, GTK_PHASE_CAPTURE);
++    g_signal_connect (key_controller, "key-pressed",
++                      G_CALLBACK (window_key_pressed_cb), self);
++    gtk_widget_add_controller (GTK_WIDGET (self), key_controller);
++  }
++
++  /* Профиль внизу сайдбара: имя и инициал из учётной записи. */
++  name = g_get_real_name ();
++  if (!name || *name == '\0' || g_str_equal (name, "root"))
++    name = g_get_user_name ();
++  if (name && *name)
++    {
++      g_autofree gchar *first = g_utf8_substring (name, 0, 1);
++      g_autofree gchar *upper = g_utf8_strup (first, -1);
++
++      gtk_label_set_text (GTK_LABEL (self->profile_name), name);
++      gtk_label_set_text (GTK_LABEL (self->profile_avatar), upper);
++    }
+ }
+ 
+ CcWindow *
+@@ -884,9 +966,9 @@
+ cc_window_set_search_item (CcWindow   *center,
+                            const char *search)
+ {
+-  gtk_search_bar_set_search_mode (center->search_bar, TRUE);
+   gtk_editable_set_text (GTK_EDITABLE (center->search_entry), search);
+   gtk_editable_set_position (GTK_EDITABLE (center->search_entry), -1);
++  gtk_widget_grab_focus (GTK_WIDGET (center->search_entry));
+ }
+ 
+ void
+--- a/shell/cc-panel-list.ui
++++ b/shell/cc-panel-list.ui
+@@ -20,6 +20,7 @@
+                 <signal name="row-activated" handler="row_activated_cb" object="CcPanelList" swapped="no" />
+                 <style>
+                   <class name="navigation-sidebar" />
++                  <class name="cc-main-list" />
+                 </style>
+               </object>
+             </property>
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -252,7 +252,7 @@
+               gboolean            is_index_item,
+               const gchar        *parent_panel_id)
+ {
+-  GtkWidget *label, *grid, *image;
++  GtkWidget *label, *grid, *image, *row_box, *indicator;
+   RowData *data;
+ 
+   data = g_new0 (RowData, 1);
+@@ -266,12 +266,18 @@
+   data->parent_panel_id = g_strdup (parent_panel_id);
+ 
+   /* Setup the row */
++  row_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 9);
++  gtk_widget_set_hexpand (row_box, TRUE);
++
++  /* Полоска активной строки 3×15 (X-9 этап 2): место в разметке есть
++     всегда, видна только у выбранной строки по CSS. */
++  indicator = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
++  gtk_widget_set_valign (indicator, GTK_ALIGN_CENTER);
++  gtk_widget_add_css_class (indicator, "cc-nav-indicator");
++  gtk_box_append (GTK_BOX (row_box), indicator);
++
+   grid = gtk_grid_new ();
+   gtk_widget_set_hexpand (grid, TRUE);
+-  gtk_widget_set_margin_top (grid, 12);
+-  gtk_widget_set_margin_bottom (grid, 12);
+-  gtk_widget_set_margin_start (grid, 6);
+-  gtk_widget_set_margin_end (grid, 6);
+   gtk_grid_set_column_spacing (GTK_GRID (grid), 12);
+ 
+   /* Icon */
+@@ -286,8 +292,7 @@
+   label = gtk_label_new (name);
+   gtk_label_set_xalign (GTK_LABEL (label), 0.0);
+   gtk_widget_set_hexpand (label, TRUE);
+-  gtk_label_set_max_width_chars (GTK_LABEL (label), 40);
+-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
++  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
+   gtk_grid_attach (GTK_GRID (grid), label, 1, 0, 1, 1);
+   gtk_accessible_update_relation (GTK_ACCESSIBLE (data->row),
+                                   GTK_ACCESSIBLE_RELATION_LABELLED_BY,
+@@ -317,7 +322,8 @@
+ 
+   data->description_label = label;
+ 
+-  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (data->row), grid);
++  gtk_box_append (GTK_BOX (row_box), grid);
++  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (data->row), row_box);
+ 
+   g_object_set_data_full (G_OBJECT (data->row), "data", data, (GDestroyNotify) row_data_free);
+ 
+@@ -651,31 +657,42 @@
+ {
+   CcPanelList *self = CC_PANEL_LIST (user_data);
+   const gchar *id;
++  g_autofree gchar *title = NULL;
++  gint index;
+   guint pid, section;
+ 
++  (void) before;
++
+   id = get_panel_id_from_row (self, row);
+   pid = get_panel_id_index (id);
+   section = get_section_index (pid);
+ 
+-  /* Заголовок — первой строке секции. Сравниваем с предыдущей видимой
+-     строкой, а не с panel_order: часть панелей может быть скрыта (нет
+-     Wi-Fi адаптера, нет планшета), и тогда первая панель секции — не
+-     первая в panel_order. */
+-  if (before)
++  /* Заголовок — первой видимой строке секции. Ищем предыдущую именно
++     видимую строку: скрытые на этом ПК панели (wifi/wacom/wwan) не должны
++     оставлять «висящий» заголовок категории без своих пунктов. */
++  index = gtk_list_box_row_get_index (row);
++  while (index > 0)
+     {
+-      guint before_pid;
++      GtkListBoxRow *prev;
+ 
+-      before_pid = get_panel_id_index (get_panel_id_from_row (self, before));
+-      if (get_section_index (before_pid) == section)
++      index--;
++      prev = gtk_list_box_get_row_at_index (GTK_LIST_BOX (self->main_listbox), index);
++      if (!prev || !gtk_widget_get_visible (GTK_WIDGET (prev)))
++        continue;
++
++      if (get_section_index (get_panel_id_index (get_panel_id_from_row (self, prev))) == section)
+         {
+           gtk_list_box_row_set_header (row, NULL);
+           return;
+         }
++      break;
+     }
+ 
+   if (section < G_N_ELEMENTS (section_titles))
+-    gtk_list_box_row_set_header (row,
+-                                 section_heading_new (_(section_titles[section])));
++    {
++      title = g_utf8_strup (_(section_titles[section]), -1);
++      gtk_list_box_row_set_header (row, section_heading_new (title));
++    }
+   else
+     gtk_list_box_row_set_header (row, NULL);
+ }
+@@ -1293,7 +1310,7 @@
+     }
+ 
+   gtk_widget_set_visible (data->row, visibility == CC_PANEL_VISIBLE);
+-  gtk_widget_set_visible (search_data->row, visibility =! CC_PANEL_HIDDEN);
++  gtk_widget_set_visible (search_data->row, visibility != CC_PANEL_HIDDEN);
+ }
+ 
+ void

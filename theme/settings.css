@@ -71,14 +71,69 @@
 @define-color cc_sidebar_active_text {{sidebar_active_text}};
 
 /* ── 1a. Фон окна «Настроек» ────────────────────────────────────── */
-/* @cc_window (#0f0f10) — фон окна из мокапов. У корневого окна
-   (AdwApplicationWindow) своего класса нет, а window.background задел бы
-   Nautilus; поэтому красим корневой виджет содержимого окна —
-   navigation-split-view — и его navigation-view. */
-navigation-split-view,
-navigation-split-view navigation-view {
+/* CcWindow получает класс cc-window (X-9 этап 2): окно красится фоном
+   #101010→#0f0f10 с мягким тёплым пятном у верха, а navigation-split-view
+   остаётся прозрачным — сайдбар и контент на одном фоне. */
+window.cc-window {
   background-color: @cc_window;
+  background-image: linear-gradient(180deg, #101010, @cc_window);
+}
+
+window.cc-window navigation-split-view,
+window.cc-window navigation-split-view navigation-view {
+  background-color: transparent;
+  background-image: radial-gradient(circle at 33% 0%,
+                                    rgba(255, 199, 153, 0.07),
+                                    transparent 46%);
+}
+
+/* Шапка 56 px без подложки: шестерёнка 20 px янтарём и «Настройки»
+   15.8/600. Класс cc-title-pill сохранён ради патчей X-6..X-8. */
+window.cc-window headerbar,
+window.cc-window .top-bar {
+  min-height: 56px;
+  background-color: transparent;
   background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 0 14px;
+}
+
+window.cc-window .cc-title-pill {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+}
+
+window.cc-window .cc-title-pill image {
+  color: @cc_accent;
+  -gtk-icon-size: 20px;
+}
+
+window.cc-window .cc-title-pill > label {
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
+  font-size: 15.8px;
+  font-weight: {{weight_semibold}};
+  letter-spacing: 0.01em;
+  color: @cc_text;
+}
+
+window.cc-window headerbar menubutton > button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  color: @cc_text_dim;
+}
+
+window.cc-window headerbar menubutton > button:hover {
+  background-color: alpha(@cc_text, 0.07);
 }
 
 /* ── 2. Типографика ─────────────────────────────────────────────── */
@@ -137,31 +192,245 @@ navigation-split-view preferencesgroup .boxed-list {
   box-shadow: inset 0 0 0 1px @cc_border_soft;
 }
 
-/* Карточка сайдбара — на самом ScrolledWindow, а не на viewport: тогда
-   она не уезжает вниз вместе с длинным списком и не обрезается по краю
-   окна. Содержимое (обзор + панели) прокручивается внутри карточки. */
-navigation-split-view .sidebar-pane scrolledwindow {
-  background-color: alpha(@cc_text, 0.045);
+/* ── 3a. Монолитный сайдбар (X-9 этап 2) ─────────────────────────
+ * Без карточки, рамки и разделителя — на общем фоне окна. Три зоны:
+ * закреплённый поиск, прокручиваемая навигация, закреплённый профиль. */
+window.cc-window .sidebar-pane {
+  background-color: transparent;
   background-image: none;
   border: none;
-  border-radius: {{card_radius}};
-  margin: 6px 10px 10px 8px;
+  box-shadow: none;
 }
 
-navigation-split-view .sidebar-pane viewport {
+window.cc-window .sidebar-pane scrolledwindow,
+window.cc-window .sidebar-pane viewport {
   background-color: transparent;
   background-image: none;
   border: none;
   border-radius: 0;
+  box-shadow: none;
   margin: 0;
   padding: 0;
 }
 
-navigation-split-view list.overview-list {
+window.cc-window .cc-sidebar {
+  min-width: 228px;
+  padding: 6px 22px 16px 14px;
+  font-family: "{{font_text}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
   background-color: transparent;
-  padding-bottom: 0;
+  background-image: none;
 }
 
+/* поиск: 38 px, r12, rgba(255,255,255,.055), кромка .10, текст 12.2 */
+entry.cc-sidebar-search {
+  min-height: 38px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.055);
+  background-image: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  color: @cc_text;
+  font-size: 12.2px;
+  transition: box-shadow {{motion_fast}}ms {{motion_ease}};
+}
+
+entry.cc-sidebar-search:focus,
+entry.cc-sidebar-search:focus-within {
+  box-shadow: inset 0 0 0 1px @cc_accent_border;
+}
+
+entry.cc-sidebar-search text > placeholder,
+entry.cc-sidebar-search placeholder {
+  color: @cc_text_muted;
+}
+
+entry.cc-sidebar-search image {
+  color: @cc_sidebar_icon;
+  -gtk-icon-size: 15px;
+}
+
+window.cc-window .cc-sidebar-nav {
+  margin-top: 6px;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+window.cc-window .cc-sidebar-nav viewport,
+window.cc-window .sidebar-pane list.overview-list,
+window.cc-window .sidebar-pane list.navigation-sidebar {
+  background-color: transparent;
+  background-image: none;
+  padding: 0;
+}
+
+/* строки навигации: 31 px, r10; иконки #a5a5ad, текст #c9c9d0 12.8/500 */
+window.cc-window .sidebar-pane list.navigation-sidebar > row {
+  min-height: 31px;
+  margin: 0;
+  padding: 0 10px 0 0;
+  border-radius: 10px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @cc_sidebar_text;
+  font-size: 12.8px;
+  font-weight: {{weight_medium}};
+  transition: background-color {{motion_fast}}ms {{motion_ease}},
+              color {{motion_fast}}ms {{motion_ease}};
+}
+
+window.cc-window .sidebar-pane list.navigation-sidebar > row:hover {
+  background-color: alpha(@cc_text, 0.055);
+}
+
+window.cc-window .sidebar-pane list.navigation-sidebar > row:selected,
+window.cc-window .sidebar-pane list.navigation-sidebar > row.cc-overview-active {
+  background-color: @cc_sidebar_active_bg;
+  color: @cc_sidebar_active_text;
+  font-weight: {{weight_semibold}};
+}
+
+window.cc-window .sidebar-pane list.navigation-sidebar > row image {
+  color: @cc_sidebar_icon;
+  -gtk-icon-size: 15.5px;
+}
+
+window.cc-window .sidebar-pane list.navigation-sidebar > row:selected image,
+window.cc-window .sidebar-pane list.navigation-sidebar > row.cc-overview-active image {
+  color: @cc_accent;
+}
+
+window.cc-window .sidebar-pane list.navigation-sidebar > row:focus:not(:selected) {
+  box-shadow: inset 0 0 0 1px @cc_accent_border;
+}
+
+/* янтарная полоса 3×15 слева у активной строки */
+window.cc-window .sidebar-pane .cc-nav-indicator {
+  min-width: 3px;
+  min-height: 15px;
+  border-radius: 1.5px;
+  background-color: transparent;
+}
+
+window.cc-window .sidebar-pane list.cc-main-list > row:selected .cc-nav-indicator,
+window.cc-window .sidebar-pane list.overview-list > row.cc-overview-active .cc-nav-indicator {
+  background-color: @cc_accent;
+}
+
+/* категории: заглавные 10.4/600 #73737b с трекингом 0.9 */
+window.cc-window .sidebar-pane .section-heading {
+  min-height: 22px;
+  margin-top: 10px;
+  margin-bottom: 4px;
+  padding-left: 20px;
+}
+
+window.cc-window .sidebar-pane .section-heading label.heading {
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
+  font-size: 10.4px;
+  font-weight: {{weight_semibold}};
+  letter-spacing: 0.9px;
+  color: #73737b;
+}
+
+/* скроллбар навигации: 4 px r2, трек .025, ползунок янтарный .34;
+   в покое скрыт автоскрытием GTK, виден при прокрутке/наведении */
+window.cc-window .cc-sidebar-nav scrollbar {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+window.cc-window .cc-sidebar-nav scrollbar trough {
+  min-width: 4px;
+  border: none;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.025);
+  box-shadow: none;
+}
+
+window.cc-window .cc-sidebar-nav scrollbar slider {
+  min-width: 4px;
+  min-height: 24px;
+  margin: 0;
+  border: none;
+  border-radius: 2px;
+  background-color: alpha(@cc_accent, 0.34);
+  box-shadow: none;
+}
+
+window.cc-window .cc-sidebar-nav scrollbar slider:hover {
+  background-color: alpha(@cc_accent, 0.52);
+}
+
+/* маска краёв навигации: обрезанных строк и «висящих» заголовков нет */
+window.cc-window .cc-sidebar-fade-top {
+  min-height: 12px;
+  background-image: linear-gradient(180deg, @cc_window, alpha(@cc_window, 0));
+}
+
+window.cc-window .cc-sidebar-fade-bottom {
+  min-height: 16px;
+  background-image: linear-gradient(0deg, @cc_window, alpha(@cc_window, 0));
+}
+
+/* профиль закреплён снизу на том же фоне */
+window.cc-window .cc-profile-sep {
+  min-height: 1px;
+  margin: 6px 4px 0 2px;
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+window.cc-window button.cc-profile {
+  margin-top: 12px;
+  padding: 0 0 0 3px;
+  min-height: 0;
+  border: none;
+  border-radius: 10px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @cc_text;
+  transition: background-color {{motion_fast}}ms {{motion_ease}};
+}
+
+window.cc-window button.cc-profile:hover {
+  background-color: alpha(@cc_text, 0.045);
+}
+
+window.cc-window .cc-profile-avatar {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 999px;
+  background-color: @cc_accent;
+  background-image: linear-gradient(140deg, @cc_accent, #e08e58);
+  color: @cc_on_accent;
+  font-size: 13px;
+  font-weight: {{weight_semibold}};
+}
+
+window.cc-window .cc-profile-name {
+  font-size: 12.6px;
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+window.cc-window .cc-profile-account {
+  font-size: 10.5px;
+  color: @cc_text_muted;
+}
+
+window.cc-window .cc-profile-chevron {
+  color: @cc_text_muted;
+  -gtk-icon-size: 13px;
+}
+
+/* старый разделитель сайдбара (X-6) больше не используется в разметке,
+   правило оставлено для совместимости селекторов */
 navigation-split-view .cc-sidebar-sep {
   min-height: 1px;
   margin: 2px 12px 6px;
