@@ -88,15 +88,34 @@ window.cc-window navigation-split-view navigation-view {
 }
 
 /* Шапка 56 px без подложки: шестерёнка 20 px янтарём и «Настройки»
-   15.8/600. Класс cc-title-pill сохранён ради патчей X-6..X-8. */
+   15.8/600. Класс cc-title-pill сохранён ради патчей X-6..X-8.
+   min-height — только у самой шапки: .top-bar есть у AdwToolbarView
+   каждой страницы, и пустой контейнер со скрытой шапкой («Обзор»)
+   иначе занимал 56 px и рисовал линию над заголовком страницы. */
 window.cc-window headerbar,
 window.cc-window .top-bar {
-  min-height: 56px;
   background-color: transparent;
   background-image: none;
   border: none;
   box-shadow: none;
   padding: 0 14px;
+}
+
+window.cc-window headerbar {
+  min-height: 56px;
+}
+
+/* шапки панелей внутри сплита остаются компактными (40 px), как в X-6/X-7 */
+window.cc-window navigation-split-view headerbar {
+  min-height: 40px;
+}
+
+/* линия под шапкой: libadwaita вешает .raised/.border на .top-bar, и её
+   toolbarview > .top-bar.raised.border специфичнее прежнего селектора */
+window.cc-window toolbarview > .top-bar.raised,
+window.cc-window toolbarview > .top-bar.raised.border {
+  box-shadow: none;
+  border: none;
 }
 
 window.cc-window .cc-title-pill {
@@ -213,17 +232,22 @@ window.cc-window .sidebar-pane viewport {
   padding: 0;
 }
 
+/* правого padding у колонки нет: скроллбар навигации живёт в правом поле
+   (иначе GTK рисует его поверх строк). Ширина зоны сайдбара 236 px
+   (x=14..250): строки 228 px, справа 8 px — gutter под 4-пиксельный
+   overlay-скроллбар. Снизу 14 px — как нижний отступ окна в мокапе. */
 window.cc-window .cc-sidebar {
-  min-width: 228px;
-  padding: 6px 22px 16px 14px;
+  min-width: 236px;
+  padding: 6px 0 14px 14px;
   font-family: "{{font_text}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
   background-color: transparent;
   background-image: none;
 }
 
-/* поиск: 38 px, r12, rgba(255,255,255,.055), кромка .10, текст 12.2 */
+/* поиск: 38 px, r12, rgba(255,255,255,.055), кромка .10, текст 12.2; x=14..242 */
 entry.cc-sidebar-search {
   min-height: 38px;
+  margin-right: 8px;
   padding: 0 12px;
   border: none;
   border-radius: 12px;
@@ -250,8 +274,15 @@ entry.cc-sidebar-search image {
   -gtk-icon-size: 15px;
 }
 
+/* зазор 6 px от поиска (низ y=100) до навигации (y=106) и 6 px от
+   навигации до разделителя профиля (y=634 -> 640); отступы на самом
+   GtkOverlay, чтобы маски краёв лежали ровно в зоне навигации */
+window.cc-window .sidebar-pane .cc-sidebar-overlay {
+  margin: 6px 0;
+}
+
+/* зона навигации: 236 px (y=106..634), скроллбар — в правом gutter 8 px */
 window.cc-window .cc-sidebar-nav {
-  margin-top: 6px;
   background-color: transparent;
   background-image: none;
   border: none;
@@ -264,6 +295,14 @@ window.cc-window .sidebar-pane list.navigation-sidebar {
   background-color: transparent;
   background-image: none;
   padding: 0;
+}
+
+/* отступ справа 8 px — поле под overlay-скроллбар, чтобы ползунок не
+   наезжал на строки (строки 228 px, x=14..242); снизу 10 px — последняя
+   строка уходит под маску, а не упирается в разделитель профиля */
+window.cc-window .cc-sidebar-nav viewport > box {
+  padding-right: 8px;
+  padding-bottom: 10px;
 }
 
 /* строки навигации: 31 px, r10; иконки #a5a5ad, текст #c9c9d0 12.8/500 */
@@ -320,11 +359,12 @@ window.cc-window .sidebar-pane list.overview-list > row.cc-overview-active .cc-n
   background-color: @cc_accent;
 }
 
-/* категории: заглавные 10.4/600 #73737b с трекингом 0.9 */
+/* категории: заглавные 10.4/600 #73737b с трекингом 0.9; +14 перед,
+   заголовок 22 px, +24 после, x=SB_X+20 */
 window.cc-window .sidebar-pane .section-heading {
   min-height: 22px;
-  margin-top: 10px;
-  margin-bottom: 4px;
+  margin-top: 14px;
+  margin-bottom: 24px;
   padding-left: 20px;
 }
 
@@ -336,8 +376,11 @@ window.cc-window .sidebar-pane .section-heading label.heading {
   color: #73737b;
 }
 
-/* скроллбар навигации: 4 px r2, трек .025, ползунок янтарный .34;
-   в покое скрыт автоскрытием GTK, виден при прокрутке/наведении */
+/* скроллбар навигации: 4 px r2, трек не рисуем (transparent — без
+   отдельной полоски), ползунок янтарный .34; в покое скрыт автоскрытием
+   GTK, виден при прокрутке/наведении. Селекторы с .overlay-indicator:
+   правило libadwaita специфичнее простого `scrollbar slider` и иначе
+   даёт серый ползунок. */
 window.cc-window .cc-sidebar-nav scrollbar {
   background-color: transparent;
   border: none;
@@ -345,20 +388,35 @@ window.cc-window .cc-sidebar-nav scrollbar {
   padding: 0;
 }
 
-window.cc-window .cc-sidebar-nav scrollbar trough {
+/* margin/padding: Adwaita даёт trough margin: 9px (и 8/4 px по бокам у
+   vertical/overlay), а у трека есть padding 3 px — из-за этого ползунок
+   не доезжал до низа/верха. Вертикальные поля нулевые, горизонтальные
+   2 px: 4-пиксельный ползунок стоит по центру 8-px gutter (x=244..248),
+   при прокрутке до конца заканчивается на y=634. */
+window.cc-window .cc-sidebar-nav scrollbar > range > trough,
+window.cc-window .cc-sidebar-nav scrollbar trough,
+window.cc-window .cc-sidebar-nav scrollbar.overlay-indicator:not(.hovering):not(.dragging) > range > trough,
+window.cc-window .cc-sidebar-nav scrollbar.overlay-indicator.hovering > range > trough,
+window.cc-window .cc-sidebar-nav scrollbar.overlay-indicator.dragging > range > trough {
   min-width: 4px;
+  margin: 0 2px;
+  padding: 0;
   border: none;
   border-radius: 2px;
-  background-color: rgba(255, 255, 255, 0.025);
+  background-color: transparent;
   box-shadow: none;
 }
 
-window.cc-window .cc-sidebar-nav scrollbar slider {
+window.cc-window .cc-sidebar-nav scrollbar slider,
+window.cc-window .cc-sidebar-nav scrollbar.overlay-indicator:not(.hovering):not(.dragging) > range > trough > slider,
+window.cc-window .cc-sidebar-nav scrollbar.overlay-indicator.hovering > range > trough > slider,
+window.cc-window .cc-sidebar-nav scrollbar.overlay-indicator.dragging > range > trough > slider {
   min-width: 4px;
   min-height: 24px;
   margin: 0;
   border: none;
   border-radius: 2px;
+  outline: none;
   background-color: alpha(@cc_accent, 0.34);
   box-shadow: none;
 }
@@ -367,27 +425,35 @@ window.cc-window .cc-sidebar-nav scrollbar slider:hover {
   background-color: alpha(@cc_accent, 0.52);
 }
 
-/* маска краёв навигации: обрезанных строк и «висящих» заголовков нет */
+/* маска краёв навигации: обрезанных строк и «висящих» заголовков нет;
+   сверху 12 px, снизу 16 px; показываются из cc-window.c только при
+   прокрутке (сверху — когда value>0, снизу — когда ниже есть контент).
+   Маски не заходят в правый 8-px gutter со скроллбаром. */
 window.cc-window .cc-sidebar-fade-top {
   min-height: 12px;
+  margin-right: 8px;
   background-image: linear-gradient(180deg, @cc_window, alpha(@cc_window, 0));
 }
 
 window.cc-window .cc-sidebar-fade-bottom {
   min-height: 16px;
+  margin-right: 8px;
   background-image: linear-gradient(0deg, @cc_window, alpha(@cc_window, 0));
 }
 
-/* профиль закреплён снизу на том же фоне */
+/* профиль закреплён снизу на том же фоне: линия y=640, x=16..238;
+   навигация кончается на y=634 (зазор 6 px), блок профиля 640..706 */
 window.cc-window .cc-profile-sep {
   min-height: 1px;
-  margin: 6px 4px 0 2px;
+  margin: 0 12px 0 2px;
   background-color: rgba(255, 255, 255, 0.07);
 }
 
 window.cc-window button.cc-profile {
   margin-top: 12px;
-  padding: 0 0 0 3px;
+  margin-right: 8px;
+  margin-bottom: 19px;
+  padding: 0 5px 0 3px;
   min-height: 0;
   border: none;
   border-radius: 10px;

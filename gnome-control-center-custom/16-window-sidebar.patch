@@ -9,7 +9,7 @@
      <child>
        <object class="AdwBreakpoint" id="break_point">
          <condition>max-width: 900sp</condition>
-@@ -41,21 +43,28 @@
+@@ -41,21 +43,29 @@
                  <property name="tooltip-text" translatable="yes">Help</property>
                </object>
              </child>
@@ -25,6 +25,7 @@
 +        </child>
 +        <property name="content">
 +          <object class="AdwNavigationSplitView" id="split_view">
++            <property name="sidebar-width-fraction">0.223214</property>
 +            <signal name="notify::collapsed" handler="on_split_view_collapsed_changed_cb" object="CcWindow" swapped="yes" />
 +
 +            <property name="sidebar">
@@ -48,7 +49,7 @@
                          <signal name="activate" handler="search_entry_activate_cb" object="CcWindow" swapped="yes" />
                          <child>
                            <object class="GtkEventControllerKey">
-@@ -64,80 +73,163 @@
+@@ -64,80 +74,166 @@
                          </child>
                        </object>
                      </child>
@@ -79,6 +80,9 @@
 -                        <property name="orientation">vertical</property>
 +                      <object class="GtkOverlay">
 +                        <property name="vexpand">True</property>
++                        <style>
++                          <class name="cc-sidebar-overlay"/>
++                        </style>
                          <child>
 -                          <object class="GtkListBox" id="overview_list">
 -                            <property name="selection-mode">none</property>
@@ -174,7 +178,7 @@
 -                        <child>
 -                          <object class="GtkSeparator">
 +                        <child type="overlay">
-+                          <object class="GtkBox">
++                          <object class="GtkBox" id="sidebar_fade_top">
 +                            <property name="halign">fill</property>
 +                            <property name="valign">start</property>
 +                            <property name="can-target">False</property>
@@ -185,7 +189,7 @@
                            </object>
                          </child>
 +                        <child type="overlay">
-+                          <object class="GtkBox">
++                          <object class="GtkBox" id="sidebar_fade_bottom">
 +                            <property name="halign">fill</property>
 +                            <property name="valign">end</property>
 +                            <property name="can-target">False</property>
@@ -268,18 +272,21 @@
                        </object>
 --- a/shell/cc-window.c
 +++ b/shell/cc-window.c
-@@ -58,8 +58,9 @@
+@@ -58,8 +58,12 @@
    CcPanelList       *panel_list;
    GtkListBox        *overview_list;
    GtkListBoxRow     *overview_row;
 -  GtkSearchBar      *search_bar;
    GtkSearchEntry    *search_entry;
++  GtkScrolledWindow *sidebar_scroll;
++  GtkWidget         *sidebar_fade_top;
++  GtkWidget         *sidebar_fade_bottom;
 +  GtkLabel          *profile_avatar;
 +  GtkLabel          *profile_name;
  
    CcOverview        *overview;
    AdwNavigationPage *overview_page;
-@@ -365,6 +366,11 @@
+@@ -365,6 +369,11 @@
        CC_RETURN (TRUE);
      }
  
@@ -291,7 +298,7 @@
    if (self->single_panel_mode)
      cc_panel_enable_single_page_mode (CC_PANEL (self->current_panel));
  
-@@ -477,6 +483,13 @@
+@@ -477,6 +486,13 @@
  }
  
  static void
@@ -305,7 +312,7 @@
  on_overview_panel_selected_cb (CcWindow   *self,
                                 const char *panel_id)
  {
-@@ -497,14 +510,10 @@
+@@ -497,14 +513,10 @@
  static void
  search_entry_activate_cb (CcWindow *self)
  {
@@ -321,7 +328,7 @@
  }
  
  static gboolean
-@@ -533,12 +542,53 @@
+@@ -533,12 +545,53 @@
    if (view != CC_PANEL_LIST_MAIN && view != CC_PANEL_LIST_SEARCH)
      return GDK_EVENT_PROPAGATE;
  
@@ -376,7 +383,7 @@
  static void
  on_development_warning_dialog_responded_cb (CcWindow *self)
  {
-@@ -675,6 +725,9 @@
+@@ -675,6 +728,9 @@
    self->old_panel = NULL;
    g_clear_pointer (&self->current_panel_id, g_free);
    cc_panel_list_unselect_all (self->panel_list);
@@ -386,12 +393,15 @@
    cc_shell_set_active_panel (CC_SHELL (self), NULL);
  
    if (self->overview_page)
-@@ -825,10 +878,12 @@
+@@ -825,10 +881,15 @@
    gtk_widget_class_bind_template_child (widget_class, CcWindow, overview_list);
    gtk_widget_class_bind_template_child (widget_class, CcWindow, overview_row);
    gtk_widget_class_bind_template_child (widget_class, CcWindow, panel_list);
 -  gtk_widget_class_bind_template_child (widget_class, CcWindow, search_bar);
    gtk_widget_class_bind_template_child (widget_class, CcWindow, search_entry);
++  gtk_widget_class_bind_template_child (widget_class, CcWindow, sidebar_scroll);
++  gtk_widget_class_bind_template_child (widget_class, CcWindow, sidebar_fade_top);
++  gtk_widget_class_bind_template_child (widget_class, CcWindow, sidebar_fade_bottom);
 +  gtk_widget_class_bind_template_child (widget_class, CcWindow, profile_avatar);
 +  gtk_widget_class_bind_template_child (widget_class, CcWindow, profile_name);
  
@@ -400,7 +410,30 @@
    gtk_widget_class_bind_template_callback (widget_class, on_development_warning_dialog_responded_cb);
    gtk_widget_class_bind_template_callback (widget_class, search_entry_activate_cb);
    gtk_widget_class_bind_template_callback (widget_class, show_panel_cb);
-@@ -849,7 +904,10 @@
+@@ -845,11 +906,44 @@
+   g_type_ensure (CC_TYPE_PANEL_LIST);
+   g_type_ensure (CC_TYPE_OVERVIEW);
+ }
+ 
++static void
++update_sidebar_fades (CcWindow *self)
++{
++  GtkAdjustment *adj;
++  gdouble value, upper, page_size;
++
++  if (!self->sidebar_scroll)
++    return;
++
++  adj = gtk_scrolled_window_get_vadjustment (self->sidebar_scroll);
++  value = gtk_adjustment_get_value (adj);
++  upper = gtk_adjustment_get_upper (adj);
++  page_size = gtk_adjustment_get_page_size (adj);
++
++  gtk_widget_set_visible (self->sidebar_fade_top, value > 0.5);
++  gtk_widget_set_visible (self->sidebar_fade_bottom,
++                          value + page_size < upper - 0.5);
++}
++
  static void
  cc_window_init (CcWindow *self)
  {
@@ -408,10 +441,21 @@
 +
    gtk_widget_init_template (GTK_WIDGET (self));
 +  gtk_widget_add_css_class (GTK_WIDGET (self), "cc-window");
++
++  {
++    GtkAdjustment *adj;
++
++    adj = gtk_scrolled_window_get_vadjustment (self->sidebar_scroll);
++    g_signal_connect_swapped (adj, "value-changed",
++                              G_CALLBACK (update_sidebar_fades), self);
++    g_signal_connect_swapped (adj, "changed",
++                              G_CALLBACK (update_sidebar_fades), self);
++    update_sidebar_fades (self);
++  }
  
    self->settings = g_settings_new ("org.gnome.Settings");
    self->previous_panels = g_queue_new ();
-@@ -861,7 +919,31 @@
+@@ -861,7 +955,31 @@
    if (in_flatpak_sandbox ())
      gtk_widget_add_css_class (GTK_WIDGET (self), "devel");
  
@@ -444,7 +488,7 @@
  }
  
  CcWindow *
-@@ -884,9 +966,9 @@
+@@ -884,9 +1002,9 @@
  cc_window_set_search_item (CcWindow   *center,
                             const char *search)
  {
