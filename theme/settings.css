@@ -1089,6 +1089,181 @@ button.cc-pill-accent:hover {
   min-height: 40px;
 }
 
+/* «Обзор» X-9 этап 3 (мокап overview.png): hero, «Рабочая станция»,
+   «Ресурсы», «Состояние» и «Полезные настройки». */
+.cc-overview-date {
+  font-size: {{font_small}};
+  font-weight: {{weight_medium}};
+  color: @cc_text_muted;
+}
+
+.cc-overview-hero {
+  background-color: @cc_card_strong;
+  background-image: none;
+}
+
+.cc-overview-hero:hover,
+.cc-overview-workstation:hover,
+.cc-overview-resources:hover,
+.cc-overview-status:hover,
+.cc-overview-useful:hover {
+  background-color: @cc_card_strong;
+  background-image: linear-gradient(180deg, @cc_card_strong_top, @cc_card_strong);
+}
+
+.cc-overview-hero-title {
+  font-family: "{{font_display}}", "{{font_fallback}}", "{{font_fallback2}}", sans-serif;
+  font-size: 22px;
+  font-weight: {{weight_semibold}};
+  letter-spacing: -0.2px;
+  color: @cc_text;
+}
+
+.cc-overview-hero-subtitle {
+  font-size: 12px;
+  color: @cc_sidebar_text;
+}
+
+.cc-overview-workstation,
+.cc-overview-resources {
+  min-height: 146px;
+}
+
+.cc-overview-device-name {
+  font-size: 12.6px;
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+.cc-overview-device-sub {
+  font-size: 10.8px;
+  color: @cc_text_muted;
+}
+
+.cc-overview-vsep {
+  min-width: 1px;
+  background-color: alpha(@cc_text, 0.07);
+}
+
+.cc-overview-spec {
+  min-height: 32px;
+}
+
+.cc-overview-spec-icon {
+  color: @cc_sidebar_icon;
+}
+
+.cc-overview-spec-label {
+  font-size: 12.2px;
+  font-weight: {{weight_medium}};
+  color: @cc_text;
+}
+
+.cc-overview-resource-icon {
+  color: @cc_accent;
+}
+
+.cc-overview-resources-title {
+  font-size: 13.6px;
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+.cc-overview-resource-label {
+  font-size: 11.6px;
+  font-weight: {{weight_medium}};
+  color: @cc_text_muted;
+}
+
+.cc-overview-bar-value {
+  font-size: 11.2px;
+  font-weight: {{weight_medium}};
+  color: @cc_text_dim;
+}
+
+.cc-overview-status-title {
+  font-size: 13.2px;
+  font-weight: {{weight_semibold}};
+  color: @cc_text;
+}
+
+.cc-overview-status-row {
+  min-height: 23px;
+  padding: 0 2px;
+  border: none;
+  border-radius: {{control_radius}};
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+.cc-overview-status-row:hover {
+  background-color: alpha(@cc_text, 0.055);
+}
+
+.cc-overview-status-label {
+  font-size: 11.8px;
+  color: @cc_text_muted;
+}
+
+.cc-overview-status-value {
+  font-size: 12.2px;
+  font-weight: {{weight_medium}};
+  color: @cc_text_dim;
+}
+
+.cc-overview-dot {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 999px;
+  background-color: @cc_success;
+}
+
+.cc-overview-dot-off {
+  background-color: @cc_danger;
+}
+
+.cc-overview-dot-neutral {
+  background-color: @cc_text_muted;
+}
+
+.cc-overview-dot-pending {
+  background-color: @cc_accent;
+}
+
+.cc-pill-neutral .cc-pill-dot {
+  background-color: @cc_text_muted;
+}
+
+.cc-pill-accent .cc-pill-dot {
+  background-color: @cc_accent;
+}
+
+.cc-overview-useful {
+  padding: 18px 16px 16px;
+}
+
+.cc-overview-useful-title {
+  font-size: {{font_group_label}};
+  font-weight: {{weight_semibold}};
+  color: @cc_dim;
+}
+
+.cc-useful-tile {
+  min-height: 56px;
+  padding: 0 12px;
+}
+
+.cc-useful-tile image {
+  color: @cc_icon_fg;
+}
+
+.cc-useful-tile-label {
+  font-size: 11.8px;
+  font-weight: {{weight_medium}};
+  color: @cc_text;
+}
+
 /* ── 7. Состояния и доступность ─────────────────────────────────── */
 /* disabled — не исчезает, но теряет контраст; ошибка — красная кромка. */
 .cc-card:disabled,

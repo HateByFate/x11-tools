@@ -351,10 +351,10 @@
  }
 --- a/po/ru.po
 +++ b/po/ru.po
-@@ -12755,3 +12755,10 @@
+@@ -12810,3 +12810,10 @@
  
- msgid "Collapse"
- msgstr "Свернуть"
+ msgid "Updates available"
+ msgstr "Доступны обновления"
 +
 +# Панель «Дисплей» (X-7, этап 3)
 +msgid "Resolution, refresh rate, scale and night light"

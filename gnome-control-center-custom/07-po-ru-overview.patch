@@ -1,6 +1,6 @@
 --- a/po/ru.po
 +++ b/po/ru.po
-@@ -12706,3 +12706,52 @@
+@@ -12706,3 +12706,104 @@
  
  msgid "Accounts"
  msgstr "Учётные записи"
@@ -53,3 +53,55 @@
 +
 +msgid "Collapse"
 +msgstr "Свернуть"
++
++# Обзор по мокапу (X-9, этап 3)
++msgid "System status, resources and quick links"
++msgstr "Состояние системы, ресурсы и быстрые переходы"
++
++msgid "System is up to date"
++msgstr "Система актуальна"
++
++msgid "Workstation"
++msgstr "Рабочая станция"
++
++msgid "Resources"
++msgstr "Ресурсы"
++
++msgid "State"
++msgstr "Состояние"
++
++msgid "CPU"
++msgstr "ЦП"
++
++msgid "RAM"
++msgstr "ОЗУ"
++
++msgid "Useful settings"
++msgstr "Полезные настройки"
++
++msgid "Software updates"
++msgstr "Обновления ПО"
++
++msgid "Up to date"
++msgstr "Актуально"
++
++msgid "On AC power"
++msgstr "От сети"
++
++msgid "On battery"
++msgstr "От батареи"
++
++msgid "%.1f of %.1f GB"
++msgstr "%.1f из %.1f ГБ"
++
++msgid "%.1f GB"
++msgstr "%.1f ГБ"
++
++msgid "%.1f GB SSD"
++msgstr "%.1f ГБ SSD"
++
++msgid "%.1f GB HDD"
++msgstr "%.1f ГБ HDD"
++
++msgid "Updates available"
++msgstr "Доступны обновления"

@@ -56,15 +56,25 @@
    g_object_notify (G_OBJECT (self), "collapsed");
  }
  
-@@ -461,6 +477,24 @@
+@@ -461,6 +477,34 @@
  }
  
  static void
 +on_overview_panel_selected_cb (CcWindow   *self,
 +                               const char *panel_id)
 +{
++  g_auto(GStrv) route = NULL;
++
 +  if (!panel_id)
 +    return;
++
++  /* Плитки «Обзора» могут задавать подстраницу: «system:users». */
++  route = g_strsplit (panel_id, ":", 2);
++  if (route[0] != NULL && route[1] != NULL)
++    {
++      show_panel_cb (self, route[1], route[0]);
++      return;
++    }
 +
 +  set_active_panel_from_id (self, panel_id, NULL, TRUE, TRUE, NULL);
 +}
@@ -81,7 +91,7 @@
  search_entry_activate_cb (CcWindow *self)
  {
    gboolean changed;
-@@ -629,22 +663,36 @@
+@@ -629,22 +673,36 @@
  }
  
  static void
@@ -130,7 +140,7 @@
  }
  
  static void
-@@ -657,11 +705,19 @@
+@@ -657,11 +715,19 @@
    /* Add the panels */
    setup_model (self);
  
@@ -155,7 +165,7 @@
  
    G_OBJECT_CLASS (cc_window_parent_class)->constructed (object);
  }
-@@ -755,6 +811,8 @@
+@@ -755,6 +821,8 @@
    gtk_widget_class_bind_template_child (widget_class, CcWindow, break_point);
    gtk_widget_class_bind_template_child (widget_class, CcWindow, development_warning_dialog);
    gtk_widget_class_bind_template_child (widget_class, CcWindow, split_view);
@@ -164,7 +174,7 @@
    gtk_widget_class_bind_template_child (widget_class, CcWindow, panel_list);
    gtk_widget_class_bind_template_child (widget_class, CcWindow, search_bar);
    gtk_widget_class_bind_template_child (widget_class, CcWindow, search_entry);
-@@ -774,6 +832,7 @@
+@@ -774,6 +842,7 @@
    gtk_widget_class_add_binding_action (widget_class, GDK_KEY_W, GDK_CONTROL_MASK, "window.close", NULL);
  
    g_type_ensure (CC_TYPE_PANEL_LIST);
@@ -172,7 +182,7 @@
  }
  
  static void
-@@ -784,6 +843,8 @@
+@@ -784,6 +853,8 @@
    self->settings = g_settings_new ("org.gnome.Settings");
    self->previous_panels = g_queue_new ();
    self->previous_list_view = cc_panel_list_get_view (self->panel_list);
@@ -323,13 +333,14 @@
      <file>style.css</file>
 --- /dev/null
 +++ b/shell/cc-overview.h
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,26 @@
 +/*
-+ * cc-overview.h — главная страница «Настроек» (X-7).
++ * cc-overview.h — главная страница «Настроек» (X-7, X-9 этап 3).
 + *
 + * Отдельный виджет, а не панель: не участвует в cc-panel-loader и не
-+ * попадает в список панелей. Строится из CcShellModel, поэтому скрытые
-+ * панели (Wi-Fi без адаптера, планшет) не ломают карточки категорий.
++ * попадает в список панелей. Страница повторяет мокап overview.png:
++ * hero-баннер ОС, «Рабочая станция», «Ресурсы», «Состояние» и
++ * «Полезные настройки».
 + */
 +
 +#pragma once
@@ -351,17 +362,24 @@
 +G_END_DECLS
 --- /dev/null
 +++ b/shell/cc-overview.c
-@@ -0,0 +1,641 @@
+@@ -0,0 +1,1717 @@
 +/*
-+ * cc-overview.c — главная страница «Настроек» (X-7).
++ * cc-overview.c — главная страница «Настроек» (X-7, X-9 этап 3).
 + *
 + * Не панель и не часть cc-panel-loader: отдельный виджет, который окно
-+ * ставит контентом AdwNavigationSplitView до выбора панели. Ссылки идут
-+ * через сигнал panel-selected; CcWindow открывает панель существующим
-+ * путём, поэтому история и кнопка «назад» работают как раньше.
++ * ставит контентом AdwNavigationSplitView до выбора панели. Страница
++ * повторяет мокап png/overview.png: hero-баннер ОС с тёплым пейзажем,
++ * «Рабочая станция» с CPU/GPU/ОЗУ/диском, «Ресурсы», «Состояние» и
++ * «Полезные настройки». Ссылки идут через сигнал panel-selected; CcWindow
++ * открывает панель существующим путём.
 + *
-+ * Данные устройства читаются без новых зависимостей: GLib, sysinfo,
-+ * statvfs и два вызова pactl/powerprofilesctl.
++ * Данные читаются при показе страницы (map), без frame clock:
++ * /etc/os-release через g_get_os_info, /proc/cpuinfo, /proc/stat,
++ * /proc/meminfo, statvfs, sysfs drm/power_supply, pci.ids; версия
++ * gnome-shell кэшируется один раз, ЦП доснимается одноразовым таймером
++ * (500 мс), статус обновлений проверяется асинхронно (apt-get -s upgrade,
++ * при недоступности — «Неизвестно»). Иллюстрации — вектор Cairo, без
++ * растровых картинок.
 + */
 +
 +#define G_LOG_DOMAIN "cc-overview"
@@ -369,9 +387,14 @@
 +#include <glib/gi18n.h>
 +#include <gtk/gtk.h>
 +#include <adwaita.h>
-+
++#include <cairo.h>
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
 +#include <sys/statvfs.h>
-+#include <sys/sysinfo.h>
++#include <sys/sysmacros.h>
 +
 +#include "cc-overview.h"
 +#include "cc-shell-model.h"
@@ -381,21 +404,49 @@
 +  AdwBin parent;
 +
 +  GtkWidget *header;
-+  GtkWidget *greeting;
++  GtkWidget *page_date;
++  GtkWidget *hero_art;
++  GtkWidget *hero_title;
++  GtkWidget *hero_subtitle;
++  GtkWidget *device_art;
 +  GtkWidget *device_name;
-+  GtkWidget *device_os;
-+  GtkWidget *device_subtitle;
-+  GtkWidget *metrics_box;
-+  GtkWidget *about_button;
-+  GtkWidget *quick_box;
-+  GtkWidget *categories_box;
-+
++  GtkWidget *device_sub;
++  GtkWidget *cpu_value;
++  GtkWidget *gpu_value;
++  GtkWidget *ram_value;
++  GtkWidget *disk_value;
++  GtkWidget *cpu_bar;
++  GtkWidget *mem_bar;
++  GtkWidget *disk_bar;
++  GtkWidget *cpu_bar_value;
++  GtkWidget *mem_bar_value;
++  GtkWidget *disk_bar_value;
 +  GtkWidget *network_value;
-+  GtkWidget *sound_value;
-+  GtkWidget *display_value;
++  GtkWidget *network_dot;
++  GtkWidget *network_row;
++  GtkWidget *updates_row;
 +  GtkWidget *power_value;
++  GtkWidget *useful_spark;
++  GtkWidget *useful_box;
++  GtkWidget *hero_pill;
++  GtkWidget *hero_pill_label;
++  GtkWidget *updates_value;
++  GtkWidget *updates_dot;
 +
 +  CcShellModel *model;
++
++  guint64 prev_cpu_total;
++  guint64 prev_cpu_idle;
++  gint64 prev_cpu_time_us;
++  gboolean has_prev_cpu;
++  guint cpu_timer_id;
++
++  guint updates_available;
++  gint64 updates_checked_us;
++  gboolean updates_known;
++  gboolean updates_checking;
++  guint updates_timeout_id;
++  GCancellable *updates_cancellable;
 +};
 +
 +G_DEFINE_TYPE (CcOverview, cc_overview, ADW_TYPE_BIN)
@@ -408,220 +459,1412 @@
 +
 +static guint signals[N_SIGNALS];
 +
-+/* ── мелкие помощники ─────────────────────────────────────────────── */
++/* ── рисование (вектор Cairo, без растровых картинок) ──────────────── */
 +
-+static GtkWidget *
-+make_label (const char *text, const char *css)
++static void
++rounded_rect (cairo_t *cr,
++              double   x,
++              double   y,
++              double   w,
++              double   h,
++              double   r)
 +{
-+  GtkWidget *label = gtk_label_new (text);
++  double radius = MIN (r, MIN (w, h) / 2.0);
 +
-+  gtk_label_set_xalign (GTK_LABEL (label), 0);
-+  if (css)
-+    gtk_widget_add_css_class (label, css);
-+
-+  return label;
-+}
-+
-+static char *
-+format_gib (guint64 bytes, guint64 total)
-+{
-+  if (total == 0)
-+    return g_strdup ("—");
-+
-+  return g_strdup_printf ("%.1f / %.1f GB",
-+                          bytes / (1024.0 * 1024.0 * 1024.0),
-+                          total / (1024.0 * 1024.0 * 1024.0));
-+}
-+
-+static char *
-+get_os_name (void)
-+{
-+  char *name = g_get_os_info (G_OS_INFO_KEY_PRETTY_NAME);
-+
-+  if (name && *name)
-+    return name;
-+
-+  g_free (name);
-+  return g_strdup (_("Linux"));
-+}
-+
-+static char *
-+get_power_profile (void)
-+{
-+  char *out = NULL;
-+  char *result = NULL;
-+
-+  if (g_spawn_command_line_sync ("powerprofilesctl get", &out, NULL, NULL, NULL) &&
-+      out && *out)
++  if (radius <= 0.0)
 +    {
-+      g_strstrip (out);
-+      if (g_str_equal (out, "performance"))
-+        result = g_strdup (_("Performance"));
-+      else if (g_str_equal (out, "power-saver"))
-+        result = g_strdup (_("Power saver"));
-+      else if (g_str_equal (out, "balanced"))
-+        result = g_strdup (_("Balanced"));
-+      else
-+        result = g_strdup (out);
++      cairo_rectangle (cr, x, y, w, h);
++      return;
 +    }
 +
-+  g_free (out);
-+  return result ? result : g_strdup ("—");
++  cairo_new_sub_path (cr);
++  cairo_arc (cr, x + w - radius, y + radius, radius, -G_PI / 2.0, 0.0);
++  cairo_arc (cr, x + w - radius, y + h - radius, radius, 0.0, G_PI / 2.0);
++  cairo_arc (cr, x + radius, y + h - radius, radius, G_PI / 2.0, G_PI);
++  cairo_arc (cr, x + radius, y + radius, radius, G_PI, 3.0 * G_PI / 2.0);
++  cairo_close_path (cr);
 +}
 +
-+static char *
-+get_volume (void)
++static void
++draw_spark (cairo_t *cr,
++            double   cx,
++            double   cy,
++            double   size,
++            double   r,
++            double   g,
++            double   b)
 +{
-+  char *out = NULL;
-+  char *result = NULL;
-+  GRegex *regex;
-+  GMatchInfo *match = NULL;
++  double s = size / 2.0;
 +
-+  if (!g_spawn_command_line_sync ("pactl get-sink-volume @DEFAULT_SINK@",
-+                                  &out, NULL, NULL, NULL) || !out)
-+    {
-+      g_free (out);
-+      return g_strdup ("—");
-+    }
-+
-+  regex = g_regex_new ("([0-9]{1,3})%", 0, 0, NULL);
-+  if (g_regex_match (regex, out, 0, &match))
-+    {
-+      char *value = g_match_info_fetch (match, 1);
-+      result = g_strdup_printf ("%s%%", value);
-+      g_free (value);
-+    }
-+
-+  g_match_info_free (match);
-+  g_regex_unref (regex);
-+  g_free (out);
-+
-+  return result ? result : g_strdup ("—");
++  cairo_save (cr);
++  cairo_translate (cr, cx, cy);
++  cairo_move_to (cr, 0.0, -s);
++  cairo_curve_to (cr, s * 0.12, -s * 0.40, s * 0.40, -s * 0.12, s, 0.0);
++  cairo_curve_to (cr, s * 0.40, s * 0.12, s * 0.12, s * 0.40, 0.0, s);
++  cairo_curve_to (cr, -s * 0.12, s * 0.40, -s * 0.40, s * 0.12, -s, 0.0);
++  cairo_curve_to (cr, -s * 0.40, -s * 0.12, -s * 0.12, -s * 0.40, 0.0, -s);
++  cairo_close_path (cr);
++  cairo_set_source_rgba (cr, r, g, b, 1.0);
++  cairo_fill (cr);
++  cairo_restore (cr);
 +}
 +
-+static char *
-+get_resolution (void)
++static void
++draw_ridge (cairo_t      *cr,
++            double        w,
++            double        h,
++            const double *points,
++            guint         n_points,
++            double        r,
++            double        g,
++            double        b,
++            double        a)
 +{
-+  GdkDisplay *display = gdk_display_get_default ();
-+  GListModel *monitors;
-+  GdkMonitor *monitor;
-+  GdkRectangle geometry;
++  guint i;
++
++  cairo_move_to (cr, points[0] * w, points[1] * h);
++  for (i = 1; i < n_points; i++)
++    cairo_line_to (cr, points[i * 2] * w, points[i * 2 + 1] * h);
++  cairo_close_path (cr);
++  cairo_set_source_rgba (cr, r, g, b, a);
++  cairo_fill (cr);
++}
++
++static void
++draw_hero_art (GtkDrawingArea *area,
++               cairo_t        *cr,
++               int             width,
++               int             height,
++               gpointer        data)
++{
++  static const double far_ridge[] = {
++    0.42, 1.00, 0.54, 0.66, 0.60, 0.74, 0.67, 0.48, 0.73, 0.62,
++    0.80, 0.34, 0.86, 0.50, 0.92, 0.30, 0.97, 0.48, 1.00, 0.40,
++    1.00, 1.00
++  };
++  static const double mid_ridge[] = {
++    0.58, 1.00, 0.69, 0.66, 0.75, 0.78, 0.83, 0.46, 0.89, 0.62,
++    0.96, 0.40, 1.00, 0.54, 1.00, 1.00
++  };
++  static const double lit_left[] = {
++    0.80, 0.34, 0.86, 0.50, 0.83, 0.60, 0.78, 0.46
++  };
++  static const double lit_right[] = {
++    0.92, 0.30, 0.97, 0.48, 0.945, 0.54, 0.91, 0.42
++  };
++  static const double foreground[] = {
++    0.62, 1.00, 0.70, 0.78, 0.77, 0.90, 0.84, 0.66, 0.91, 0.78,
++    0.97, 0.62, 1.00, 0.72, 1.00, 1.00
++  };
++  double w = width;
++  double h = height;
++  cairo_pattern_t *pattern;
++
++  (void) area;
++  (void) data;
++
++  if (w <= 0 || h <= 0)
++    return;
++
++  cairo_save (cr);
++  rounded_rect (cr, 0.0, 0.0, w, h, 16.0);
++  cairo_clip (cr);
++
++  pattern = cairo_pattern_create_linear (0.0, 0.0, w, h);
++  cairo_pattern_add_color_stop_rgb (pattern, 0.00, 0.090, 0.094, 0.125);
++  cairo_pattern_add_color_stop_rgb (pattern, 0.42, 0.157, 0.137, 0.153);
++  cairo_pattern_add_color_stop_rgb (pattern, 0.72, 0.420, 0.267, 0.196);
++  cairo_pattern_add_color_stop_rgb (pattern, 1.00, 0.780, 0.502, 0.333);
++  cairo_set_source (cr, pattern);
++  cairo_paint (cr);
++  cairo_pattern_destroy (pattern);
++
++  cairo_save (cr);
++  cairo_translate (cr, w * 0.78, h * 0.28);
++  cairo_scale (cr, w * 0.30, h * 0.86);
++  pattern = cairo_pattern_create_radial (0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
++  cairo_pattern_add_color_stop_rgba (pattern, 0.0, 1.0, 0.780, 0.600, 0.55);
++  cairo_pattern_add_color_stop_rgba (pattern, 0.5, 1.0, 0.690, 0.440, 0.18);
++  cairo_pattern_add_color_stop_rgba (pattern, 1.0, 1.0, 0.690, 0.440, 0.00);
++  cairo_set_source (cr, pattern);
++  cairo_rectangle (cr, -1.0, -1.0, 2.0, 2.0);
++  cairo_fill (cr);
++  cairo_pattern_destroy (pattern);
++  cairo_restore (cr);
++
++  draw_ridge (cr, w, h, far_ridge, G_N_ELEMENTS (far_ridge) / 2,
++              0.173, 0.165, 0.212, 0.92);
++  draw_ridge (cr, w, h, mid_ridge, G_N_ELEMENTS (mid_ridge) / 2,
++              0.122, 0.125, 0.188, 0.96);
++  draw_ridge (cr, w, h, lit_left, G_N_ELEMENTS (lit_left) / 2,
++              0.878, 0.557, 0.345, 0.55);
++  draw_ridge (cr, w, h, lit_right, G_N_ELEMENTS (lit_right) / 2,
++              0.949, 0.643, 0.424, 0.50);
++  draw_ridge (cr, w, h, foreground, G_N_ELEMENTS (foreground) / 2,
++              0.078, 0.082, 0.122, 1.0);
++
++  pattern = cairo_pattern_create_linear (0.0, 0.0, w, 0.0);
++  cairo_pattern_add_color_stop_rgba (pattern, 0.00, 0.078, 0.078, 0.086, 0.94);
++  cairo_pattern_add_color_stop_rgba (pattern, 0.55, 0.078, 0.078, 0.086, 0.72);
++  cairo_pattern_add_color_stop_rgba (pattern, 1.00, 0.078, 0.078, 0.086, 0.08);
++  cairo_set_source (cr, pattern);
++  cairo_rectangle (cr, 0.0, 0.0, w, h);
++  cairo_fill (cr);
++  cairo_pattern_destroy (pattern);
++
++  draw_spark (cr, 46.0, h / 2.0, 36.0, 1.0, 0.780, 0.600);
++
++  rounded_rect (cr, 0.5, 0.5, w - 1.0, h - 1.0, 15.5);
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.075);
++  cairo_set_line_width (cr, 1.0);
++  cairo_stroke (cr);
++  cairo_restore (cr);
++}
++
++static void
++draw_device_art (GtkDrawingArea *area,
++                 cairo_t        *cr,
++                 int             width,
++                 int             height,
++                 gpointer        data)
++{
++  double cx = width / 2.0;
++  double x0 = cx - 46.0;
++  double y0 = 0.0;
++  double sx = x0 + 5.0;
++  double sy = y0 + 5.0;
++  double sw = 82.0;
++  double sh = 44.0;
++  double kx = cx - 34.0;
++  double ky = y0 + 72.0;
++  cairo_pattern_t *pattern;
++  int i;
++
++  (void) area;
++  (void) height;
++  (void) data;
++
++  if (width <= 0)
++    return;
++
++  cairo_save (cr);
++
++  rounded_rect (cr, x0, y0, 92.0, 54.0, 6.0);
++  cairo_set_source_rgb (cr, 0.051, 0.051, 0.063);
++  cairo_fill_preserve (cr);
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.16);
++  cairo_set_line_width (cr, 1.0);
++  cairo_stroke (cr);
++
++  rounded_rect (cr, sx, sy, sw, sh, 3.0);
++  pattern = cairo_pattern_create_linear (sx, sy, sx + sw * 0.8, sy + sh);
++  cairo_pattern_add_color_stop_rgb (pattern, 0.00, 0.165, 0.165, 0.184);
++  cairo_pattern_add_color_stop_rgb (pattern, 0.55, 0.106, 0.106, 0.125);
++  cairo_pattern_add_color_stop_rgb (pattern, 1.00, 0.075, 0.075, 0.090);
++  cairo_set_source (cr, pattern);
++  cairo_fill (cr);
++  cairo_pattern_destroy (pattern);
++
++  rounded_rect (cr, sx, sy, sw, sh, 3.0);
++  pattern = cairo_pattern_create_linear (sx, sy, sx + sw, sy + sh);
++  cairo_pattern_add_color_stop_rgba (pattern, 0.0, 1.0, 0.780, 0.600, 0.00);
++  cairo_pattern_add_color_stop_rgba (pattern, 0.5, 1.0, 0.780, 0.600, 0.09);
++  cairo_pattern_add_color_stop_rgba (pattern, 1.0, 1.0, 0.780, 0.600, 0.00);
++  cairo_set_source (cr, pattern);
++  cairo_fill (cr);
++  cairo_pattern_destroy (pattern);
++
++  draw_spark (cr, cx, y0 + 27.0, 22.0, 1.0, 0.780, 0.600);
++
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.10);
++  cairo_rectangle (cr, cx - 5.0, y0 + 54.0, 10.0, 6.0);
++  cairo_fill (cr);
++
++  rounded_rect (cr, cx - 20.0, y0 + 60.0, 40.0, 3.4, 1.7);
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.16);
++  cairo_fill (cr);
++
++  rounded_rect (cr, kx, ky, 68.0, 11.0, 3.5);
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.09);
++  cairo_fill_preserve (cr);
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.07);
++  cairo_set_line_width (cr, 1.0);
++  cairo_stroke (cr);
++
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.10);
++  for (i = 0; i < 5; i++)
++    {
++      rounded_rect (cr, kx + 8.0 + i * 11.0, ky + 3.2, 7.0, 4.4, 1.2);
++      cairo_fill (cr);
++    }
++
++  cairo_restore (cr);
++}
++
++static void
++draw_spark_widget (GtkDrawingArea *area,
++                   cairo_t        *cr,
++                   int             width,
++                   int             height,
++                   gpointer        data)
++{
++  (void) area;
++  (void) data;
++
++  if (width > 0 && height > 0)
++    draw_spark (cr, width / 2.0, height / 2.0, MIN (width, height),
++                1.0, 0.780, 0.600);
++}
++
++static void
++draw_resource_bar (GtkDrawingArea *area,
++                   cairo_t        *cr,
++                   int             width,
++                   int             height,
++                   gpointer        data)
++{
++  double fraction = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (area), "fraction")) / 1000.0;
++  double bar_h = 5.0;
++  double y = (height - bar_h) / 2.0;
++  double fill_w;
++  cairo_pattern_t *pattern;
++
++  (void) data;
++
++  if (width <= 0 || height <= 0)
++    return;
++
++  fraction = CLAMP (fraction, 0.0, 1.0);
++
++  rounded_rect (cr, 0.0, y, width, bar_h, bar_h / 2.0);
++  cairo_set_source_rgba (cr, 1.0, 1.0, 1.0, 0.10);
++  cairo_fill (cr);
++
++  fill_w = width * fraction;
++  if (fill_w < bar_h)
++    return;
++
++  rounded_rect (cr, 0.0, y, fill_w, bar_h, bar_h / 2.0);
++  pattern = cairo_pattern_create_linear (0.0, 0.0, width, 0.0);
++  cairo_pattern_add_color_stop_rgb (pattern, 0.0, 1.0, 0.839, 0.694);
++  cairo_pattern_add_color_stop_rgb (pattern, 1.0, 1.0, 0.710, 0.478);
++  cairo_set_source (cr, pattern);
++  cairo_fill (cr);
++  cairo_pattern_destroy (pattern);
++}
++
++static void
++set_bar_fraction (GtkWidget *bar,
++                  double     fraction)
++{
++  int value = (int) (CLAMP (fraction, 0.0, 1.0) * 1000.0 + 0.5);
++
++  g_object_set_data (G_OBJECT (bar), "fraction", GINT_TO_POINTER (value));
++  gtk_widget_queue_draw (bar);
++}
++
++/* ── чтение реальных данных ───────────────────────────────────────── */
++
++static char *
++capitalize_first (const char *text)
++{
++  const char *next;
++  char *first;
 +  char *result;
 +
-+  if (!display)
-+    return g_strdup ("—");
++  if (!text || !*text)
++    return g_strdup ("");
 +
-+  monitors = gdk_display_get_monitors (display);
-+  if (g_list_model_get_n_items (monitors) == 0)
-+    return g_strdup ("—");
-+
-+  monitor = g_list_model_get_item (monitors, 0);
-+  gdk_monitor_get_geometry (monitor, &geometry);
-+  result = g_strdup_printf ("%d × %d", geometry.width, geometry.height);
-+  g_object_unref (monitor);
++  next = g_utf8_next_char (text);
++  first = g_utf8_strup (text, next - text);
++  result = g_strconcat (first ? first : "", next, NULL);
++  g_free (first);
 +
 +  return result;
 +}
 +
-+static const char *
-+get_network_status (void)
++static gboolean
++read_meminfo (guint64 *total_bytes,
++              guint64 *available_bytes)
 +{
-+  GNetworkMonitor *monitor = g_network_monitor_get_default ();
++  g_autofree char *contents = NULL;
++  g_auto(GStrv) lines = NULL;
++  guint64 total_kb = 0;
++  guint64 available_kb = 0;
++  guint64 free_kb = 0;
++  guint i;
 +
-+  if (g_network_monitor_get_connectivity (monitor) == G_NETWORK_CONNECTIVITY_FULL)
-+    return _("Connected");
++  if (!g_file_get_contents ("/proc/meminfo", &contents, NULL, NULL))
++    return FALSE;
 +
-+  return _("Offline");
-+}
-+
-+static void
-+update_greeting (CcOverview *self)
-+{
-+  g_autoptr(GDateTime) now = g_date_time_new_now_local ();
-+  int hour = g_date_time_get_hour (now);
-+  const char *greeting;
-+
-+  if (hour >= 5 && hour < 12)
-+    greeting = _("Good morning");
-+  else if (hour >= 12 && hour < 18)
-+    greeting = _("Good afternoon");
-+  else if (hour >= 18 && hour < 23)
-+    greeting = _("Good evening");
-+  else
-+    greeting = _("Good night");
-+
-+  gtk_label_set_text (GTK_LABEL (self->greeting), greeting);
-+}
-+
-+static void
-+update_device_card (CcOverview *self)
-+{
-+  g_autofree char *os = get_os_name ();
-+  g_autofree char *subtitle = NULL;
-+  struct sysinfo info;
-+  struct statvfs stat;
-+  g_autofree char *memory = NULL;
-+  g_autofree char *disk = NULL;
-+  g_autofree char *power = NULL;
-+
-+  gtk_label_set_text (GTK_LABEL (self->device_name), g_get_host_name ());
-+  gtk_label_set_text (GTK_LABEL (self->device_os), os);
-+
-+  subtitle = g_strdup_printf ("%s · %s", g_get_host_name (), os);
-+  gtk_label_set_text (GTK_LABEL (self->device_subtitle), subtitle);
-+
-+  if (sysinfo (&info) == 0)
++  lines = g_strsplit (contents, "\n", -1);
++  for (i = 0; lines[i] != NULL; i++)
 +    {
-+      guint64 total = (guint64) info.totalram * info.mem_unit;
-+      guint64 free = (guint64) info.freeram * info.mem_unit;
-+      memory = format_gib (total - free, total);
++      if (g_str_has_prefix (lines[i], "MemTotal:"))
++        total_kb = g_ascii_strtoull (lines[i] + strlen ("MemTotal:"), NULL, 10);
++      else if (g_str_has_prefix (lines[i], "MemAvailable:"))
++        available_kb = g_ascii_strtoull (lines[i] + strlen ("MemAvailable:"), NULL, 10);
++      else if (g_str_has_prefix (lines[i], "MemFree:"))
++        free_kb = g_ascii_strtoull (lines[i] + strlen ("MemFree:"), NULL, 10);
++    }
++
++  if (total_kb == 0)
++    return FALSE;
++  if (available_kb == 0)
++    available_kb = free_kb;
++  if (available_kb > total_kb)
++    available_kb = total_kb;
++
++  if (total_bytes)
++    *total_bytes = total_kb * 1024ULL;
++  if (available_bytes)
++    *available_bytes = available_kb * 1024ULL;
++
++  return TRUE;
++}
++
++static gboolean
++read_disk_usage (guint64 *total_bytes,
++                 guint64 *used_bytes)
++{
++  struct statvfs st;
++  guint64 total;
++  guint64 free_bytes;
++
++  if (statvfs ("/", &st) != 0 || st.f_blocks == 0)
++    return FALSE;
++
++  total = (guint64) st.f_blocks * st.f_frsize;
++  free_bytes = (guint64) st.f_bavail * st.f_frsize;
++  if (free_bytes > total)
++    free_bytes = total;
++
++  if (total_bytes)
++    *total_bytes = total;
++  if (used_bytes)
++    *used_bytes = total - free_bytes;
++
++  return TRUE;
++}
++
++static gboolean
++read_cpu_times (guint64 *total,
++                guint64 *idle)
++{
++  g_autofree char *contents = NULL;
++  g_auto(GStrv) tokens = NULL;
++  guint64 values[8] = { 0, };
++  char *newline;
++  guint i;
++  guint count = 0;
++
++  if (!g_file_get_contents ("/proc/stat", &contents, NULL, NULL))
++    return FALSE;
++
++  newline = strchr (contents, '\n');
++  if (newline)
++    *newline = '\0';
++
++  tokens = g_strsplit_set (contents, " \t", -1);
++  for (i = 0; tokens[i] != NULL && count < G_N_ELEMENTS (values); i++)
++    {
++      if (tokens[i][0] == '\0' || g_str_equal (tokens[i], "cpu"))
++        continue;
++      values[count++] = g_ascii_strtoull (tokens[i], NULL, 10);
++    }
++
++  if (count < 5)
++    return FALSE;
++
++  *total = 0;
++  for (i = 0; i < count; i++)
++    *total += values[i];
++  *idle = values[3] + values[4];
++
++  return TRUE;
++}
++
++static gboolean cpu_timer_cb (gpointer data);
++
++static void
++update_cpu (CcOverview *self)
++{
++  guint64 total = 0;
++  guint64 idle = 0;
++  gint64 now;
++  gboolean have_value = FALSE;
++  double usage = 0.0;
++
++  if (!read_cpu_times (&total, &idle))
++    {
++      gtk_label_set_text (GTK_LABEL (self->cpu_bar_value), "—");
++      set_bar_fraction (self->cpu_bar, 0.0);
++      return;
++    }
++
++  now = g_get_monotonic_time ();
++  if (self->has_prev_cpu &&
++      total > self->prev_cpu_total &&
++      now - self->prev_cpu_time_us >= 50000 &&
++      now - self->prev_cpu_time_us <= 5000000)
++    {
++      guint64 d_total = total - self->prev_cpu_total;
++      guint64 d_idle = idle >= self->prev_cpu_idle ? idle - self->prev_cpu_idle : 0;
++
++      usage = 100.0 * (double) (d_total - MIN (d_idle, d_total)) / (double) d_total;
++      have_value = TRUE;
++    }
++
++  self->prev_cpu_total = total;
++  self->prev_cpu_idle = idle;
++  self->prev_cpu_time_us = now;
++  self->has_prev_cpu = TRUE;
++
++  if (have_value)
++    {
++      g_autofree char *text = g_strdup_printf ("%d %%", (int) (CLAMP (usage, 0.0, 100.0) + 0.5));
++
++      gtk_label_set_text (GTK_LABEL (self->cpu_bar_value), text);
++      set_bar_fraction (self->cpu_bar, usage / 100.0);
 +    }
 +  else
-+    memory = g_strdup ("—");
-+
-+  if (statvfs ("/", &stat) == 0)
 +    {
-+      guint64 total = (guint64) stat.f_blocks * stat.f_frsize;
-+      guint64 free = (guint64) stat.f_bavail * stat.f_frsize;
-+      disk = format_gib (total - free, total);
++      gtk_label_set_text (GTK_LABEL (self->cpu_bar_value), "—");
++      set_bar_fraction (self->cpu_bar, 0.0);
++      if (self->cpu_timer_id == 0)
++        self->cpu_timer_id = g_timeout_add (500, cpu_timer_cb, self);
++    }
++}
++
++static gboolean
++cpu_timer_cb (gpointer data)
++{
++  CcOverview *self = data;
++
++  self->cpu_timer_id = 0;
++  if (CC_IS_OVERVIEW (self))
++    update_cpu (self);
++  return G_SOURCE_REMOVE;
++}
++
++static char *
++clean_cpu_name (const char *raw)
++{
++  char *result;
++  char *at;
++  char *tmp;
++  GRegex *regex;
++
++  result = g_strdup (raw);
++  g_strstrip (result);
++
++  regex = g_regex_new ("\\s*\\((?:R|TM|r|tm)\\)", 0, 0, NULL);
++  tmp = g_regex_replace (regex, result, -1, 0, "", 0, NULL);
++  g_regex_unref (regex);
++  g_free (result);
++  result = tmp ? tmp : g_strdup ("");
++
++  at = strstr (result, " CPU @");
++  if (at)
++    *at = '\0';
++  at = strstr (result, " @");
++  if (at)
++    *at = '\0';
++
++  regex = g_regex_new ("\\s+", 0, 0, NULL);
++  tmp = g_regex_replace (regex, result, -1, 0, " ", 0, NULL);
++  g_regex_unref (regex);
++  g_free (result);
++  result = tmp ? tmp : g_strdup ("");
++  g_strstrip (result);
++
++  return result;
++}
++
++static char *
++get_cpu_name (void)
++{
++  g_autofree char *contents = NULL;
++  g_auto(GStrv) lines = NULL;
++  guint i;
++
++  if (!g_file_get_contents ("/proc/cpuinfo", &contents, NULL, NULL))
++    return g_strdup ("—");
++
++  lines = g_strsplit (contents, "\n", -1);
++  for (i = 0; lines[i] != NULL; i++)
++    {
++      if (g_str_has_prefix (lines[i], "model name") ||
++          g_str_has_prefix (lines[i], "Hardware") ||
++          g_str_has_prefix (lines[i], "Processor"))
++        {
++          char *colon = strchr (lines[i], ':');
++          if (colon && colon[1] != '\0')
++            return clean_cpu_name (colon + 1);
++        }
++    }
++
++  return g_strdup ("—");
++}
++
++static gboolean
++parse_pci_id (const char *path,
++              guint      *vendor,
++              guint      *device)
++{
++  g_autofree char *contents = NULL;
++  char *p;
++  unsigned int v = 0;
++  unsigned int d = 0;
++
++  if (!g_file_get_contents (path, &contents, NULL, NULL))
++    return FALSE;
++
++  p = strstr (contents, "PCI_ID=");
++  if (!p)
++    return FALSE;
++  if (sscanf (p + strlen ("PCI_ID="), "%x:%x", &v, &d) != 2)
++    return FALSE;
++
++  *vendor = v;
++  *device = d;
++  return TRUE;
++}
++
++static gboolean
++find_gpu_pci (guint *vendor_out,
++              guint *device_out)
++{
++  GDir *dir;
++  const char *name;
++  gboolean found = FALSE;
++  int best_score = -1;
++
++  dir = g_dir_open ("/sys/class/drm", 0, NULL);
++  if (!dir)
++    return FALSE;
++
++  while ((name = g_dir_read_name (dir)) != NULL)
++    {
++      const char *rest;
++      const char *q;
++      gboolean digits = TRUE;
++      g_autofree char *path = NULL;
++      guint vendor = 0;
++      guint device = 0;
++      int score;
++
++      if (!g_str_has_prefix (name, "card"))
++        continue;
++
++      rest = name + strlen ("card");
++      if (*rest == '\0')
++        continue;
++      for (q = rest; *q != '\0'; q++)
++        {
++          if (!g_ascii_isdigit (*q))
++            {
++              digits = FALSE;
++              break;
++            }
++        }
++      if (!digits)
++        continue;
++
++      path = g_build_filename ("/sys/class/drm", name, "device", "uevent", NULL);
++      if (!parse_pci_id (path, &vendor, &device))
++        continue;
++
++      /* Дискретная карта интереснее встроенной графики. */
++      score = (vendor == 0x8086) ? 0 : 1;
++      if (score > best_score)
++        {
++          best_score = score;
++          *vendor_out = vendor;
++          *device_out = device;
++          found = TRUE;
++        }
++    }
++
++  g_dir_close (dir);
++  return found;
++}
++
++static char *
++clean_vendor_name (const char *raw)
++{
++  static const char * const suffixes[] = {
++    " Corporation", " Corp.", " Inc.", " Inc", " Ltd.", " Ltd",
++    " Co., Ltd.", NULL
++  };
++  char *result = g_strdup (raw);
++  guint i;
++
++  g_strstrip (result);
++  for (i = 0; suffixes[i] != NULL; i++)
++    {
++      gsize len = strlen (suffixes[i]);
++      if (strlen (result) > len && g_str_has_suffix (result, suffixes[i]))
++        {
++          result[strlen (result) - len] = '\0';
++          g_strstrip (result);
++          break;
++        }
++    }
++
++  return result;
++}
++
++static char *
++clean_device_name (const char *raw)
++{
++  char *result;
++  char *lb;
++  char *rb;
++  char *tmp;
++  GRegex *regex;
++
++  result = g_strdup (raw);
++  g_strstrip (result);
++
++  lb = strchr (result, '[');
++  rb = lb ? strchr (lb, ']') : NULL;
++  if (lb && rb && rb > lb + 1)
++    {
++      tmp = g_strndup (lb + 1, rb - lb - 1);
++      g_free (result);
++      result = tmp;
++      g_strstrip (result);
++    }
++
++  regex = g_regex_new (" *[0-9]+ ?GB(/.*)?$", 0, 0, NULL);
++  tmp = g_regex_replace (regex, result, -1, 0, "", 0, NULL);
++  g_regex_unref (regex);
++  if (tmp)
++    {
++      g_free (result);
++      result = tmp;
++    }
++  g_strstrip (result);
++
++  return result;
++}
++
++static char *
++lookup_pci_name (guint vendor,
++                 guint device)
++{
++  static const char * const paths[] = {
++    "/usr/share/misc/pci.ids",
++    "/usr/share/hwdata/pci.ids",
++    NULL
++  };
++  g_autofree char *vendor_hex = g_strdup_printf ("%04x", vendor);
++  g_autofree char *device_hex = g_strdup_printf ("%04x", device);
++  g_autofree char *contents = NULL;
++  g_auto(GStrv) lines = NULL;
++  gboolean in_vendor = FALSE;
++  char *vendor_name = NULL;
++  char *device_name = NULL;
++  char *result = NULL;
++  guint i;
++
++  for (i = 0; paths[i] != NULL; i++)
++    {
++      if (g_file_get_contents (paths[i], &contents, NULL, NULL))
++        break;
++    }
++  if (!contents)
++    return g_strdup_printf ("PCI %04x:%04x", vendor, device);
++
++  lines = g_strsplit (contents, "\n", -1);
++  for (i = 0; lines[i] != NULL; i++)
++    {
++      char *line = lines[i];
++      gsize len = strlen (line);
++
++      if (len > 0 && line[len - 1] == '\r')
++        line[len - 1] = '\0';
++
++      if (!in_vendor)
++        {
++          if (len >= 5 && g_ascii_strncasecmp (line, vendor_hex, 4) == 0 &&
++              line[4] == ' ')
++            {
++              in_vendor = TRUE;
++              vendor_name = g_strstrip (g_strdup (line + 4));
++            }
++          continue;
++        }
++
++      if (line[0] == '\t' && line[1] != '\t')
++        {
++          if (len >= 6 && g_ascii_strncasecmp (line + 1, device_hex, 4) == 0 &&
++              line[5] == ' ')
++            {
++              device_name = g_strstrip (g_strdup (line + 5));
++              break;
++            }
++        }
++      else if (line[0] != '\0' && line[0] != '#' && line[0] != '\t')
++        {
++          /* Новый вендор или класс (C xx) — конец блока; пустые строки
++           * и комментарии # внутри блока пропускаем. */
++          break;
++        }
++    }
++
++  if (vendor_name && device_name)
++    {
++      char *v = clean_vendor_name (vendor_name);
++      char *d = clean_device_name (device_name);
++      result = g_strdup_printf ("%s %s", v, d);
++      g_free (v);
++      g_free (d);
++    }
++  else if (vendor_name)
++    {
++      result = clean_vendor_name (vendor_name);
++    }
++  else
++    {
++      result = g_strdup_printf ("PCI %04x:%04x", vendor, device);
++    }
++
++  g_free (vendor_name);
++  g_free (device_name);
++  return result;
++}
++
++static char *
++get_gpu_name (void)
++{
++  guint vendor = 0;
++  guint device = 0;
++
++  if (!find_gpu_pci (&vendor, &device))
++    return g_strdup ("—");
++
++  return lookup_pci_name (vendor, device);
++}
++
++static char *
++get_gnome_version (void)
++{
++  static char *cached = NULL;
++  static gboolean tried = FALSE;
++  g_autofree char *out = NULL;
++  GRegex *regex;
++  GMatchInfo *match = NULL;
++  char *result = NULL;
++
++  if (tried)
++    return g_strdup (cached);
++  tried = TRUE;
++
++  if (!g_spawn_command_line_sync ("gnome-shell --version", &out, NULL, NULL, NULL) ||
++      !out)
++    return NULL;
++
++  regex = g_regex_new ("([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)", 0, 0, NULL);
++  if (g_regex_match (regex, out, 0, &match))
++    result = g_match_info_fetch (match, 1);
++  if (match)
++    g_match_info_free (match);
++  g_regex_unref (regex);
++
++  cached = result;
++  return g_strdup (cached);
++}
++
++static char *
++get_os_title (void)
++{
++  g_autofree char *name = g_get_os_info (G_OS_INFO_KEY_NAME);
++  g_autofree char *version = g_get_os_info (G_OS_INFO_KEY_VERSION_ID);
++  g_autofree char *pretty = NULL;
++
++  if (name && *name)
++    {
++      if (version && *version)
++        return g_strdup_printf ("%s %s", name, version);
++      return g_strdup (name);
++    }
++
++  pretty = g_get_os_info (G_OS_INFO_KEY_PRETTY_NAME);
++  if (pretty && *pretty)
++    return g_strdup (pretty);
++
++  return g_strdup (_("Linux"));
++}
++
++static gboolean
++read_has_battery (void)
++{
++  GDir *dir;
++  const char *name;
++  gboolean found = FALSE;
++
++  dir = g_dir_open ("/sys/class/power_supply", 0, NULL);
++  if (!dir)
++    return FALSE;
++
++  while ((name = g_dir_read_name (dir)) != NULL)
++    {
++      g_autofree char *path = g_build_filename ("/sys/class/power_supply", name, "type", NULL);
++      g_autofree char *type = NULL;
++
++      if (g_file_get_contents (path, &type, NULL, NULL) &&
++          type && g_str_has_prefix (type, "Battery"))
++        {
++          found = TRUE;
++          break;
++        }
++    }
++
++  g_dir_close (dir);
++  return found;
++}
++
++typedef enum
++{
++  POWER_STATE_UNKNOWN,
++  POWER_STATE_AC,
++  POWER_STATE_BATTERY
++} PowerState;
++
++static PowerState
++read_power_state (void)
++{
++  GDir *dir;
++  const char *name;
++  PowerState state = POWER_STATE_UNKNOWN;
++
++  if (!read_has_battery ())
++    return POWER_STATE_AC;
++
++  dir = g_dir_open ("/sys/class/power_supply", 0, NULL);
++  if (!dir)
++    return POWER_STATE_UNKNOWN;
++
++  while ((name = g_dir_read_name (dir)) != NULL)
++    {
++      g_autofree char *type_path = g_build_filename ("/sys/class/power_supply", name, "type", NULL);
++      g_autofree char *type = NULL;
++      g_autofree char *status_path = NULL;
++      g_autofree char *status = NULL;
++
++      if (!g_file_get_contents (type_path, &type, NULL, NULL) ||
++          !type || !g_str_has_prefix (type, "Battery"))
++        continue;
++
++      status_path = g_build_filename ("/sys/class/power_supply", name, "status", NULL);
++      if (!g_file_get_contents (status_path, &status, NULL, NULL) || !status)
++        continue;
++
++      if (g_str_has_prefix (status, "Discharging"))
++        state = POWER_STATE_BATTERY;
++      else if (g_str_has_prefix (status, "Charging") ||
++               g_str_has_prefix (status, "Full") ||
++               g_str_has_prefix (status, "Not charging"))
++        state = POWER_STATE_AC;
++      break;
++    }
++
++  g_dir_close (dir);
++  return state;
++}
++
++static const char *
++get_power_status (void)
++{
++  switch (read_power_state ())
++    {
++    case POWER_STATE_AC:
++      return _("On AC power");
++    case POWER_STATE_BATTERY:
++      return _("On battery");
++    case POWER_STATE_UNKNOWN:
++    default:
++      return "—";
++    }
++}
++
++typedef enum
++{
++  DISK_KIND_UNKNOWN,
++  DISK_KIND_SSD,
++  DISK_KIND_HDD
++} DiskKind;
++
++static DiskKind
++disk_kind_from_sysfs_dir (const char *dir,
++                          guint       depth)
++{
++  g_autofree char *slaves_dir = NULL;
++  g_autofree char *rot_path = NULL;
++  g_autofree char *rot = NULL;
++  GDir *slaves;
++
++  if (dir == NULL || depth > 8)
++    return DISK_KIND_UNKNOWN;
++
++  /* dm/md/loop — смотрим реальные устройства под виртуальным. */
++  slaves_dir = g_build_filename (dir, "slaves", NULL);
++  slaves = g_dir_open (slaves_dir, 0, NULL);
++  if (slaves != NULL)
++    {
++      const char *slave;
++
++      while ((slave = g_dir_read_name (slaves)) != NULL)
++        {
++          g_autofree char *slave_link =
++            g_build_filename ("/sys/class/block", slave, NULL);
++          g_autofree char *slave_dir = realpath (slave_link, NULL);
++          DiskKind kind;
++
++          if (slave_dir == NULL)
++            continue;
++
++          kind = disk_kind_from_sysfs_dir (slave_dir, depth + 1);
++          if (kind != DISK_KIND_UNKNOWN)
++            {
++              g_dir_close (slaves);
++              return kind;
++            }
++        }
++      g_dir_close (slaves);
++    }
++
++  rot_path = g_build_filename (dir, "queue", "rotational", NULL);
++  if (g_file_get_contents (rot_path, &rot, NULL, NULL) && rot != NULL &&
++      (rot[0] == '0' || rot[0] == '1'))
++    return rot[0] == '0' ? DISK_KIND_SSD : DISK_KIND_HDD;
++
++  /* У раздела нет своей queue — берём родительский диск в sysfs. */
++  {
++    g_autofree char *parent = g_path_get_dirname (dir);
++
++    if (g_strcmp0 (parent, dir) != 0)
++      {
++        g_clear_pointer (&rot_path, g_free);
++        g_clear_pointer (&rot, g_free);
++        rot_path = g_build_filename (parent, "queue", "rotational", NULL);
++        if (g_file_get_contents (rot_path, &rot, NULL, NULL) && rot != NULL &&
++            (rot[0] == '0' || rot[0] == '1'))
++          return rot[0] == '0' ? DISK_KIND_SSD : DISK_KIND_HDD;
++      }
++  }
++
++  return DISK_KIND_UNKNOWN;
++}
++
++static DiskKind
++get_disk_kind (void)
++{
++  struct stat st;
++  g_autofree char *link_path = NULL;
++  g_autofree char *real_path = NULL;
++
++  if (stat ("/", &st) != 0)
++    return DISK_KIND_UNKNOWN;
++
++  link_path = g_strdup_printf ("/sys/dev/block/%u:%u",
++                               (guint) major (st.st_dev),
++                               (guint) minor (st.st_dev));
++  real_path = realpath (link_path, NULL);
++  if (real_path == NULL)
++    return DISK_KIND_UNKNOWN;
++
++  return disk_kind_from_sysfs_dir (real_path, 0);
++}
++
++/* ── обновление виджетов ──────────────────────────────────────────── */
++
++static void
++update_date (CcOverview *self)
++{
++  g_autoptr(GDateTime) now = g_date_time_new_now_local ();
++  g_autofree char *weekday = NULL;
++  g_autofree char *weekday_cap = NULL;
++  g_autofree char *month = NULL;
++  g_autofree char *text = NULL;
++
++  weekday = g_date_time_format (now, "%A");
++  month = g_date_time_format (now, "%B");
++  weekday_cap = capitalize_first (weekday);
++
++  if (weekday_cap && *weekday_cap && month && *month)
++    text = g_strdup_printf ("%s, %d %s",
++                            weekday_cap,
++                            g_date_time_get_day_of_month (now),
++                            month);
++  else
++    text = g_date_time_format (now, "%x");
++
++  gtk_label_set_text (GTK_LABEL (self->page_date), text ? text : "");
++}
++
++static void
++update_hero (CcOverview *self)
++{
++  g_autofree char *title = get_os_title ();
++  g_autofree char *codename = g_get_os_info (G_OS_INFO_KEY_VERSION_CODENAME);
++  g_autofree char *gnome = get_gnome_version ();
++  const char *session = g_getenv ("XDG_SESSION_TYPE");
++  GPtrArray *parts;
++  g_autofree char *subtitle = NULL;
++
++  gtk_label_set_text (GTK_LABEL (self->hero_title), title);
++
++  parts = g_ptr_array_new_with_free_func (g_free);
++  if (codename && *codename)
++    g_ptr_array_add (parts, g_strdup (codename));
++  if (gnome && *gnome)
++    g_ptr_array_add (parts, g_strdup_printf ("GNOME %s", gnome));
++  else
++    g_ptr_array_add (parts, g_strdup ("GNOME"));
++  if (session && *session)
++    {
++      if (g_ascii_strcasecmp (session, "wayland") == 0)
++        g_ptr_array_add (parts, g_strdup ("Wayland"));
++      else if (g_ascii_strcasecmp (session, "x11") == 0)
++        g_ptr_array_add (parts, g_strdup ("X11"));
++      else
++        g_ptr_array_add (parts, g_strdup (session));
++    }
++  g_ptr_array_add (parts, NULL);
++
++  subtitle = g_strjoinv (" · ", (char **) parts->pdata);
++  g_ptr_array_unref (parts);
++  gtk_label_set_text (GTK_LABEL (self->hero_subtitle), subtitle);
++}
++
++static void
++update_workstation (CcOverview *self,
++                    gboolean    has_mem,
++                    guint64     mem_total,
++                    gboolean    has_disk,
++                    guint64     disk_total)
++{
++  const double gib = 1024.0 * 1024.0 * 1024.0;
++  g_autofree char *cpu = get_cpu_name ();
++  g_autofree char *gpu = get_gpu_name ();
++  g_autofree char *ram = NULL;
++  g_autofree char *disk = NULL;
++  DiskKind kind;
++
++  gtk_label_set_text (GTK_LABEL (self->cpu_value), cpu);
++  gtk_label_set_text (GTK_LABEL (self->gpu_value), gpu);
++
++  if (has_mem)
++    ram = g_strdup_printf (_("%.1f GB"), mem_total / gib);
++  else
++    ram = g_strdup ("—");
++  gtk_label_set_text (GTK_LABEL (self->ram_value), ram);
++
++  kind = get_disk_kind ();
++  if (has_disk)
++    {
++      if (kind == DISK_KIND_SSD)
++        disk = g_strdup_printf (_("%.1f GB SSD"), disk_total / gib);
++      else if (kind == DISK_KIND_HDD)
++        disk = g_strdup_printf (_("%.1f GB HDD"), disk_total / gib);
++      else
++        disk = g_strdup_printf (_("%.1f GB"), disk_total / gib);
 +    }
 +  else
 +    disk = g_strdup ("—");
++  gtk_label_set_text (GTK_LABEL (self->disk_value), disk);
 +
-+  power = get_power_profile ();
++  gtk_label_set_text (GTK_LABEL (self->device_name), _("Workstation"));
++  gtk_label_set_text (GTK_LABEL (self->device_sub), g_get_host_name ());
++}
 +
-+  gtk_label_set_text (GTK_LABEL (self->network_value), get_network_status ());
-+  gtk_label_set_text (GTK_LABEL (self->power_value), power);
++static void
++update_resources (CcOverview *self,
++                  gboolean    has_mem,
++                  guint64     mem_total,
++                  guint64     mem_avail,
++                  gboolean    has_disk,
++                  guint64     disk_total,
++                  guint64     disk_used)
++{
++  const double gib = 1024.0 * 1024.0 * 1024.0;
++  g_autofree char *mem_text = NULL;
++  g_autofree char *disk_text = NULL;
 +
-+  /* Метрики создаются один раз в set_model; здесь только значения. */
-+  GtkWidget *metric = gtk_widget_get_first_child (self->metrics_box);
-+  const char *values[] = { memory, disk, power };
-+  guint i = 0;
++  update_cpu (self);
 +
-+  while (metric && i < G_N_ELEMENTS (values))
++  if (has_mem && mem_total > 0)
 +    {
-+      GtkWidget *value = g_object_get_data (G_OBJECT (metric), "value-label");
-+      if (value)
-+        gtk_label_set_text (GTK_LABEL (value), values[i]);
-+      metric = gtk_widget_get_next_sibling (metric);
-+      i++;
++      guint64 used = mem_total - mem_avail;
++      mem_text = g_strdup_printf (_("%.1f of %.1f GB"),
++                                  used / gib,
++                                  mem_total / gib);
++      gtk_label_set_text (GTK_LABEL (self->mem_bar_value), mem_text);
++      set_bar_fraction (self->mem_bar, (double) used / (double) mem_total);
++    }
++  else
++    {
++      gtk_label_set_text (GTK_LABEL (self->mem_bar_value), "—");
++      set_bar_fraction (self->mem_bar, 0.0);
++    }
++
++  if (has_disk && disk_total > 0)
++    {
++      disk_text = g_strdup_printf (_("%.1f of %.1f GB"),
++                                   disk_used / gib,
++                                   disk_total / gib);
++      gtk_label_set_text (GTK_LABEL (self->disk_bar_value), disk_text);
++      set_bar_fraction (self->disk_bar, (double) disk_used / (double) disk_total);
++    }
++  else
++    {
++      gtk_label_set_text (GTK_LABEL (self->disk_bar_value), "—");
++      set_bar_fraction (self->disk_bar, 0.0);
 +    }
 +}
 +
 +static void
-+update_quick_values (CcOverview *self)
++set_pill_tone (CcOverview *self,
++               const char *tone_class)
 +{
-+  g_autofree char *volume = get_volume ();
-+  g_autofree char *resolution = get_resolution ();
-+  g_autofree char *power = get_power_profile ();
++  const char *tones[] = { "cc-pill-success", "cc-pill-neutral", "cc-pill-accent" };
++  guint i;
 +
-+  gtk_label_set_text (GTK_LABEL (self->network_value), get_network_status ());
-+  gtk_label_set_text (GTK_LABEL (self->sound_value), volume);
-+  gtk_label_set_text (GTK_LABEL (self->display_value), resolution);
-+  gtk_label_set_text (GTK_LABEL (self->power_value), power);
++  for (i = 0; i < G_N_ELEMENTS (tones); i++)
++    gtk_widget_remove_css_class (self->hero_pill, tones[i]);
++  gtk_widget_add_css_class (self->hero_pill, tone_class);
 +}
 +
-+/* ── сигналы кнопок ───────────────────────────────────────────────── */
++static void
++apply_updates_status (CcOverview *self)
++{
++  const char *hero_text;
++  const char *value_text;
++
++  gtk_widget_remove_css_class (self->updates_dot, "cc-overview-dot-neutral");
++  gtk_widget_remove_css_class (self->updates_dot, "cc-overview-dot-pending");
++
++  if (!self->updates_known)
++    {
++      hero_text = _("Unknown");
++      value_text = hero_text;
++      set_pill_tone (self, "cc-pill-neutral");
++      gtk_widget_add_css_class (self->updates_dot, "cc-overview-dot-neutral");
++    }
++  else if (self->updates_available > 0)
++    {
++      hero_text = _("Updates available");
++      value_text = hero_text;
++      set_pill_tone (self, "cc-pill-accent");
++      gtk_widget_add_css_class (self->updates_dot, "cc-overview-dot-pending");
++    }
++  else
++    {
++      hero_text = _("System is up to date");
++      value_text = _("Up to date");
++      set_pill_tone (self, "cc-pill-success");
++    }
++
++  gtk_label_set_text (GTK_LABEL (self->hero_pill_label), hero_text);
++  gtk_label_set_text (GTK_LABEL (self->updates_value), value_text);
++}
++
++static void
++weak_ref_free (gpointer data)
++{
++  GWeakRef *weak = data;
++
++  g_weak_ref_clear (weak);
++  g_free (weak);
++}
++
++static GWeakRef *
++weak_ref_new (gpointer object)
++{
++  GWeakRef *weak = g_new0 (GWeakRef, 1);
++
++  g_weak_ref_init (weak, object);
++  return weak;
++}
++
++static gboolean
++on_updates_timeout (gpointer data)
++{
++  GWeakRef *weak = data;
++  CcOverview *self = g_weak_ref_get (weak);
++
++  if (self != NULL)
++    {
++      self->updates_timeout_id = 0;
++      if (self->updates_cancellable != NULL)
++        g_cancellable_cancel (self->updates_cancellable);
++      g_object_unref (self);
++    }
++
++  return G_SOURCE_REMOVE;
++}
++
++static void
++on_updates_checked (GObject      *source,
++                    GAsyncResult *result,
++                    gpointer      data)
++{
++  GWeakRef *weak = g_task_get_task_data (G_TASK (result));
++  CcOverview *self = weak != NULL ? g_weak_ref_get (weak) : NULL;
++  gssize count;
++
++  (void) source;
++  (void) data;
++
++  count = g_task_propagate_int (G_TASK (result), NULL);
++
++  if (self == NULL)
++    return;
++
++  g_clear_handle_id (&self->updates_timeout_id, g_source_remove);
++  self->updates_checking = FALSE;
++
++  if (count < 0 || self->updates_cancellable == NULL ||
++      g_cancellable_is_cancelled (self->updates_cancellable))
++    {
++      g_object_unref (self);
++      return;
++    }
++
++  self->updates_known = TRUE;
++  self->updates_available = (guint) count;
++  self->updates_checked_us = g_get_monotonic_time ();
++  apply_updates_status (self);
++  g_object_unref (self);
++}
++
++static void
++updates_check_thread (GTask        *task,
++                      gpointer      source,
++                      gpointer      data,
++                      GCancellable *cancellable)
++{
++  g_autoptr(GSubprocess) proc = NULL;
++  g_autofree char *out = NULL;
++  g_auto(GStrv) lines = NULL;
++  g_autoptr(GError) error = NULL;
++  guint i;
++  guint count = 0;
++
++  (void) source;
++  (void) data;
++
++  if (g_cancellable_is_cancelled (cancellable))
++    {
++      g_task_return_int (task, -1);
++      return;
++    }
++
++  proc = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE, &error,
++                           "apt-get", "-s", "upgrade", NULL);
++  if (proc == NULL)
++    {
++      g_task_return_int (task, -1);
++      return;
++    }
++
++  if (!g_subprocess_communicate_utf8 (proc, NULL, cancellable,
++                                      &out, NULL, &error) ||
++      !g_subprocess_get_if_exited (proc) ||
++      g_subprocess_get_exit_status (proc) != 0 || out == NULL)
++    {
++      g_task_return_int (task, -1);
++      return;
++    }
++
++  lines = g_strsplit (out, "\n", -1);
++  for (i = 0; lines[i] != NULL; i++)
++    {
++      if (g_str_has_prefix (lines[i], "Inst "))
++        count++;
++    }
++
++  g_task_return_int (task, (gssize) count);
++}
++
++static void
++update_updates_status (CcOverview *self)
++{
++  gint64 now = g_get_monotonic_time ();
++  GTask *task;
++
++  if (self->updates_known &&
++      now - self->updates_checked_us < (5 * 60 * G_USEC_PER_SEC))
++    {
++      apply_updates_status (self);
++      return;
++    }
++
++  if (!self->updates_known)
++    apply_updates_status (self);
++
++  if (self->updates_checking)
++    return;
++
++  self->updates_checking = TRUE;
++
++  g_clear_object (&self->updates_cancellable);
++  self->updates_cancellable = g_cancellable_new ();
++  self->updates_timeout_id =
++    g_timeout_add_seconds_full (G_PRIORITY_DEFAULT, 30,
++                                on_updates_timeout,
++                                weak_ref_new (self), weak_ref_free);
++
++  task = g_task_new (NULL, self->updates_cancellable, on_updates_checked, NULL);
++  g_task_set_task_data (task, weak_ref_new (self), weak_ref_free);
++  g_task_run_in_thread (task, updates_check_thread);
++  g_object_unref (task);
++}
++
++static void
++update_status (CcOverview *self)
++{
++  gboolean connected;
++
++  connected = g_network_monitor_get_connectivity (g_network_monitor_get_default ()) ==
++              G_NETWORK_CONNECTIVITY_FULL;
++
++  gtk_label_set_text (GTK_LABEL (self->network_value),
++                      connected ? _("Connected") : _("Offline"));
++  if (connected)
++    gtk_widget_remove_css_class (self->network_dot, "cc-overview-dot-off");
++  else
++    gtk_widget_add_css_class (self->network_dot, "cc-overview-dot-off");
++
++  gtk_label_set_text (GTK_LABEL (self->power_value), get_power_status ());
++  update_updates_status (self);
++}
++
++static void
++cc_overview_refresh (CcOverview *self)
++{
++  gboolean has_mem;
++  gboolean has_disk;
++  guint64 mem_total = 0;
++  guint64 mem_avail = 0;
++  guint64 disk_total = 0;
++  guint64 disk_used = 0;
++
++  has_mem = read_meminfo (&mem_total, &mem_avail);
++  has_disk = read_disk_usage (&disk_total, &disk_used);
++
++  update_date (self);
++  update_hero (self);
++  update_workstation (self, has_mem, mem_total, has_disk, disk_total);
++  update_resources (self, has_mem, mem_total, mem_avail,
++                    has_disk, disk_total, disk_used);
++  update_status (self);
++}
++
++/* ── клики и сигналы ──────────────────────────────────────────────── */
 +
 +static void
 +on_panel_button_clicked (GtkButton  *button,
@@ -634,265 +1877,65 @@
 +}
 +
 +static void
-+on_more_clicked (GtkButton  *button,
-+                 GtkRevealer *revealer)
++on_network_changed (GNetworkMonitor *monitor,
++                    GParamSpec      *pspec,
++                    CcOverview      *self)
 +{
-+  gboolean revealed = gtk_revealer_get_reveal_child (revealer);
-+  GtkWidget *label = gtk_button_get_child (button);
++  (void) monitor;
++  (void) pspec;
 +
-+  gtk_revealer_set_reveal_child (revealer, !revealed);
-+  if (GTK_IS_LABEL (label))
-+    gtk_label_set_text (GTK_LABEL (label), revealed ? _("More") : _("Collapse"));
++  if (CC_IS_OVERVIEW (self))
++    update_status (self);
 +}
 +
-+/* ── сборка карточек ──────────────────────────────────────────────── */
-+
-+static GtkWidget *
-+create_metric (const char *title,
-+               const char *value)
-+{
-+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-+  GtkWidget *value_label = make_label (value, "cc-metric-value");
-+  GtkWidget *title_label = make_label (title, "cc-metric-label");
-+
-+  gtk_widget_add_css_class (box, "cc-metric");
-+  gtk_box_append (GTK_BOX (box), value_label);
-+  gtk_box_append (GTK_BOX (box), title_label);
-+  g_object_set_data (G_OBJECT (box), "value-label", value_label);
-+
-+  return box;
-+}
-+
-+static GtkWidget *
-+create_tile (CcOverview *self,
-+             const char *icon_name,
-+             const char *title,
-+             const char *value,
-+             const char *panel_id,
-+             GtkWidget **value_out)
-+{
-+  GtkWidget *button = gtk_button_new ();
-+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
-+  GtkWidget *icon_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-+  GtkWidget *image = gtk_image_new_from_icon_name (icon_name);
-+  GtkWidget *title_label = make_label (title, "cc-tile-title");
-+  GtkWidget *value_label = make_label (value, "cc-tile-value");
-+
-+  gtk_widget_add_css_class (button, "cc-tile");
-+  gtk_widget_set_hexpand (button, TRUE);
-+  gtk_widget_set_halign (button, GTK_ALIGN_FILL);
-+  gtk_widget_set_hexpand (box, TRUE);
-+  gtk_label_set_ellipsize (GTK_LABEL (title_label), PANGO_ELLIPSIZE_END);
-+  gtk_label_set_ellipsize (GTK_LABEL (value_label), PANGO_ELLIPSIZE_END);
-+  gtk_label_set_max_width_chars (GTK_LABEL (title_label), 18);
-+  gtk_label_set_max_width_chars (GTK_LABEL (value_label), 16);
-+
-+  gtk_widget_add_css_class (icon_box, "cc-tile-icon");
-+  gtk_widget_set_halign (icon_box, GTK_ALIGN_START);
-+  gtk_image_set_pixel_size (GTK_IMAGE (image), 20);
-+  gtk_box_append (GTK_BOX (icon_box), image);
-+
-+  gtk_box_append (GTK_BOX (box), icon_box);
-+  gtk_box_append (GTK_BOX (box), title_label);
-+  gtk_box_append (GTK_BOX (box), value_label);
-+  gtk_button_set_child (GTK_BUTTON (button), box);
-+
-+  g_object_set_data_full (G_OBJECT (button), "panel-id", g_strdup (panel_id), g_free);
-+  g_signal_connect (button, "clicked", G_CALLBACK (on_panel_button_clicked), self);
-+  gtk_flow_box_append (GTK_FLOW_BOX (self->quick_box), button);
-+
-+  if (value_out)
-+    *value_out = value_label;
-+
-+  return button;
-+}
-+
-+static GtkWidget *
-+create_category_row (CcOverview *self,
-+                     const char *icon_name,
-+                     const char *title,
-+                     const char *panel_id)
-+{
-+  GtkWidget *button = gtk_button_new ();
-+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
-+  GtkWidget *image = gtk_image_new_from_icon_name (icon_name);
-+  GtkWidget *label = make_label (title, NULL);
-+
-+  gtk_widget_add_css_class (button, "flat");
-+  gtk_widget_add_css_class (button, "cc-category-row");
-+  gtk_widget_set_hexpand (button, TRUE);
-+  gtk_widget_set_halign (button, GTK_ALIGN_FILL);
-+  gtk_widget_set_hexpand (label, TRUE);
-+  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-+
-+  gtk_box_append (GTK_BOX (box), image);
-+  gtk_box_append (GTK_BOX (box), label);
-+  gtk_button_set_child (GTK_BUTTON (button), box);
-+
-+  g_object_set_data_full (G_OBJECT (button), "panel-id", g_strdup (panel_id), g_free);
-+  g_signal_connect (button, "clicked", G_CALLBACK (on_panel_button_clicked), self);
-+
-+  return button;
-+}
-+
-+static int
-+category_to_group (CcPanelCategory category)
-+{
-+  switch (category)
-+    {
-+    case CC_CATEGORY_CONNECTIVITY:
-+      return 0;
-+    case CC_CATEGORY_DEVICES:
-+    case CC_CATEGORY_HARDWARE:
-+      return 1;
-+    case CC_CATEGORY_PERSONALIZATION:
-+      return 2;
-+    case CC_CATEGORY_ACCOUNT:
-+    case CC_CATEGORY_PRIVACY:
-+      return 3;
-+    case CC_CATEGORY_SYSTEM:
-+    case CC_CATEGORY_DETAILS:
-+      return 4;
-+    default:
-+      return -1;
-+    }
-+}
-+
-+static const char *
-+group_title (int group)
-+{
-+  switch (group)
-+    {
-+    case 0: return _("Connectivity");
-+    case 1: return _("Devices");
-+    case 2: return _("Personalization");
-+    case 3: return _("Accounts");
-+    case 4: return _("System");
-+    default: return NULL;
-+    }
-+}
++/* ── сборка плиток «Полезные настройки» ───────────────────────────── */
 +
 +static void
-+clear_flow_box (GtkWidget *flow_box)
++build_useful_tiles (CcOverview *self)
 +{
-+  GtkWidget *child;
++  static const struct
++  {
++    const char *icon_name;
++    const char *title;
++    const char *panel_id;
++  } tiles[] = {
++    { "video-display-symbolic", "Screen", "display" },
++    { "audio-volume-high-symbolic", "Sound", "sound" },
++    { "network-wired-symbolic", "Network", "network" },
++    { "preferences-desktop-appearance-symbolic", "Appearance", "background" },
++    { "system-users-symbolic", "Users", "system:users" },
++  };
++  guint i;
 +
-+  while ((child = gtk_widget_get_first_child (flow_box)) != NULL)
-+    gtk_flow_box_remove (GTK_FLOW_BOX (flow_box), child);
-+}
-+
-+static void
-+build_categories (CcOverview *self)
-+{
-+  GtkWidget *cards[5] = { NULL, };
-+  GtkWidget *rows[5] = { NULL, };
-+  GtkWidget *more_rows[5] = { NULL, };
-+  guint shown[5] = { 0, };
-+  guint hidden[5] = { 0, };
-+  GtkTreeIter iter;
-+  gboolean valid;
-+
-+  if (!self->model)
-+    return;
-+
-+  for (int group = 0; group < 5; group++)
++  for (i = 0; i < G_N_ELEMENTS (tiles); i++)
 +    {
-+      GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
-+      GtkWidget *title = make_label (group_title (group), "cc-category-title");
++      GtkWidget *button = gtk_button_new ();
++      GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
++      GtkWidget *image = gtk_image_new_from_icon_name (tiles[i].icon_name);
++      GtkWidget *label = gtk_label_new (_(tiles[i].title));
 +
-+      gtk_widget_add_css_class (card, "cc-card");
-+      gtk_widget_add_css_class (card, "cc-category-card");
-+      gtk_widget_set_hexpand (card, TRUE);
-+      gtk_widget_set_visible (card, FALSE);
++      gtk_widget_add_css_class (button, "cc-tile");
++      gtk_widget_add_css_class (button, "cc-useful-tile");
++      gtk_widget_set_hexpand (button, TRUE);
++      gtk_widget_set_halign (button, GTK_ALIGN_FILL);
 +
-+      gtk_box_append (GTK_BOX (card), title);
++      gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
++      gtk_widget_set_valign (image, GTK_ALIGN_CENTER);
++      gtk_label_set_xalign (GTK_LABEL (label), 0);
++      gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
++      gtk_widget_set_hexpand (label, TRUE);
++      gtk_widget_add_css_class (label, "cc-useful-tile-label");
 +
-+      cards[group] = card;
-+      rows[group] = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-+      more_rows[group] = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-+      gtk_box_append (GTK_BOX (card), rows[group]);
++      gtk_box_append (GTK_BOX (box), image);
++      gtk_box_append (GTK_BOX (box), label);
++      gtk_button_set_child (GTK_BUTTON (button), box);
 +
-+      gtk_flow_box_append (GTK_FLOW_BOX (self->categories_box), card);
-+    }
++      g_object_set_data_full (G_OBJECT (button), "panel-id",
++                              g_strdup (tiles[i].panel_id), g_free);
++      g_signal_connect (button, "clicked",
++                        G_CALLBACK (on_panel_button_clicked), self);
 +
-+  valid = gtk_tree_model_get_iter_first (GTK_TREE_MODEL (self->model), &iter);
-+  while (valid)
-+    {
-+      g_autoptr(GIcon) icon = NULL;
-+      g_autofree char *name = NULL;
-+      g_autofree char *id = NULL;
-+      CcPanelVisibility visibility;
-+      CcPanelCategory category;
-+      int group;
-+      const char *icon_name = "application-x-executable-symbolic";
-+
-+      gtk_tree_model_get (GTK_TREE_MODEL (self->model), &iter,
-+                          COL_NAME, &name,
-+                          COL_ID, &id,
-+                          COL_GICON, &icon,
-+                          COL_CATEGORY, &category,
-+                          COL_VISIBILITY, &visibility,
-+                          -1);
-+
-+      if (visibility != CC_PANEL_VISIBLE || !name || !id)
-+        {
-+          valid = gtk_tree_model_iter_next (GTK_TREE_MODEL (self->model), &iter);
-+          continue;
-+        }
-+
-+      group = category_to_group (category);
-+      if (group < 0)
-+        {
-+          valid = gtk_tree_model_iter_next (GTK_TREE_MODEL (self->model), &iter);
-+          continue;
-+        }
-+
-+      if (G_IS_THEMED_ICON (icon))
-+        {
-+          const char * const *names = g_themed_icon_get_names (G_THEMED_ICON (icon));
-+          if (names && names[0])
-+            icon_name = names[0];
-+        }
-+
-+      if (shown[group] < 4)
-+        {
-+          gtk_box_append (GTK_BOX (rows[group]),
-+                          create_category_row (self, icon_name, name, id));
-+          shown[group]++;
-+        }
-+      else
-+        {
-+          gtk_box_append (GTK_BOX (more_rows[group]),
-+                          create_category_row (self, icon_name, name, id));
-+          hidden[group]++;
-+        }
-+
-+      gtk_widget_set_visible (cards[group], TRUE);
-+      valid = gtk_tree_model_iter_next (GTK_TREE_MODEL (self->model), &iter);
-+    }
-+
-+  for (int group = 0; group < 5; group++)
-+    {
-+      if (hidden[group] == 0)
-+        continue;
-+
-+      GtkWidget *revealer = gtk_revealer_new ();
-+      GtkWidget *more_button = gtk_button_new_with_label (_("More"));
-+      GtkWidget *label = gtk_button_get_child (GTK_BUTTON (more_button));
-+
-+      gtk_revealer_set_transition_type (GTK_REVEALER (revealer),
-+                                        GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
-+      gtk_revealer_set_transition_duration (GTK_REVEALER (revealer), 160);
-+      gtk_revealer_set_child (GTK_REVEALER (revealer), more_rows[group]);
-+      gtk_widget_add_css_class (more_button, "flat");
-+      gtk_widget_add_css_class (more_button, "cc-more");
-+      gtk_widget_set_halign (more_button, GTK_ALIGN_START);
-+      if (GTK_IS_LABEL (label))
-+        gtk_widget_add_css_class (label, "cc-muted");
-+
-+      gtk_box_append (GTK_BOX (cards[group]), revealer);
-+      gtk_box_append (GTK_BOX (cards[group]), more_button);
-+      g_signal_connect (more_button, "clicked", G_CALLBACK (on_more_clicked), revealer);
++      gtk_box_append (GTK_BOX (self->useful_box), button);
 +    }
 +}
 +
@@ -911,40 +1954,6 @@
 +  g_return_if_fail (CC_IS_OVERVIEW (self));
 +
 +  g_set_object (&self->model, model);
-+
-+  clear_flow_box (self->quick_box);
-+  clear_flow_box (self->categories_box);
-+
-+  update_greeting (self);
-+
-+  create_tile (self, "network-wireless-symbolic", _("Network"),
-+               get_network_status (), "network", &self->network_value);
-+  create_tile (self, "audio-volume-high-symbolic", _("Sound"),
-+               "—", "sound", &self->sound_value);
-+  create_tile (self, "video-display-symbolic", _("Display"),
-+               "—", "display", &self->display_value);
-+  create_tile (self, "power-profile-balanced-symbolic", _("Power"),
-+               "—", "power", &self->power_value);
-+
-+  update_quick_values (self);
-+
-+  /* Метрики: память, диск, питание. Значения проставит update_device_card. */
-+  {
-+    GtkWidget *child;
-+
-+    while ((child = gtk_widget_get_first_child (self->metrics_box)) != NULL)
-+      adw_wrap_box_remove (ADW_WRAP_BOX (self->metrics_box), child);
-+  }
-+
-+  adw_wrap_box_append (ADW_WRAP_BOX (self->metrics_box),
-+                       create_metric (_("Memory"), "—"));
-+  adw_wrap_box_append (ADW_WRAP_BOX (self->metrics_box),
-+                       create_metric (_("Disk"), "—"));
-+  adw_wrap_box_append (ADW_WRAP_BOX (self->metrics_box),
-+                       create_metric (_("Power"), "—"));
-+  update_device_card (self);
-+
-+  build_categories (self);
 +}
 +
 +GtkWidget *
@@ -957,22 +1966,72 @@
 +/* ── GObject ──────────────────────────────────────────────────────── */
 +
 +static void
++cc_overview_map (GtkWidget *widget)
++{
++  CcOverview *self = CC_OVERVIEW (widget);
++
++  GTK_WIDGET_CLASS (cc_overview_parent_class)->map (widget);
++  cc_overview_refresh (self);
++}
++
++static void
++cc_overview_dispose (GObject *object)
++{
++  CcOverview *self = CC_OVERVIEW (object);
++
++  g_clear_handle_id (&self->cpu_timer_id, g_source_remove);
++  g_clear_handle_id (&self->updates_timeout_id, g_source_remove);
++  if (self->updates_cancellable)
++    {
++      g_cancellable_cancel (self->updates_cancellable);
++      g_clear_object (&self->updates_cancellable);
++    }
++  g_clear_object (&self->model);
++
++  G_OBJECT_CLASS (cc_overview_parent_class)->dispose (object);
++}
++
++static void
 +cc_overview_class_init (CcOverviewClass *klass)
 +{
++  GObjectClass *object_class = G_OBJECT_CLASS (klass);
 +  GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
++
++  object_class->dispose = cc_overview_dispose;
++  widget_class->map = cc_overview_map;
 +
 +  gtk_widget_class_set_template_from_resource (widget_class,
 +                                               "/org/gnome/Settings/gtk/cc-overview.ui");
 +
 +  gtk_widget_class_bind_template_child (widget_class, CcOverview, header);
-+  gtk_widget_class_bind_template_child (widget_class, CcOverview, greeting);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, page_date);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, hero_art);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, hero_title);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, hero_subtitle);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_art);
 +  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_name);
-+  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_os);
-+  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_subtitle);
-+  gtk_widget_class_bind_template_child (widget_class, CcOverview, metrics_box);
-+  gtk_widget_class_bind_template_child (widget_class, CcOverview, about_button);
-+  gtk_widget_class_bind_template_child (widget_class, CcOverview, quick_box);
-+  gtk_widget_class_bind_template_child (widget_class, CcOverview, categories_box);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, device_sub);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, cpu_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, gpu_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, ram_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, disk_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, cpu_bar);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, mem_bar);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, disk_bar);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, cpu_bar_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, mem_bar_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, disk_bar_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, network_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, network_dot);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, network_row);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, updates_row);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, power_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, useful_spark);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, useful_box);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, hero_pill);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, hero_pill_label);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, updates_value);
++  gtk_widget_class_bind_template_child (widget_class, CcOverview, updates_dot);
 +
 +  signals[PANEL_SELECTED] =
 +    g_signal_new ("panel-selected",
@@ -988,14 +2047,42 @@
 +{
 +  gtk_widget_init_template (GTK_WIDGET (self));
 +
-+  g_object_set_data_full (G_OBJECT (self->about_button), "panel-id",
-+                          g_strdup ("system"), g_free);
-+  g_signal_connect (self->about_button, "clicked",
++  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (self->hero_art),
++                                  draw_hero_art, NULL, NULL);
++  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (self->device_art),
++                                  draw_device_art, NULL, NULL);
++  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (self->useful_spark),
++                                  draw_spark_widget, NULL, NULL);
++  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (self->cpu_bar),
++                                  draw_resource_bar, NULL, NULL);
++  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (self->mem_bar),
++                                  draw_resource_bar, NULL, NULL);
++  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (self->disk_bar),
++                                  draw_resource_bar, NULL, NULL);
++
++  set_bar_fraction (self->cpu_bar, 0.0);
++  set_bar_fraction (self->mem_bar, 0.0);
++  set_bar_fraction (self->disk_bar, 0.0);
++
++  g_object_set_data_full (G_OBJECT (self->network_row), "panel-id",
++                          g_strdup ("network"), g_free);
++  g_signal_connect (self->network_row, "clicked",
 +                    G_CALLBACK (on_panel_button_clicked), self);
++  g_object_set_data_full (G_OBJECT (self->updates_row), "panel-id",
++                          g_strdup ("system"), g_free);
++  g_signal_connect (self->updates_row, "clicked",
++                    G_CALLBACK (on_panel_button_clicked), self);
++
++  self->updates_cancellable = g_cancellable_new ();
++  build_useful_tiles (self);
++
++  g_signal_connect_object (g_network_monitor_get_default (),
++                           "notify::connectivity",
++                           G_CALLBACK (on_network_changed), self, 0);
 +}
 --- /dev/null
 +++ b/shell/cc-overview.ui
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,701 @@
 +<?xml version="1.0" encoding="UTF-8"?>
 +<interface>
 +  <template class="CcOverview" parent="AdwBin">
@@ -1017,53 +2104,461 @@
 +            <property name="vexpand">True</property>
 +            <child>
 +              <object class="AdwClamp">
-+                <property name="maximum-size">840</property>
-+                <property name="tightening-threshold">720</property>
++                <property name="maximum-size">860</property>
++                <property name="tightening-threshold">780</property>
 +                <property name="valign">start</property>
 +                <property name="child">
 +                  <object class="GtkBox">
 +                    <property name="orientation">vertical</property>
-+                    <property name="spacing">24</property>
-+                    <property name="margin-start">28</property>
-+                    <property name="margin-end">28</property>
-+                    <property name="margin-top">28</property>
-+                    <property name="margin-bottom">32</property>
++                    <property name="spacing">12</property>
++                    <property name="margin-start">18</property>
++                    <property name="margin-end">18</property>
++                    <property name="margin-top">26</property>
++                    <property name="margin-bottom">16</property>
 +
 +                    <child>
 +                      <object class="GtkBox">
-+                        <property name="orientation">horizontal</property>
-+                        <property name="spacing">16</property>
++                        <property name="orientation">vertical</property>
++                        <property name="spacing">4</property>
 +                        <child>
 +                          <object class="GtkBox">
-+                            <property name="orientation">vertical</property>
-+                            <property name="spacing">4</property>
-+                            <property name="hexpand">True</property>
-+                            <property name="valign">center</property>
++                            <property name="orientation">horizontal</property>
++                            <property name="spacing">16</property>
 +                            <child>
-+                              <object class="GtkLabel" id="greeting">
++                              <object class="GtkLabel" id="page_title">
++                                <property name="label" translatable="yes">Overview</property>
 +                                <property name="xalign">0</property>
++                                <property name="hexpand">True</property>
 +                                <style>
 +                                  <class name="cc-page-title"/>
 +                                </style>
 +                              </object>
 +                            </child>
 +                            <child>
-+                              <object class="GtkLabel" id="device_subtitle">
-+                                <property name="xalign">0</property>
++                              <object class="GtkLabel" id="page_date">
++                                <property name="xalign">1</property>
++                                <property name="valign">center</property>
 +                                <style>
-+                                  <class name="cc-page-subtitle"/>
++                                  <class name="cc-overview-date"/>
 +                                </style>
 +                              </object>
 +                            </child>
 +                          </object>
 +                        </child>
 +                        <child>
-+                          <object class="GtkButton" id="about_button">
-+                            <property name="label" translatable="yes">About system</property>
-+                            <property name="valign">center</property>
++                          <object class="GtkLabel">
++                            <property name="label" translatable="yes">System status, resources and quick links</property>
++                            <property name="xalign">0</property>
 +                            <style>
-+                              <class name="cc-pill"/>
++                              <class name="cc-page-subtitle"/>
 +                            </style>
++                          </object>
++                        </child>
++                      </object>
++                    </child>
++
++                    <child>
++                      <object class="GtkOverlay">
++                        <property name="height-request">132</property>
++                        <style>
++                          <class name="cc-card-strong"/>
++                          <class name="cc-overview-hero"/>
++                        </style>
++                        <child>
++                          <object class="GtkDrawingArea" id="hero_art">
++                            <property name="hexpand">True</property>
++                            <property name="vexpand">True</property>
++                          </object>
++                        </child>
++                        <child type="overlay">
++                          <object class="GtkBox">
++                            <property name="orientation">vertical</property>
++                            <property name="spacing">2</property>
++                            <property name="halign">start</property>
++                            <property name="valign">center</property>
++                            <property name="margin-start">82</property>
++                            <property name="margin-end">18</property>
++                            <child>
++                              <object class="GtkLabel" id="hero_title">
++                                <property name="xalign">0</property>
++                                <style>
++                                  <class name="cc-overview-hero-title"/>
++                                </style>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkLabel" id="hero_subtitle">
++                                <property name="xalign">0</property>
++                                <style>
++                                  <class name="cc-overview-hero-subtitle"/>
++                                </style>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkBox" id="hero_pill">
++                                <property name="orientation">horizontal</property>
++                                <property name="halign">start</property>
++                                <property name="margin-top">8</property>
++                                <style>
++                                  <class name="cc-pill-neutral"/>
++                                </style>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="valign">center</property>
++                                    <style>
++                                      <class name="cc-pill-dot"/>
++                                    </style>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel" id="hero_pill_label">
++                                    <property name="xalign">0</property>
++                                    <property name="valign">center</property>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
++                      </object>
++                    </child>
++
++                    <child>
++                      <object class="GtkBox">
++                        <property name="orientation">horizontal</property>
++                        <property name="spacing">12</property>
++                        <child>
++                          <object class="GtkBox">
++                            <property name="orientation">horizontal</property>
++                            <property name="hexpand">True</property>
++                            <style>
++                              <class name="cc-card-strong"/>
++                              <class name="cc-overview-workstation"/>
++                            </style>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">vertical</property>
++                                <property name="width-request">214</property>
++                                <property name="margin-top">15</property>
++                                <property name="margin-bottom">10</property>
++                                <child>
++                                  <object class="GtkDrawingArea" id="device_art">
++                                    <property name="width-request">120</property>
++                                    <property name="height-request">84</property>
++                                    <property name="halign">center</property>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel" id="device_name">
++                                    <property name="xalign">0.5</property>
++                                    <style>
++                                      <class name="cc-overview-device-name"/>
++                                    </style>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel" id="device_sub">
++                                    <property name="xalign">0.5</property>
++                                    <style>
++                                      <class name="cc-overview-device-sub"/>
++                                    </style>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="width-request">1</property>
++                                <property name="margin-top">18</property>
++                                <property name="margin-bottom">18</property>
++                                <style>
++                                  <class name="cc-overview-vsep"/>
++                                </style>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">vertical</property>
++                                <property name="hexpand">True</property>
++                                <property name="margin-start">15</property>
++                                <property name="margin-end">12</property>
++                                <property name="margin-top">18</property>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">10</property>
++                                    <style>
++                                      <class name="cc-overview-spec"/>
++                                    </style>
++                                    <child>
++                                      <object class="GtkImage">
++                                        <property name="icon-name">cpu-symbolic</property>
++                                        <property name="pixel-size">16</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-icon"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="cpu_value">
++                                        <property name="xalign">0</property>
++                                        <property name="hexpand">True</property>
++                                        <property name="ellipsize">end</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">10</property>
++                                    <style>
++                                      <class name="cc-overview-spec"/>
++                                    </style>
++                                    <child>
++                                      <object class="GtkImage">
++                                        <property name="icon-name">preferences-system-devices-symbolic</property>
++                                        <property name="pixel-size">16</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-icon"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="gpu_value">
++                                        <property name="xalign">0</property>
++                                        <property name="hexpand">True</property>
++                                        <property name="ellipsize">end</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">10</property>
++                                    <style>
++                                      <class name="cc-overview-spec"/>
++                                    </style>
++                                    <child>
++                                      <object class="GtkImage">
++                                        <property name="icon-name">ram-symbolic</property>
++                                        <property name="pixel-size">16</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-icon"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="ram_value">
++                                        <property name="xalign">0</property>
++                                        <property name="hexpand">True</property>
++                                        <property name="ellipsize">end</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">10</property>
++                                    <style>
++                                      <class name="cc-overview-spec"/>
++                                    </style>
++                                    <child>
++                                      <object class="GtkImage">
++                                        <property name="icon-name">drive-harddisk-symbolic</property>
++                                        <property name="pixel-size">16</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-icon"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="disk_value">
++                                        <property name="xalign">0</property>
++                                        <property name="hexpand">True</property>
++                                        <property name="ellipsize">end</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-spec-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
++                        <child>
++                          <object class="GtkBox">
++                            <property name="orientation">vertical</property>
++                            <property name="width-request">332</property>
++                            <style>
++                              <class name="cc-card-strong"/>
++                              <class name="cc-overview-resources"/>
++                            </style>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">horizontal</property>
++                                <property name="spacing">8</property>
++                                <property name="margin-start">18</property>
++                                <property name="margin-end">18</property>
++                                <property name="margin-top">16</property>
++                                <child>
++                                  <object class="GtkImage">
++                                    <property name="icon-name">utilities-system-monitor-symbolic</property>
++                                    <property name="pixel-size">15</property>
++                                    <property name="valign">center</property>
++                                    <style>
++                                      <class name="cc-overview-resource-icon"/>
++                                    </style>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="label" translatable="yes">Resources</property>
++                                    <property name="xalign">0</property>
++                                    <property name="valign">center</property>
++                                    <style>
++                                      <class name="cc-overview-resources-title"/>
++                                    </style>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">vertical</property>
++                                <property name="margin-start">18</property>
++                                <property name="margin-end">18</property>
++                                <property name="margin-top">16</property>
++                                <property name="margin-bottom">4</property>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">12</property>
++                                    <property name="height-request">30</property>
++                                    <child>
++                                      <object class="GtkLabel">
++                                        <property name="label" translatable="yes">CPU</property>
++                                        <property name="xalign">0</property>
++                                        <property name="valign">center</property>
++                                        <property name="width-request">52</property>
++                                        <style>
++                                          <class name="cc-overview-resource-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkDrawingArea" id="cpu_bar">
++                                        <property name="hexpand">True</property>
++                                        <property name="height-request">5</property>
++                                        <property name="valign">center</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="cpu_bar_value">
++                                        <property name="xalign">1</property>
++                                        <property name="valign">center</property>
++                                        <property name="width-request">108</property>
++                                        <style>
++                                          <class name="cc-overview-bar-value"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">12</property>
++                                    <property name="height-request">30</property>
++                                    <child>
++                                      <object class="GtkLabel">
++                                        <property name="label" translatable="yes">RAM</property>
++                                        <property name="xalign">0</property>
++                                        <property name="valign">center</property>
++                                        <property name="width-request">52</property>
++                                        <style>
++                                          <class name="cc-overview-resource-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkDrawingArea" id="mem_bar">
++                                        <property name="hexpand">True</property>
++                                        <property name="height-request">5</property>
++                                        <property name="valign">center</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="mem_bar_value">
++                                        <property name="xalign">1</property>
++                                        <property name="valign">center</property>
++                                        <property name="width-request">108</property>
++                                        <style>
++                                          <class name="cc-overview-bar-value"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">12</property>
++                                    <property name="height-request">30</property>
++                                    <child>
++                                      <object class="GtkLabel">
++                                        <property name="label" translatable="yes">Disk</property>
++                                        <property name="xalign">0</property>
++                                        <property name="valign">center</property>
++                                        <property name="width-request">52</property>
++                                        <style>
++                                          <class name="cc-overview-resource-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkDrawingArea" id="disk_bar">
++                                        <property name="hexpand">True</property>
++                                        <property name="height-request">5</property>
++                                        <property name="valign">center</property>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="disk_bar_value">
++                                        <property name="xalign">1</property>
++                                        <property name="valign">center</property>
++                                        <property name="width-request">108</property>
++                                        <style>
++                                          <class name="cc-overview-bar-value"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
 +                          </object>
 +                        </child>
 +                      </object>
@@ -1073,46 +2568,77 @@
 +                      <object class="GtkBox" id="status_card">
 +                        <property name="orientation">vertical</property>
 +                        <style>
-+                          <class name="cc-card"/>
-+                          <class name="cc-status-card"/>
++                          <class name="cc-card-strong"/>
++                          <class name="cc-overview-status"/>
 +                        </style>
 +                        <child>
-+                          <object class="AdwWrapBox">
-+                            <property name="justify">spread</property>
-+                            <property name="child-spacing">24</property>
-+                            <property name="line-spacing">16</property>
++                          <object class="GtkLabel">
++                            <property name="label" translatable="yes">State</property>
++                            <property name="xalign">0</property>
++                            <property name="margin-start">18</property>
++                            <property name="margin-end">18</property>
++                            <property name="margin-top">14</property>
++                            <style>
++                              <class name="cc-overview-status-title"/>
++                            </style>
++                          </object>
++                        </child>
++                        <child>
++                          <object class="GtkBox">
++                            <property name="orientation">vertical</property>
++                            <property name="margin-start">16</property>
++                            <property name="margin-end">16</property>
++                            <property name="margin-top">4</property>
++                            <property name="margin-bottom">4</property>
 +                            <child>
-+                              <object class="GtkBox">
-+                                <property name="orientation">horizontal</property>
-+                                <property name="spacing">14</property>
-+                                <property name="valign">center</property>
-+                                <child>
-+                                  <object class="GtkImage">
-+                                    <property name="icon-name">computer-symbolic</property>
-+                                    <property name="pixel-size">24</property>
-+                                    <style>
-+                                      <class name="cc-device-icon"/>
-+                                    </style>
-+                                  </object>
-+                                </child>
++                              <object class="GtkButton" id="network_row">
++                                <property name="hexpand">True</property>
++                                <property name="halign">fill</property>
++                                <property name="height-request">23</property>
++                                <style>
++                                  <class name="flat"/>
++                                  <class name="cc-overview-status-row"/>
++                                </style>
 +                                <child>
 +                                  <object class="GtkBox">
-+                                    <property name="orientation">vertical</property>
-+                                    <property name="spacing">2</property>
-+                                    <property name="valign">center</property>
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">6</property>
 +                                    <child>
-+                                      <object class="GtkLabel" id="device_name">
++                                      <object class="GtkLabel">
++                                        <property name="label" translatable="yes">Network</property>
 +                                        <property name="xalign">0</property>
++                                        <property name="hexpand">True</property>
++                                        <property name="valign">center</property>
 +                                        <style>
-+                                          <class name="cc-status-name"/>
++                                          <class name="cc-overview-status-label"/>
 +                                        </style>
 +                                      </object>
 +                                    </child>
 +                                    <child>
-+                                      <object class="GtkLabel" id="device_os">
-+                                        <property name="xalign">0</property>
++                                      <object class="GtkBox" id="network_dot">
++                                        <property name="orientation">horizontal</property>
++                                        <property name="valign">center</property>
 +                                        <style>
-+                                          <class name="cc-status-meta"/>
++                                          <class name="cc-overview-dot"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="network_value">
++                                        <property name="xalign">1</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-status-value"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkImage">
++                                        <property name="icon-name">go-next-symbolic</property>
++                                        <property name="pixel-size">14</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-chevron"/>
 +                                        </style>
 +                                      </object>
 +                                    </child>
@@ -1121,10 +2647,86 @@
 +                              </object>
 +                            </child>
 +                            <child>
-+                              <object class="AdwWrapBox" id="metrics_box">
-+                                <property name="child-spacing">32</property>
-+                                <property name="line-spacing">12</property>
-+                                <property name="valign">center</property>
++                              <object class="GtkButton" id="updates_row">
++                                <property name="hexpand">True</property>
++                                <property name="halign">fill</property>
++                                <property name="height-request">23</property>
++                                <style>
++                                  <class name="flat"/>
++                                  <class name="cc-overview-status-row"/>
++                                </style>
++                                <child>
++                                  <object class="GtkBox">
++                                    <property name="orientation">horizontal</property>
++                                    <property name="spacing">6</property>
++                                    <child>
++                                      <object class="GtkLabel">
++                                        <property name="label" translatable="yes">Software updates</property>
++                                        <property name="xalign">0</property>
++                                        <property name="hexpand">True</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-status-label"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkBox" id="updates_dot">
++                                        <property name="orientation">horizontal</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-dot"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkLabel" id="updates_value">
++                                        <property name="xalign">1</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-overview-status-value"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                    <child>
++                                      <object class="GtkImage">
++                                        <property name="icon-name">go-next-symbolic</property>
++                                        <property name="pixel-size">14</property>
++                                        <property name="valign">center</property>
++                                        <style>
++                                          <class name="cc-chevron"/>
++                                        </style>
++                                      </object>
++                                    </child>
++                                  </object>
++                                </child>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkBox">
++                                <property name="orientation">horizontal</property>
++                                <property name="height-request">23</property>
++                                <property name="spacing">6</property>
++                                <child>
++                                  <object class="GtkLabel">
++                                    <property name="label" translatable="yes">Power</property>
++                                    <property name="xalign">0</property>
++                                    <property name="hexpand">True</property>
++                                    <property name="valign">center</property>
++                                    <style>
++                                      <class name="cc-overview-status-label"/>
++                                    </style>
++                                  </object>
++                                </child>
++                                <child>
++                                  <object class="GtkLabel" id="power_value">
++                                    <property name="xalign">1</property>
++                                    <property name="valign">center</property>
++                                    <style>
++                                      <class name="cc-overview-status-value"/>
++                                    </style>
++                                  </object>
++                                </child>
 +                              </object>
 +                            </child>
 +                          </object>
@@ -1133,44 +2735,43 @@
 +                    </child>
 +
 +                    <child>
-+                      <object class="GtkLabel">
-+                        <property name="label" translatable="yes">Quick access</property>
-+                        <property name="xalign">0</property>
++                      <object class="GtkBox">
++                        <property name="orientation">vertical</property>
 +                        <style>
-+                          <class name="cc-section-title"/>
++                          <class name="cc-card-strong"/>
++                          <class name="cc-overview-useful"/>
 +                        </style>
-+                      </object>
-+                    </child>
-+
-+                    <child>
-+                      <object class="GtkFlowBox" id="quick_box">
-+                        <property name="selection-mode">none</property>
-+                        <property name="homogeneous">True</property>
-+                        <property name="min-children-per-line">1</property>
-+                        <property name="max-children-per-line">4</property>
-+                        <property name="column-spacing">12</property>
-+                        <property name="row-spacing">12</property>
-+                      </object>
-+                    </child>
-+
-+                    <child>
-+                      <object class="GtkLabel">
-+                        <property name="label" translatable="yes">Categories</property>
-+                        <property name="xalign">0</property>
-+                        <style>
-+                          <class name="cc-section-title"/>
-+                        </style>
-+                      </object>
-+                    </child>
-+
-+                    <child>
-+                      <object class="GtkFlowBox" id="categories_box">
-+                        <property name="selection-mode">none</property>
-+                        <property name="homogeneous">False</property>
-+                        <property name="min-children-per-line">1</property>
-+                        <property name="max-children-per-line">2</property>
-+                        <property name="column-spacing">16</property>
-+                        <property name="row-spacing">16</property>
++                        <child>
++                          <object class="GtkBox">
++                            <property name="orientation">horizontal</property>
++                            <property name="spacing">8</property>
++                            <child>
++                              <object class="GtkDrawingArea" id="useful_spark">
++                                <property name="width-request">15</property>
++                                <property name="height-request">15</property>
++                                <property name="valign">center</property>
++                              </object>
++                            </child>
++                            <child>
++                              <object class="GtkLabel">
++                                <property name="label" translatable="yes">Useful settings</property>
++                                <property name="xalign">0</property>
++                                <property name="valign">center</property>
++                                <style>
++                                  <class name="cc-overview-useful-title"/>
++                                </style>
++                              </object>
++                            </child>
++                          </object>
++                        </child>
++                        <child>
++                          <object class="GtkBox" id="useful_box">
++                            <property name="orientation">horizontal</property>
++                            <property name="spacing">10</property>
++                            <property name="homogeneous">True</property>
++                            <property name="margin-top">10</property>
++                          </object>
++                        </child>
 +                      </object>
 +                    </child>
 +                  </object>

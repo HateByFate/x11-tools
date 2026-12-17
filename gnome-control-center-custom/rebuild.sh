@@ -34,7 +34,7 @@ cd "$SRC"
 
 # Версия: 1:48.4-1~deb13u1 → 1:48.4-1~deb13u1+our2. Cуффикс переписываем, а не
 # добавляем: дерево может прийти из прошлой сборки с +our1.
-OUR=+our19
+OUR=+our20
 ver=$(dpkg-parsechangelog -SVersion | sed 's/+our[0-9]*$//')
 if ! head -n1 debian/changelog | grep -qF "($ver$OUR)"; then
     sed -i "1s/([^)]*)/($ver$OUR)/" debian/changelog
@@ -79,13 +79,23 @@ if ! grep -q 'help-browser-symbolic' shell/cc-window.ui; then
     patch -p1 --forward < "$HERE/06-header-help.patch"
 fi
 
-# Главная «Обзор» (X-7 этап 2): новый виджет CcOverview, строка «Обзор»
-# в сайдбаре, отказ от last-panel при старте. Маркер — cc_overview_new.
-if ! grep -q 'cc_overview_new' shell/cc-window.c; then
+# Главная «Обзор» (X-7 этап 2; X-9 этап 3 — по мокапу overview.png: hero,
+# «Рабочая станция», «Ресурсы», «Состояние», «Полезные настройки»). Строка
+# «Обзор» в сайдбаре, отказ от last-panel при старте. Маркер — id useful_box
+# в новой разметке cc-overview.ui.
+if [ ! -f shell/cc-overview.c ] || ! grep -q 'useful_box' shell/cc-overview.c; then
+    if [ -f shell/cc-overview.c ]; then
+        echo "ошибка: в дереве старый «Обзор» (до X-9 этапа 3); нужен свежий apt source" >&2
+        exit 1
+    fi
     patch -p1 --forward < "$HERE/07-overview.patch"
 fi
 
-if ! grep -q '^msgid "Overview"$' po/ru.po; then
+if ! grep -q '^msgid "Useful settings"$' po/ru.po; then
+    if grep -q '^msgid "Overview"$' po/ru.po; then
+        echo "ошибка: в po/ru.po старые строки «Обзора»; нужен свежий apt source" >&2
+        exit 1
+    fi
     patch -p1 --forward < "$HERE/07-po-ru-overview.patch"
 fi
 
