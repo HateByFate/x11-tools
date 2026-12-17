@@ -48,17 +48,21 @@
 
 Меню (горячие клавиши / справка / о программе) остаётся за кнопкой «?».
 
-Шестой патч — `07-overview.patch` (X-7, главная):
+Шестой патч — `07-overview.patch` (X-7, главная; X-9 этап 3 — по мокапу `overview.png`):
 
 | Файл | Что делает |
 | --- | --- |
-| `shell/cc-overview.c/.h/.ui` | новый виджет «Обзор»: приветствие, карточка устройства, 4 плитки быстрого доступа, 5 карточек категорий из `CcShellModel` |
+| `shell/cc-overview.c/.h/.ui` | новый виджет «Обзор»: заголовок с текущей локализованной датой, hero-баннер ОС (векторный пейзаж, «Debian GNU/Linux 13», реальные codename/сеанс, версия GNOME кэшируется один раз, пилюля состояния обновлений), «Рабочая станция» (CPU/GPU/ОЗУ/диск из `/proc/cpuinfo`, DRM/sysfs + `pci.ids`, `/proc/meminfo`, `statvfs`), «Ресурсы» (ЦП/ОЗУ/Диск с полосами; ЦП — разница двух замеров, первый показ «—» и одноразовый таймер 500 мс, без frame clock; `/proc/meminfo`, `statvfs` при показе), «Состояние» (сеть `GNetworkMonitor`, обновления — асинхронная проверка `apt-get -s upgrade` с кэшем 5 мин, при недоступности «Неизвестно»; питание — sysfs без sync D-Bus, при неясном статусе батареи «—») и 5 плиток «Полезные настройки» (Экран, Звук, Сеть, Внешний вид, Пользователи) |
 | `shell/cc-window.c/.ui` | «Обзор» — стартовый контент, строка «Обзор» над секциями; панели открываются существующим путём, `last-panel` больше не открывается при старте |
 | `shell/cc-panel-list.c/.h` | `cc_panel_list_unselect_all()` — снять подсветку панели при возврате на главную |
 | `shell/meson.build`, `gresource.xml.in` | сборка и ресурс нового виджета |
 
-`07-po-ru-overview.patch` добавляет переводы новых строк. В свёрнутом окне
-«Обзор» получает шапку с кнопкой «назад»; в широком она скрыта.
+`07-po-ru-overview.patch` добавляет переводы новых строк (включая «Рабочая станция»,
+«Полезные настройки», «Состояние системы, ресурсы и быстрые переходы», «Неизвестно»,
+«Доступны обновления»). В свёрнутом окне
+«Обзор» получает шапку с кнопкой «назад»; в широком она скрыта. Классы `cc-overview-*`,
+`cc-useful-tile`, `cc-overview-dot` (+ `-neutral`/`-pending`) оформлены в
+`theme/settings.css` (секция 6), цвета — только через токены `tokens.toml`.
 
 Седьмой патч — `08-display.patch` (X-7 этап 3, панель «Дисплей»):
 
@@ -201,7 +205,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 24 проверки, код 1 при провале
+make -C ~/x11-tools check-control-center        # 28 проверок, код 1 при провале
 make -C ~/x11-tools theme                       # CSS-слой Настроек (X-7)
 ```
 
@@ -243,9 +247,11 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our19
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our20
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 strings /usr/bin/gnome-control-center | grep 'Overview page kept alive'  # фикс «Обзора»
+strings /usr/bin/gnome-control-center | grep cc-overview-hero      # «Обзор» X-9 этап 3
+strings /usr/bin/gnome-control-center | grep useful_box            # «Полезные настройки»
 strings /usr/bin/gnome-control-center | grep display_status_chip   # X-7 этап 3
 strings /usr/bin/gnome-control-center | grep monitor_preview       # X-7 этап 3, шаг B
 strings /usr/bin/gnome-control-center | grep scale_listbox        # «Масштаб» карточкой
@@ -255,6 +261,10 @@ strings /usr/bin/gnome-control-center | grep cc-sidebar-nav         # карка
 strings /usr/bin/gnome-control-center | grep cc-profile-account     # профиль в сайдбаре
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
+msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
+    | grep -A1 'Useful settings'
+msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
+    | grep -A1 'Unknown'
 apt-mark showhold | grep gnome-control-center
 ```
 

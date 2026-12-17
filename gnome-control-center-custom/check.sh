@@ -57,6 +57,18 @@ else
     bad "cc-overview.ui не найдена — главной страницы нет"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'cc-overview-hero'; then
+    ok "«Обзор»: hero-баннер и карточки по мокапу (X-9 этап 3)"
+else
+    bad "cc-overview-hero не найдена — «Обзор» не по мокапу overview.png"
+fi
+
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'useful_box'; then
+    ok "«Обзор»: «Полезные настройки» — 5 плиток (X-9 этап 3)"
+else
+    bad "useful_box не найдена — нет плиток «Полезные настройки»"
+fi
+
 if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'Overview page kept alive'; then
     ok "«Обзор»: страница держится ссылкой окна (фикс CRITICAL)"
 else
@@ -142,6 +154,20 @@ if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/
     ok "перевод профиля сайдбара (X-9 этап 2)"
 else
     bad "в ru .mo нет подписи профиля сайдбара"
+fi
+
+if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
+        | grep -q 'Полезные настройки'; then
+    ok "перевод нового «Обзора» («Полезные настройки» и др., X-9 этап 3)"
+else
+    bad "в ru .mo нет перевода новых строк «Обзора» (X-9 этап 3)"
+fi
+
+if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
+        | grep -q 'Неизвестно'; then
+    ok "перевод статуса обновлений («Неизвестно», X-9 этап 3)"
+else
+    bad "в ru .mo нет перевода «Неизвестно»"
 fi
 
 if msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo 2>/dev/null \
