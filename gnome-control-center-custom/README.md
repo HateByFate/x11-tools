@@ -155,6 +155,23 @@ backtrace).
 перечитывает `gtk.css` на лету, поэтому новая прозрачность окон приходит после
 перезапуска приложений.
 
+### Патч X-9 этапа 2 — `16-window-sidebar.patch`
+
+Каркас окна и монолитный сайдбар по мокапам `mockups/settings`:
+
+| Файл | Что делает |
+| --- | --- |
+| `shell/cc-window.ui` | окно 1120×720 (минимум 780×540); шапка 56 px без подложки: шестерёнка + «Настройки» и «?»; сайдбар — три зоны в `GtkBox.cc-sidebar`: закреплённое поле «Поиск настроек», прокручиваемая навигация (`GtkOverlay` + `GtkScrolledWindow.cc-sidebar-nav` с маской краёв), закреплённая кнопка профиля (аватар, имя, «Локальная учётная запись», шеврон) |
+| `shell/cc-window.c` | окну добавляется класс `cc-window`; `GtkSearchBar` из шапки убран (`search_entry` живёт в сайдбаре), поиск и Ctrl+F работают как раньше; строка «Обзор» получает класс `cc-overview-active`; профиль берёт имя из `g_get_real_name()` и ведёт в «Пользователи» |
+| `shell/cc-panel-list.ui`, `shell/cc-panel-list.c` | строка навигации — индикатор активной полосы 3×15 + иконка/текст, высота 31 px и обрезка длинных названий; заголовки категорий — заглавными; первая видимая строка секции ищется с учётом скрытых панелей (wifi/wacom/wwan); исправлена видимость скрытых панелей в поиске (`visibility != CC_PANEL_HIDDEN`) |
+| `po/ru.po` | «Connectivity» → «Подключения», «Local Account» → «Локальная учётная запись» (`16-po-ru-sidebar.patch`) |
+
+Монолитный сайдбар, строки, заголовки категорий, скроллбар 4 px и профиль
+оформлены в `theme/settings.css` (секция 3a); фон окна `#101010→#0f0f10` с
+тёплым пятном и шапка — секция 1a. Старые классы `cc-title-pill`,
+`cc-search-bar`, `section-heading` сохранены в разметке ради проверок и
+патчей X-6..X-8.
+
 CSS слоя «Настройки» (`theme/settings.css` → блок `@theme:settings-*` в
 `gtk.css`, `make theme`) задаёт типографику, карточки, состояния и классы
 `cc-*`. Старые правила секции 6 `gtk.css` пока остаются; карточка сайдбара в
@@ -184,7 +201,7 @@ sudo apt-get build-dep -y gnome-control-center   # ~50 пакетов
 ```sh
 make -C ~/x11-tools control-center              # .deb в ~/.cache/gnome-control-center-custom
 make -C ~/x11-tools install-control-center      # dpkg -i + apt-mark hold
-make -C ~/x11-tools check-control-center        # 19 проверок, код 1 при провале
+make -C ~/x11-tools check-control-center        # 24 проверки, код 1 при провале
 make -C ~/x11-tools theme                       # CSS-слой Настроек (X-7)
 ```
 
@@ -226,7 +243,7 @@ sudo apt install --reinstall gnome-control-center
 ## Проверка вручную
 
 ```sh
-dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our16
+dpkg-query -W -f='${Version}\n' gnome-control-center     # 1:48.4-1~deb13u1+our19
 strings /usr/bin/gnome-control-center | grep -c mic_monitor_row
 strings /usr/bin/gnome-control-center | grep 'Overview page kept alive'  # фикс «Обзора»
 strings /usr/bin/gnome-control-center | grep display_status_chip   # X-7 этап 3
@@ -234,6 +251,8 @@ strings /usr/bin/gnome-control-center | grep monitor_preview       # X-7 эта�
 strings /usr/bin/gnome-control-center | grep scale_listbox        # «Масштаб» карточкой
 strings /usr/bin/gnome-control-center | grep night_light_dialog   # ночной свет диалогом
 strings /usr/bin/gnome-control-center | grep 'loopback, mic monitoring, listen'  # индекс поиска
+strings /usr/bin/gnome-control-center | grep cc-sidebar-nav         # каркас/сайдбар X-9 этап 2
+strings /usr/bin/gnome-control-center | grep cc-profile-account     # профиль в сайдбаре
 msgunfmt /usr/share/locale/ru/LC_MESSAGES/gnome-control-center-2.0.mo \
     | grep -A1 'Listen to _Microphone'
 apt-mark showhold | grep gnome-control-center

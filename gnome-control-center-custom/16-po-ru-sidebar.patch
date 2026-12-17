@@ -1,0 +1,19 @@
+--- a/po/ru.po
++++ b/po/ru.po
+@@ -12718,6 +12718,6 @@
+ # Заголовки секций сайдбара (X-6, этап 3)
+ msgid "Connectivity"
+-msgstr "Связь"
++msgstr "Подключения"
+ 
+ msgid "Personalization"
+ msgstr "Персонализация"
+@@ -12903,4 +12903,8 @@
+ msgstr "крупный текст, размер шрифта"
+ 
+ msgid "screen reader, orca"
+ msgstr "экранный чтец, orca"
++
++# Сайдбар (X-9, этап 2)
++msgid "Local Account"
++msgstr "Локальная учётная запись"
