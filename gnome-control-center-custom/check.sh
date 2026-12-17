@@ -118,6 +118,12 @@ else
     bad "cc-sidebar-nav не найдена — сайдбар стоковый"
 fi
 
+if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'sidebar_fade_top'; then
+    ok "сайдбар: маски краёв по прокрутке (X-9 этап 2)"
+else
+    bad "sidebar_fade_top не найдена — маски сайдбара статичные"
+fi
+
 if strings /usr/bin/gnome-control-center 2>/dev/null | grep -q 'cc-profile-account'; then
     ok "сайдбар: поиск и профиль в отдельных зонах (X-9 этап 2)"
 else

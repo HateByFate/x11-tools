@@ -158,9 +158,10 @@ fi
 
 # Каркас окна и монолитный сайдбар (X-9 этап 2): окно 1120×720 (минимум
 # 780×540) с классом cc-window, шапка 56 px без подложки, поиск и профиль
-# закреплены в сайдбаре, навигация прокручивается отдельно. Маркер — класс
-# cc-sidebar-nav в шаблоне окна.
-if ! grep -q 'cc-sidebar-nav' shell/cc-window.ui; then
+# закреплены в сайдбаре, навигация прокручивается отдельно, маски краёв
+# показываются по состоянию прокрутки (sidebar_scroll). Маркер — id
+# sidebar_fade_top в шаблоне окна.
+if ! grep -q 'sidebar_fade_top' shell/cc-window.ui; then
     patch -p1 --forward < "$HERE/16-window-sidebar.patch"
 fi
 
