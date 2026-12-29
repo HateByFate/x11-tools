@@ -193,15 +193,31 @@ gnome-extensions enable  qs-control-center@hatebyfate
 `disable()` отписывается от источника, уничтожает тайл и обнуляет список
 игроков, поэтому повторный `enable()` начинает с чистого состояния.
 
-**Обложка.** `St.Icon` с `Gio.FileIcon`: St грузит пиксели асинхронно через
-свой кэш текстур, Shell не блокируется. Нет `mpris:artUrl`, битая ссылка или
-нет gvfs для `http(s)` — остаётся `fallback_icon_name`
-(`audio-x-generic-symbolic`). `mpris:artUrl` пропадает из `Metadata` и у
-того же трека (Firefox шлёт `PropertiesChanged` без него при смене
-`Rate`/`PlaybackStatus`), поэтому плитка помнит трек (`title` +
-исполнители) и URL: без URL у того же трека обложку не трогает, а при
-повторе того же URL не переставляет `gicon` (иначе St.Icon заново грузит
-текстуру и обложка мигает).
+**Обложка.** Слот 78×78 — `St.Widget.cc-media-cover` с `Clutter.BinLayout`
+и двумя слоями: сзади `St.Icon.cc-media-cover-icon` (заглушка
+`fallback_icon_name = audio-x-generic-symbolic` или `Gio.FileIcon` для
+`http(s)`), поверх — `St.Widget.cc-media-cover-image` с локальной
+обложкой фоном: inline `background-image` + `background-size: cover`.
+Превью 16:9 (YouTube в Chromium) обрезается по центру, а не жмётся в
+квадрат, как `Gio.FileIcon` в `St.Icon`. Если файл битый и не
+декодируется, фон остаётся прозрачным и сквозь него виден слой с
+заглушкой. Нет `mpris:artUrl`, битая ссылка или нет gvfs — остаётся
+заглушка.
+`mpris:artUrl` пропадает из `Metadata` и у того же трека (Firefox шлёт
+`PropertiesChanged` без него при смене `Rate`/`PlaybackStatus`), поэтому
+плитка помнит трек (`title` + исполнители) и URL: без URL у того же трека
+обложку не трогает, а при повторе того же URL не переставляет фон/`gicon`
+(иначе обложка мигает).
+
+**Flatpak-плееры.** Chromium из Flatpak пишет `mpris:artUrl` в приватный
+`/tmp` песочницы (`file:///tmp/.org.chromium.Chromium.XXXX`), на хосте
+этого файла нет. На хосте приватный `/tmp` приложения лежит в
+`$XDG_RUNTIME_DIR/.flatpak/<app-id>/tmp` (Flatpak 1.16), поэтому
+`resolveCoverPath()` (`media.js`) при отсутствии файла по исходному пути
+ищет тот же относительный путь в `tmp` запущенных Flatpak-приложений;
+права песочницы не расширяются, работает для любого Flatpak-плеера.
+`_updateCover` сравнивает уже найденную локацию (путь `/run/...`), а не
+сырой URL. Если файл не нашли — заглушка, как раньше.
 
 **Стили.** Палитра в расширении почти не дублируется: класс `quick-toggle`
 на тайле даёт фон, радиус и высоту из темы `kitty-glass-shell`,

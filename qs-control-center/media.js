@@ -43,6 +43,85 @@ const MPRIS_OBJECT_PATH = '/org/mpris/MediaPlayer2';
 const MPRIS_PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 const POSITION_POLL_MS = 1000;
 
+/**
+ * Файл обложки на хосте по пути из file://-URI.
+ *
+ * Flatpak-приложение (например, Chromium) пишет mpris:artUrl в свой
+ * приватный /tmp: в Metadata приходит file:///tmp/.org.chromium.Chromium.XXXX,
+ * а на хосте такого файла нет. На хосте приватный /tmp приложения лежит в
+ * $XDG_RUNTIME_DIR/.flatpak/<app-id>/tmp (Flatpak 1.16; проверено на
+ * Chromium 159 org.chromium.Chromium), поэтому ищем тот же относительный
+ * путь в tmp запущенных Flatpak-приложений. Права песочницы не расширяются,
+ * работает для любого Flatpak-плеера. null — файла нет (будет заглушка).
+ *
+ * @param {string} path абсолютный путь из file://-URI
+ * @returns {string|null}
+ */
+function resolveCoverPath(path) {
+    if (GLib.file_test(path, GLib.FileTest.IS_REGULAR))
+        return path;
+
+    if (!path.startsWith('/tmp/'))
+        return null;
+
+    const rel = path.slice('/tmp/'.length);
+    const runtimeDir = GLib.get_user_runtime_dir();
+    if (!rel || !runtimeDir)
+        return null;
+
+    let enumerator = null;
+
+    try {
+        enumerator = Gio.File.new_for_path(`${runtimeDir}/.flatpak`)
+            .enumerate_children('standard::name,standard::type',
+                Gio.FileQueryInfoFlags.NONE, null);
+
+        let info;
+        while ((info = enumerator.next_file(null))) {
+            if (info.get_file_type() !== Gio.FileType.DIRECTORY)
+                continue;
+
+            const candidate =
+                `${runtimeDir}/.flatpak/${info.get_name()}/tmp/${rel}`;
+            if (GLib.file_test(candidate, GLib.FileTest.IS_REGULAR))
+                return candidate;
+        }
+    } catch (e) {
+        // Нет каталога .flatpak (Flatpak не установлен) — обложки нет.
+    } finally {
+        try {
+            enumerator?.close(null);
+        } catch (e) {
+            // Перечислитель уже закрыт/не создан — не важно.
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Локация обложки для Gio.FileIcon: путь к реальному файлу, исходный URI
+ * (http/https грузит gvfs) или null, если file://-файла нет.
+ *
+ * @param {string} url mpris:artUrl
+ * @returns {string|null}
+ */
+function resolveCoverLocation(url) {
+    let file;
+
+    try {
+        file = Gio.File.new_for_uri(url);
+    } catch (e) {
+        return null;
+    }
+
+    const path = file.get_path();
+    if (!path)
+        return url;
+
+    return resolveCoverPath(path);
+}
+
 /** Секунды → `M:SS` (как на мокапе: `1:24`, `4:32`). */
 function formatTime(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0)
@@ -79,17 +158,40 @@ export const CcMediaTile = GObject.registerClass({
         // requestId отличает ответ от запросов прошлого игрока/поколения.
         this._positionPending = false;
         this._positionRequestId = 0;
-        // Что сейчас показано на обложке: key трека и URL. Нужны, чтобы не
-        // дёргать St.Icon без причины (см. _updateCover).
+        // Что сейчас показано на обложке: key трека, исходный URL и
+        // найденная локация файла. Нужны, чтобы не дёргать St.Icon без
+        // причины (см. _updateCover).
+        this._coverSourceUrl = null;
         this._coverUrl = null;
         this._coverTrackKey = null;
 
-        // Обложка 78 px слева, по центру высоты.
-        this._cover = new St.Icon({
-            style_class: 'cc-media-cover',
+        // Обложка 78 px слева, по центру высоты. Два слоя: сзади St.Icon
+        // (заглушка/иконка), поверх него St.Widget с фоном — локальный файл
+        // рисуется background-image + background-size: cover (см.
+        // stylesheet.css), поэтому превью 16:9 обрезается по центру, а не
+        // жмётся в квадрат, как Gio.FileIcon в St.Icon. Если файл битый и
+        // фон не отрисовался, сквозь него виден слой с заглушкой.
+        this._coverIcon = new St.Icon({
+            style_class: 'cc-media-cover-icon',
             fallback_icon_name: COVER_FALLBACK_ICON,
+            x_expand: true,
+            y_expand: true,
+        });
+        this._coverImage = new St.Widget({
+            style_class: 'cc-media-cover-image',
+            x_expand: true,
+            y_expand: true,
+            // background-size: cover рисует картинку шире слота (16:9 →
+            // 139×78) и сам её не обрезает — клипуем по аллокации 78×78.
+            clip_to_allocation: true,
+        });
+        this._cover = new St.Widget({
+            style_class: 'cc-media-cover',
+            layout_manager: new Clutter.BinLayout(),
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._cover.add_child(this._coverIcon);
+        this._cover.add_child(this._coverImage);
         this.add_child(this._cover);
 
         // Центральная колонка: название, исполнитель, прогресс, времена.
@@ -232,6 +334,7 @@ export const CcMediaTile = GObject.registerClass({
         this._trackKey = null;
         // Новый игрок — своя обложка: не наследуем «последнюю» от прошлого.
         this._coverTrackKey = null;
+        this._coverSourceUrl = null;
 
         if (this._player)
             this._player.connectObject('changed', () => this._sync(), this);
@@ -300,26 +403,62 @@ export const CcMediaTile = GObject.registerClass({
 
         // Тот же URL (повторный 'changed' без смены обложки) — не трогаем
         // St.Icon: он сбрасывает текстуру и грузит её заново даже для
-        // нового Gio.FileIcon с тем же путём.
-        if (url === this._coverUrl)
+        // нового Gio.FileIcon с тем же путём. Если в прошлый раз файл не
+        // нашли (_coverUrl пуст), пробуем снова — вдруг уже появился.
+        if (url && url === this._coverSourceUrl && this._coverUrl)
             return;
 
-        this._coverUrl = url ?? null;
+        this._coverSourceUrl = url ?? null;
+
+        const location = url ? resolveCoverLocation(url) : null;
+
+        // Та же локация — так же не трогаем St.Icon (сравниваем уже
+        // найденный путь: у Flatpak-плеера он /run/..., а не /tmp/...).
+        if (location === this._coverUrl)
+            return;
+
+        this._coverUrl = location;
+
+        if (location && location.startsWith('/')) {
+            // Локальный файл — фон 78×78 с background-size: cover из
+            // stylesheet.css: 16:9-превью YouTube (Chromium) обрезается по
+            // центру, пропорции сохраняются.
+            let uri = null;
+
+            try {
+                uri = Gio.File.new_for_path(location).get_uri();
+            } catch (e) {
+                uri = null;
+            }
+
+            if (uri) {
+                this._coverImage.style = 'background-image: url("' +
+                    uri.replace(/"/g, '%22').replace(/[\r\n]/g, '') + '");';
+                // Слой с заглушкой остаётся под фоном: если файл битый и
+                // не декодируется, слот не пустой, а показывает
+                // fallback_icon_name.
+                this._coverIcon.gicon = null;
+                return;
+            }
+        }
+
+        // http(s) — как раньше через Gio.FileIcon; нет обложки — заглушка
+        // (fallback_icon_name у St.Icon).
+        this._coverImage.style = '';
 
         let gicon = null;
 
-        if (url) {
+        if (location) {
             try {
                 gicon = new Gio.FileIcon({
-                    file: Gio.File.new_for_uri(url),
+                    file: Gio.File.new_for_uri(location),
                 });
             } catch (e) {
                 gicon = null;
             }
         }
 
-        // null — St.Icon покажет fallback_icon_name.
-        this._cover.gicon = gicon;
+        this._coverIcon.gicon = gicon;
     }
 
     /** Длительность трека из Metadata['mpris:length'] (микросекунды). */
